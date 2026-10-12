@@ -150,7 +150,7 @@ Bảng dưới đây đối chiếu các tính chất được yêu cầu với 
 
 | Tính chất | Đã sử dụng / Chưa sử dụng | Vị trí và cách áp dụng |
 |---|---|---|
-| **Encapsulation — Đóng gói** | Đã sử dụng | Trong [metrics.py](metrics.py), `TopKMetric` kiểm tra K khi khởi tạo, lưu trong `_k` và cung cấp property `k` chỉ đọc. Trong [evaluator.py](evaluator.py), `Evaluator` quản lý trạng thái nội bộ `_model`, `_seen`, `_items` qua `fit()` và `evaluate()`. Dấu `_` là quy ước nội bộ của Python, không phải cơ chế cấm truy cập tuyệt đối. |
+| **Encapsulation — Đóng gói** | Đã sử dụng | Trong [metrics.py](metrics.py), `TopKMetric` kiểm tra K khi khởi tạo, lưu trong `_k` và cung cấp property `k` chỉ đọc. Trong [evaluator.py](evaluator.py), `Evaluator` quản lý trạng thái nội bộ `_model`, `_seen`, `_items` qua `fit()` và `evaluate()`. |
 | **Abstraction — Trừu tượng hóa** | Đã sử dụng | Trong [metrics.py](metrics.py), `Metric` dùng `ABC`, khai báo `name` và `_compute()` trừu tượng, cung cấp giao diện chung `compute()`. Trong [contracts.py](contracts.py), `ScoringModel` dùng `Protocol` mô tả hợp đồng `fit()` và `score()` cho model. |
 | **Composition — Hợp thành** | Đã sử dụng theo cách kết hợp các đối tượng | Trong [experiment.py](experiment.py), `Experiment` giữ `Split`, các `Metric` và tạo `Evaluator` cho từng model. Trong [evaluator.py](evaluator.py), `Evaluator` kết hợp model và các metric để đánh giá. Các đối tượng được truyền vào có thể tồn tại độc lập; đây là kết hợp đối tượng theo nghĩa rộng, chưa thể hiện ràng buộc vòng đời chặt của composition trong UML. |
 | **Inheritance — Kế thừa** | Đã sử dụng | Trong [metrics.py](metrics.py), `TopKMetric` kế thừa `Metric`; `RecallAtK` và `NDCGAtK` kế thừa `TopKMetric`; `AUC` kế thừa trực tiếp `Metric`. |
