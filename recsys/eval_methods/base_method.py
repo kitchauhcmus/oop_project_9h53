@@ -1,5 +1,6 @@
 from collections import OrderedDict
 import time
+import warnings
 import numpy as np
 from tqdm.auto import tqdm
 from cornac.data import Dataset
@@ -13,7 +14,7 @@ def ranking_eval(model, metrics, train_set, test_set, val_set=None, rating_thres
         return ([], [])
     max_k = max((m.k for m in metrics))
     avg_results = []
-    user_results = [{} for _ in enumerate(metrics)]
+    user_results = [{} for _ in metrics]
     test_mat = test_set.csr_matrix
     train_mat = train_set.csr_matrix
     val_mat = None if val_set is None else val_set.csr_matrix
@@ -41,8 +42,11 @@ def ranking_eval(model, metrics, train_set, test_set, val_set=None, rating_thres
         for i, mt in enumerate(metrics):
             mt_score = mt.compute(gt_pos=u_gt_pos_items, gt_neg=u_gt_neg_items, pd_rank=item_rank, pd_scores=item_scores, item_indices=item_indices)
             user_results[i][user_idx] = mt_score
-    for i, mt in enumerate(metrics):
-        avg_results.append(sum(user_results[i].values()) / len(user_results[i]))
+    if not any(user_results):
+        warnings.warn('No users with positive test items; metrics are undefined (NaN).',
+                      RuntimeWarning, stacklevel=2)
+    for scores in user_results:
+        avg_results.append(sum(scores.values()) / len(scores) if scores else float('nan'))
     return (avg_results, user_results)
 
 class BaseMethod:
@@ -98,6 +102,8 @@ class BaseMethod:
         return sorted(ranking_metrics, key=lambda metric: metric.name)
 
     def _build_datasets(self, train_data, test_data, val_data=None):
+
+        # Tạo các dataset dùng chung ánh xạ ID từ train, test và validation.
         self.train_set = Dataset.build(data=train_data, fmt=self.fmt, global_uid_map=self.global_uid_map, global_iid_map=self.global_iid_map, seed=self.seed, exclude_unknowns=False)
         if self.verbose:
             print('---')
@@ -135,6 +141,7 @@ class BaseMethod:
             raise ValueError('train_data is required but None or empty!')
         if test_data is None or len(test_data) == 0:
             raise ValueError('test_data is required but None or empty!')
+        self.val_set = None
         self.global_uid_map.clear()
         self.global_iid_map.clear()
         self._build_datasets(train_data, test_data, val_data)

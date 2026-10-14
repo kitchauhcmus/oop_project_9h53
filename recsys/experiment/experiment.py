@@ -1,9 +1,8 @@
-import os
+import json
+from pathlib import Path
 from datetime import datetime
 from .result import ExperimentResult
-from .result import CVExperimentResult
 from ..metrics.ranking import RankingMetric
-from cornac.models.recommender import Recommender
 
 class Experiment:
     """Chạy nhiều model với cùng phương pháp đánh giá và danh sách metric."""
@@ -17,16 +16,21 @@ class Experiment:
         self.save_dir = save_dir
         self.result = None
         self.val_result = None
+        self.output_file = None
 
     @staticmethod
     def _validate_models(input_models):
         if not hasattr(input_models, '__len__'):
             raise ValueError('models have to be an array but {}'.format(type(input_models)))
-        valid_models = []
+        if not input_models:
+            raise ValueError('At least one model is required')
         for model in input_models:
-            if isinstance(model, Recommender):
-                valid_models.append(model)
-        return valid_models
+            if not isinstance(getattr(model, 'name', None), str) or not model.name:
+                raise ValueError('Every model must have a non-empty name')
+            for method in ('fit', 'rank', 'transform'):
+                if not callable(getattr(model, method, None)):
+                    raise ValueError(f'Model {model.name} must implement {method}()')
+        return list(input_models)
 
     @staticmethod
     def _validate_metrics(input_metrics):
@@ -40,16 +44,13 @@ class Experiment:
         return valid_metrics
 
     def _create_result(self):
-        from ..eval_methods.cross_validation import CrossValidation
-        if isinstance(self.eval_method, CrossValidation):
-            self.result = CVExperimentResult()
-        else:
-            self.result = ExperimentResult()
-            if self.show_validation and self.eval_method.val_set is not None:
-                self.val_result = ExperimentResult()
+        self.result = ExperimentResult()
+        if self.show_validation and self.eval_method.val_set is not None:
+            self.val_result = ExperimentResult()
 
     def run(self):
         """Chạy các model, in bảng điểm và lưu kết quả theo cấu hình."""
+        self.val_result = None
         self._create_result()
         if self.verbose:
             self.eval_method.verbose = self.verbose
@@ -60,15 +61,26 @@ class Experiment:
             self.result.append(test_result)
             if self.val_result is not None:
                 self.val_result.append(val_result)
-            if self.save_dir and (not isinstance(self.result, CVExperimentResult)):
-                model.save(self.save_dir)
         output = ''
         if self.val_result is not None:
             output += '\nVALIDATION:\n...\n{}'.format(self.val_result)
         output += '\nTEST:\n...\n{}'.format(self.result)
         print(output)
         timestamp = datetime.now().strftime('%Y-%m-%d_%H-%M-%S-%f')
-        save_dir = '.' if self.save_dir is None else self.save_dir
-        output_file = os.path.join(save_dir, 'CornacExp-{}.log'.format(timestamp))
-        with open(output_file, 'w') as f:
-            f.write(output)
+        save_dir = Path('output/evaluation' if self.save_dir is None else self.save_dir)
+        save_dir.mkdir(parents=True, exist_ok=True)
+        self.output_file = save_dir / f'evaluation-{timestamp}.json'
+        report = {
+            'schema_version': 1,
+            'evaluation_method': type(self.eval_method).__name__,
+            'rating_threshold': getattr(self.eval_method, 'rating_threshold', None),
+            'exclude_unknowns': getattr(self.eval_method, 'exclude_unknowns', None),
+            'seed': getattr(self.eval_method, 'seed', None),
+            'undefined_value': None,
+            'test': self.result.to_records(),
+            'validation': self.val_result.to_records() if self.val_result is not None else [],
+        }
+        self.output_file.write_text(json.dumps(report, ensure_ascii=False, indent=2,
+                                               allow_nan=False), encoding='utf-8')
+        self.output_file.with_suffix('.txt').write_text(output, encoding='utf-8')
+        return self.result

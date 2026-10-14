@@ -35,6 +35,8 @@ class RatioSplit(BaseMethod):
         return (int(train_size), int(val_size), int(test_size))
 
     def _split(self):
+        if self.test_size == 0:
+            raise ValueError("test_size must produce at least one test interaction")
         data_idx = self.rng.permutation(len(self.data))
         train_idx = data_idx[:self.train_size]
         test_idx = data_idx[-self.test_size:]

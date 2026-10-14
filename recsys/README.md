@@ -1,45 +1,45 @@
 # Evaluation Layer
 
+## 1. Giải thích code
 
-## 1. Luồng xử lý
+Class **BaseMethod** chuẩn bị dữ liệu, huấn luyện và đánh giá model. Trong đó,
+`__init__()` khởi tạo cấu hình; `build()` kiểm tra train/test, xóa trạng thái
+validation cũ và gọi `_build_datasets()` để tạo các Dataset dùng chung ánh xạ ID.
+`organize_metrics()` kiểm tra, mở rộng các giá trị K và sắp danh sách metric.
+`evaluate()` điều phối việc huấn luyện, đánh giá và đo thời gian; `eval()` gọi
+`ranking_eval()` rồi đóng gói điểm thành `Result`. Hàm `ranking_eval()` tạo tập
+ứng viên cho từng user, gọi model xếp hạng và lấy trung bình metrics. Nếu không
+có user có positive để đánh giá, hàm cảnh báo và trả NaN, không đổi thành 0.
+`from_splits()` tạo đối tượng từ các tập đã chia sẵn; `_reset()` đặt lại trạng thái
+trước mỗi lần đánh giá.
 
-Dữ liệu là người dùng
-đã chấm điểm item nào (ví dụ item là phim), chọn model và ba cách chấm điểm:
-AUC, NDCG, Recall. Chạy xong sẽ có bảng điểm để so sánh các model.
+Class **RatioSplit** kế thừa BaseMethod, chia ngẫu nhiên dữ liệu thành train,
+validation và test. `__init__()` gọi `validate_size()` để tính kích thước các tập,
+rồi gọi `_split()` để xáo trộn bằng seed và chia dữ liệu. Sau đó `_split()` gọi
+`build()` của class cha để tạo Dataset. Tập test phải có ít nhất một tương tác;
+validation có thể không dùng. Cách chia này không bảo đảm tất cả user/item trong
+test đã xuất hiện trong train.
 
-**Luồng chạy:** đọc dữ liệu → chia dữ liệu → cho model học → model xếp hạng item
-→ tính điểm → in kết quả.
+Class **RankingMetric** quy định giao diện `compute()` chung cho các metric.
+Các class **AUC**, **NDCG** và **Recall** triển khai cách tính riêng; NDCG dùng
+thêm `dcg_score()` để tính DCG và IDCG. Công thức, dữ liệu đầu vào và ý nghĩa
+được trình bày ở phần 2.
 
-Dữ liệu được chia thành **train** để model học, **validation** để xem thử và
-chọn cấu hình, **test** để kiểm tra kết quả cuối cùng.
+Class **Experiment** chạy nhiều model trên cùng phương pháp đánh giá.
+`_validate_models()` và `_validate_metrics()` kiểm tra đối tượng được truyền vào;
+`_create_result()` chuẩn bị nơi chứa kết quả. `run()` lần lượt gọi `evaluate()`,
+in bảng so sánh và lưu kết quả JSON cùng bảng TXT trong `save_dir` (mặc định
+`output/evaluation`). Đường dẫn JSON nằm ở `output_file`; hàm không tự lưu model.
 
-Ví dụ khi chạy `movielens_experiment.py --method ratio`, cần dữ liệu tại `output/ml-100k/u.data`. Tải
-[MovieLens 100K](https://files.grouplens.org/datasets/movielens/ml-100k.zip),
-giải nén rồi đặt `u.data` đúng đường dẫn trên. Code đi theo các bước này:
+Class **Result** lưu tên model, điểm trung bình và điểm từng user.
+Class **ExperimentResult** chứa kết quả của nhiều model; `__str__()` và hàm
+`_table_format()` tạo bảng hiển thị, còn `to_records()` chuyển kết quả sang dạng
+có thể ghi JSON. Giá trị không xác định được xuất thành `null`, không phải 0.
 
-| Bước | File phụ trách | File này làm gì? |
-| --- | --- | --- |
-| 1. Đọc dữ liệu | `examples/movielens_experiment.py` | Đọc dữ liệu MovieLens từ `u.data` để chạy hai model MostPop và MF, rồi tính AUC, NDCG@10 và Recall@10. Còn `examples/cornac_style_demo.py` là ví dụ nhỏ chạy MostPop với dữ liệu viết sẵn, không cần tải dataset. |
-| 2. Chia dữ liệu | `recsys/eval_methods/ratio_split.py` và `base_method.py` | RatioSplit chia dữ liệu thành ba phần: train để học, validation để xem thử và chọn cấu hình, test để kiểm tra cuối cùng. BaseMethod chuyển từng phần sang dạng Dataset của Cornac, tức là sắp dữ liệu theo dạng model đọc được. |
-| 3. Cho model học | `recsys/experiment/experiment.py` và `recsys/eval_methods/base_method.py` | Experiment cho các model chạy lần lượt, ví dụ chạy MostPop rồi đến MF. Với mỗi model, BaseMethod gọi `model.fit()` để model học từ dữ liệu train. Nếu có validation, tập này cũng được đưa vào để model dùng khi cần trong lúc học. |
-| 4. Xem model gợi ý thế nào | `ranking_eval()` trong `base_method.py` và `recsys/metrics/ranking.py` | So danh sách model gợi ý với các item người dùng đã chấm đủ ngưỡng điểm, rồi tính AUC, NDCG và Recall. Lấy trung bình điểm qua các người dùng; bỏ qua người không có item đủ ngưỡng trong tập đang xét. |
-| 5. In và lưu kết quả | `recsys/experiment/result.py` và `experiment.py` | `result.py` tạo bảng điểm và thời gian chạy; `experiment.py` in bảng ra Terminal và lưu log. Ví dụ MovieLens lưu thêm điểm vào JSON trong `output/cornac_style/`. Model được lưu khi có `save_dir`, trừ CrossValidation. |
-
-
-Trong `recsys/eval_methods/`, mỗi file chia dữ liệu theo một cách:
-
-| File / hàm | Cách chia |
-| --- | --- |
-| `ratio_split.py` | Chia ngẫu nhiên, ví dụ 70% train, 10% validation, 20% test. |
-| `stratified_split.py` | Chia riêng trong dữ liệu của từng người dùng hoặc từng item; có thể chia theo thời gian. |
-| `timestamp_split.py` | Chia theo thời gian: dùng dữ liệu cũ để học, dữ liệu mới hơn để kiểm tra. |
-| `cross_validation.py` | Chia thành nhiều phần rồi chạy nhiều lượt, mỗi lượt lấy một phần làm test và các phần còn lại làm train. Sau đó gom điểm các lượt. |
-| `BaseMethod.from_splits()` trong `base_method.py` | Dùng khi đã có train/test và validation nếu cần, không phải chia lại. |
-
-Code chia dữ liệu, tính metric và chạy
-đánh giá nằm trong `recsys`.
-Phần đọc dữ liệu (Reader), tạo bộ dữ liệu (Dataset) và model MostPop/MF vẫn dùng
-thư viện Cornac đã cài.
+File `examples/evaluation_demo.py` minh họa luồng đánh giá bằng dữ liệu nhỏ;
+`examples/movielens_experiment.py` chạy RatioSplit trên MovieLens.
+Reader, Dataset, model chạy thử và một số tiện ích hiện vẫn dùng Cornac;
+chưa kiểm thử tích hợp Data Layer/Models của nhóm vì các bạn chưa gửi code.
 
 ## 2. Recall@K, NDCG@K và AUC
 
@@ -87,37 +87,4 @@ positive là {A, C, E}; negative là {B, D}; K = 3.
   Đánh giá khả năng phân biệt positive và negative trên toàn bộ tập ứng viên.
 
 **Output:** Khi dữ liệu hợp lệ, Recall@K, NDCG@K và AUC trả về điểm từ **0 đến 1**, càng cao càng tốt. Recall@K và NDCG@K có thể trả `NaN` khi không có positive; AUC có thể trả `NaN` khi không có positive hoặc negative. Đây là kết quả không xác định, không phải điểm 0. Đầu vào không hợp lệ cũng có thể gây lỗi.
-
-## 3. Chạy test
-
-
-Mở Terminal trong VS Code chạy các lệnh dưới đây
-
-**Chạy ví dụ nhỏ, không cần dataset:**
-
-```powershell
-.\.venv\Scripts\python.exe -m examples.cornac_style_demo
-```
-
-**Kiểm tra code:** 39 test nhỏ gồm công thức và cách các thành phần phối hợp, cuối mỗi lệnh có `OK` nghĩa là các test đã qua.
-
-```powershell
-.\.venv\Scripts\python.exe -m unittest discover -s tests -v
-```
-
-**Chạy 2 test MovieLens:** cần dữ liệu tại `output/ml-100k/u.data`. Tải
-[MovieLens 100K](https://files.grouplens.org/datasets/movielens/ml-100k.zip),
-giải nén rồi đặt `u.data` đúng đường dẫn trên.
-
-```powershell
-.\.venv\Scripts\python.exe -m unittest discover -s tests/dataset -v
-```
-
-Báo cáo đối chiếu được lưu tại `output/dataset-tests/comparison.json`.
-
-**Chạy MostPop và MF trên dữ liệu thật, xem AUC, NDCG@10, Recall@10:**
-
-```powershell
-.\.venv\Scripts\python.exe -m examples.movielens_experiment --data output/ml-100k/u.data --method ratio --iterations 25
-```
 

@@ -31,7 +31,7 @@ class TestMovieLens(unittest.TestCase):
     def split(self, implementation=RatioSplit):
         return implementation(data=self.data, fmt='UIRT', test_size=0.2, val_size=0.1, rating_threshold=4.0, exclude_unknowns=True, seed=123)
 
-    def test_split_matches_cornac_and_has_no_overlap(self):
+    def test_split_parity(self):
         # Kiểm tra chia MovieLens khớp Cornac và không trùng cặp người dùng-item giữa các tập.
         local, original = (self.split(), self.split(OriginalRatioSplit))
         parts = []
@@ -47,7 +47,7 @@ class TestMovieLens(unittest.TestCase):
             for j in range(i + 1, len(parts)):
                 self.assertFalse(parts[i] & parts[j], 'A user-item pair leaked between splits')
 
-    def test_experiment_scores_match_cornac(self):
+    def test_score_parity(self):
         # Đối chiếu ba metric của MostPop và MF với Cornac trên cả test và validation.
 
         def models():
