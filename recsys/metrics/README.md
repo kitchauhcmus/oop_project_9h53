@@ -1,44 +1,15 @@
-# Evaluation Layer
+# Ranking Metrics
 
-## 1. Giải thích code
+## 1. Luồng thực hiện
 
-Class **BaseMethod** chuẩn bị dữ liệu, huấn luyện và đánh giá model. Trong đó,
-`__init__()` khởi tạo cấu hình; `build()` kiểm tra train/test, xóa trạng thái
-validation cũ và gọi `_build_datasets()` để tạo các Dataset dùng chung ánh xạ ID.
-`organize_metrics()` kiểm tra, mở rộng các giá trị K và sắp danh sách metric.
-`evaluate()` điều phối việc huấn luyện, đánh giá và đo thời gian; `eval()` gọi
-`ranking_eval()` rồi đóng gói điểm thành `Result`. Hàm `ranking_eval()` tạo tập
-ứng viên cho từng user, gọi model xếp hạng và lấy trung bình metrics. Nếu không
-có user có positive để đánh giá, hàm cảnh báo và trả NaN, không đổi thành 0.
-`from_splits()` tạo đối tượng từ các tập đã chia sẵn; `_reset()` đặt lại trạng thái
-trước mỗi lần đánh giá.
+**Luồng thực hiện:** nhận positive và dự đoán xếp hạng/điểm từ bước đánh giá → gọi compute() của metric → trả điểm cho từng user → bên eval_methods tổng hợp kết quả.
 
-Class **RatioSplit** kế thừa BaseMethod, chia ngẫu nhiên dữ liệu thành train,
-validation và test. `__init__()` gọi `validate_size()` để tính kích thước các tập,
-rồi gọi `_split()` để xáo trộn bằng seed và chia dữ liệu. Sau đó `_split()` gọi
-`build()` của class cha để tạo Dataset. Tập test phải có ít nhất một tương tác;
-validation có thể không dùng. Cách chia này không bảo đảm tất cả user/item trong
-test đã xuất hiện trong train.
+Class **RankingMetric** trong [ranking.py](ranking.py) quy định giao diện
+`compute()` chung và các thuộc tính như tên metric, K. Các class **Recall**,
+**NDCG** và **AUC** kế thừa RankingMetric, mỗi class triển khai công thức riêng.
+Recall kiểm tra số positive xuất hiện trong Top-K; NDCG gọi `dcg_score()` để tính
+DCG và IDCG rồi chuẩn hóa; AUC so sánh điểm giữa các cặp positive-negative.
 
-Class **RankingMetric** quy định giao diện `compute()` chung cho các metric.
-Các class **AUC**, **NDCG** và **Recall** triển khai cách tính riêng; NDCG dùng
-thêm `dcg_score()` để tính DCG và IDCG. Công thức, dữ liệu đầu vào và ý nghĩa
-được trình bày ở phần 2.
-
-Class **Experiment** chạy nhiều model trên cùng phương pháp đánh giá.
-`_validate_models()` và `_validate_metrics()` kiểm tra đối tượng được truyền vào;
-`_create_result()` chuẩn bị nơi chứa kết quả. `run()` lần lượt gọi `evaluate()`,
-in bảng so sánh và lưu kết quả JSON cùng bảng TXT trong `save_dir` (mặc định
-`output/evaluation`). Đường dẫn JSON nằm ở `output_file`; hàm không tự lưu model.
-
-Class **Result** lưu tên model, điểm trung bình và điểm từng user.
-Class **ExperimentResult** chứa kết quả của nhiều model; `__str__()` và hàm
-`_table_format()` tạo bảng hiển thị, còn `to_records()` chuyển kết quả sang dạng
-có thể ghi JSON. Giá trị không xác định được xuất thành `null`, không phải 0.
-
-File `examples/evaluation_demo.py` minh họa luồng đánh giá bằng dữ liệu nhỏ;
-`examples/movielens_experiment.py` chạy RatioSplit trên MovieLens.
-Reader, Dataset, model chạy thử hiện vẫn dùng Cornac
 
 ## 2. Recall@K, NDCG@K và AUC
 
