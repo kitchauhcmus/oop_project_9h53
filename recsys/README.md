@@ -3,37 +3,43 @@
 
 ## 1. Luồng xử lý
 
-**Đầu vào:** dữ liệu người dùng–item–điểm đánh giá (thêm thời gian nếu cần),
-model và danh sách metric. **Đầu ra:** điểm AUC, NDCG@K, Recall@K của từng model
-trên test và, nếu có yêu cầu, validation.
+Dữ liệu là người dùng
+đã chấm điểm item nào (ví dụ item là phim), chọn model và ba cách chấm điểm:
+AUC, NDCG, Recall. Chạy xong sẽ có bảng điểm để so sánh các model.
 
-**Luồng chính:** đọc dữ liệu → chia các tập → gọi Experiment → model học →
-xếp hạng và tính metric cho từng người dùng → tổng hợp kết quả.
-Train dùng để học; validation hỗ trợ chọn cấu hình; test dùng để đánh giá cuối cùng.
+**Luồng chạy:** đọc dữ liệu → chia dữ liệu → cho model học → model xếp hạng item
+→ tính điểm → in kết quả.
 
-Ví dụ với `movielens_experiment.py --method ratio`, có thể đọc code theo thứ tự:
+Dữ liệu được chia thành **train** để model học, **validation** để xem thử và
+chọn cấu hình, **test** để kiểm tra kết quả cuối cùng.
 
-| Bước | File / hàm | Công việc |
+Ví dụ khi chạy `movielens_experiment.py --method ratio`, code đi theo các bước này:
+
+| Bước | File phụ trách | File này làm gì? |
 | --- | --- | --- |
-| 1. Chuẩn bị | `examples/movielens_experiment.py` | Đọc MovieLens bằng Reader của Cornac; chọn RatioSplit, model MostPop/MF và ba metric. Demo nhỏ trong `examples/cornac_style_demo.py` dùng dữ liệu đã chia sẵn. |
-| 2. Tạo các tập dữ liệu | `recsys/eval_methods/ratio_split.py` và `base_method.py` | RatioSplit chia dữ liệu; BaseMethod dùng Dataset của Cornac để tạo train, validation, test và ánh xạ mã người dùng/item sang chỉ số. |
-| 3. Điều phối và huấn luyện | `recsys/experiment/experiment.py` → `Experiment.run()` → `BaseMethod.evaluate()` trong `base_method.py` | Experiment lần lượt đưa từng model vào phương pháp đánh giá. BaseMethod gọi `model.fit(train_set, val_set)` để model học; validation có thể được model dùng trong quá trình học. |
-| 4. Dự đoán và chấm điểm | `ranking_eval()` trong `base_method.py` → `recsys/metrics/ranking.py` | Với từng người dùng, lấy item phù hợp theo `rating_threshold`, tạo tập item cần xét, gọi `model.rank()` để lấy thứ hạng và điểm dự đoán. Sau đó gọi từng metric và lấy trung bình điểm qua những người dùng được đánh giá. Bỏ qua người không có positive trong tập đang đánh giá. |
-| 5. Tổng hợp và xuất | `recsys/experiment/result.py`, `experiment.py` | Đóng gói điểm và thời gian chạy; Experiment gom kết quả của các model, in bảng và ghi log. Khi có `save_dir`, lưu model cho cách đánh giá không phải CrossValidation. Ví dụ MovieLens ghi thêm JSON vào `output/cornac_style/`. |
+| 1. Đọc dữ liệu | `examples/movielens_experiment.py` | Đọc file MovieLens, chọn cách chia RatioSplit, hai model MostPop/MF và ba metric. Còn `examples/cornac_style_demo.py` dùng dữ liệu nhỏ viết sẵn để chạy thử nhanh. |
+| 2. Chia dữ liệu | `recsys/eval_methods/ratio_split.py` và `base_method.py` | RatioSplit chia dữ liệu thành train, validation và test. BaseMethod dùng Dataset của Cornac để chuẩn bị các tập này cho model sử dụng. |
+| 3. Cho model học | `recsys/experiment/experiment.py` và `recsys/eval_methods/base_method.py` | Khi gọi `Experiment.run()`, chương trình lần lượt chạy từng model. Experiment gọi `BaseMethod.evaluate()`, rồi hàm này gọi `model.fit()` để model học từ train. Nếu có validation thì cũng truyền vào cho model sử dụng khi cần. |
+| 4. Xem model gợi ý thế nào | `ranking_eval()` trong `base_method.py` và `recsys/metrics/ranking.py` | Với từng người dùng, code xác định item phù hợp dựa vào điểm họ đã chấm và ngưỡng `rating_threshold`. Sau đó nhờ model chấm điểm, xếp hạng các item, rồi dùng ba metric để kiểm tra kết quả. Cuối cùng lấy trung bình điểm của các người dùng được đánh giá; bỏ qua người không có item phù hợp trong tập đang xét. |
+| 5. In và lưu kết quả | `recsys/experiment/result.py` và `experiment.py` | `result.py` giữ điểm, thời gian chạy và tạo bảng kết quả. `experiment.py` gom kết quả các model, in ra Terminal và ghi vào file log. Nếu có `save_dir` thì lưu thêm model, trừ khi chạy CrossValidation. Ví dụ MovieLens còn lưu điểm vào file JSON trong `output/cornac_style/`. |
 
+Nếu có validation và bật `show_validation`, kết quả sẽ có thêm bảng điểm validation
+bên cạnh bảng test.
 
-Các lựa chọn thay cho RatioSplit trong `recsys/eval_methods/`:
+Trong `recsys/eval_methods/`, mỗi file chia dữ liệu theo một cách:
 
-| File / cách dùng | Khi nào dùng? |
+| File / hàm | Cách chia |
 | --- | --- |
-| `ratio_split.py` | Chia ngẫu nhiên theo tỷ lệ hoặc số lượng. |
-| `stratified_split.py` | Chia trong từng nhóm người dùng hoặc item; có thể theo thời gian. |
-| `timestamp_split.py` | Chia theo thời gian để dữ liệu cũ nằm trước dữ liệu mới. |
-| `cross_validation.py` | Chạy nhiều lượt, lần lượt dùng từng phần làm test rồi tổng hợp điểm các lượt. |
-| `BaseMethod.from_splits()` trong `base_method.py` | Nhận train/test và validation nếu có, khi dữ liệu đã chia sẵn. |
+| `ratio_split.py` | Chia ngẫu nhiên, ví dụ 70% train, 10% validation, 20% test. |
+| `stratified_split.py` | Chia riêng trong dữ liệu của từng người dùng hoặc từng item; có thể chia theo thời gian. |
+| `timestamp_split.py` | Chia theo thời gian: dùng dữ liệu cũ để học, dữ liệu mới hơn để kiểm tra. |
+| `cross_validation.py` | Chia thành nhiều phần rồi chạy nhiều lượt, mỗi lượt lấy một phần làm test và các phần còn lại làm train. Sau đó gom điểm các lượt. |
+| `BaseMethod.from_splits()` trong `base_method.py` | Dùng khi đã có train/test và validation nếu cần, không phải chia lại. |
 
-**Phạm vi code:** chia dữ liệu, đánh giá, công thức metric và tổng hợp kết quả dùng
-các module trong `recsys`. Reader, Dataset và model MostPop/MF dùng thư viện Cornac cài sẵn.
+Code chia dữ liệu, tính metric và chạy
+đánh giá nằm trong `recsys`.
+Phần đọc dữ liệu (Reader), tạo bộ dữ liệu (Dataset) và model MostPop/MF vẫn dùng
+thư viện Cornac đã cài.
 
 ## 2. Recall@K, NDCG@K và AUC
 
