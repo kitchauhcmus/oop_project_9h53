@@ -1,1 +1,1 @@
-"""Hệ thống gợi ý của nhóm 9h53."""
+"""Công khai các thành phần của gói."""
