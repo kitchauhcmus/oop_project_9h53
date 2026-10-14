@@ -1,4 +1,3 @@
-
 from math import ceil
 from collections import defaultdict
 from .base_method import BaseMethod
