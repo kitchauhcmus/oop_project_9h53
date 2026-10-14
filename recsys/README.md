@@ -90,17 +90,6 @@ positive là {A, C, E}; negative là {B, D}; K = 3.
 
 ## 3. Chạy test
 
-Thư mục `tests/` kiểm tra công thức và cách các thành phần phối hợp.
-
-| File/thư mục | Mục đích |
-| --- | --- |
-| `tests/cornac_port/` | 36 test dựa trên Cornac gồm kiểm tra metric, chia dữ liệu và Experiment trong `recsys` |
-| `tests/test_cornac_port_contract.py` | 3 test bổ sung: AUC tính hòa điểm là 0, chỉ xét negative được chỉ định và các thành phần dự án phối hợp được với model Cornac. |
-| `tests/dataset/test_movielens.py` | 2 test trên MovieLens: cách chia khớp Cornac, không trùng cặp người dùng–item giữa các tập; điểm ba metric của MostPop/MF khớp Cornac trên test và validation. |
-
-`tests/dataset/` chứa code test, không chứa dữ liệu thật. Các test nhỏ dùng dữ liệu
-trong code hoặc `tests/cornac_port/fixtures/data.txt`, nên cần giữ file mẫu này.
-Bộ 39 test nhỏ và bộ 2 test MovieLens chạy riêng để test nhỏ không cần tải dataset.
 
 Mở Terminal trong VS Code chạy các lệnh dưới đây
 
