@@ -1,5 +1,5 @@
-# Thư viện chạy phần đánh giá dựa trên Cornac.
+# Phiên bản thư viện trong môi trường đã chạy kiểm thử.
 cornac==3.0.1
-numpy>2.0
-scipy
-tqdm
+numpy==2.5.4
+scipy==1.18.1
+tqdm==4.70.1
