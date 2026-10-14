@@ -13,7 +13,9 @@ AUC, NDCG, Recall. Chạy xong sẽ có bảng điểm để so sánh các model
 Dữ liệu được chia thành **train** để model học, **validation** để xem thử và
 chọn cấu hình, **test** để kiểm tra kết quả cuối cùng.
 
-Ví dụ khi chạy `movielens_experiment.py --method ratio`, code đi theo các bước này:
+Ví dụ khi chạy `movielens_experiment.py --method ratio`, cần dữ liệu tại `output/ml-100k/u.data`. Tải
+[MovieLens 100K](https://files.grouplens.org/datasets/movielens/ml-100k.zip),
+giải nén rồi đặt `u.data` đúng đường dẫn trên. Code đi theo các bước này:
 
 | Bước | File phụ trách | File này làm gì? |
 | --- | --- | --- |
