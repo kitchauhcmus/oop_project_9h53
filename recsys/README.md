@@ -3,14 +3,37 @@
 
 ## 1. Luồng xử lý
 
-| Bước | File phụ trách và công việc |
-| --- | --- |
-| 1. Chuẩn bị | `examples/movielens_experiment.py` đọc MovieLens, chọn cách chia, model và metric. `examples/cornac_style_demo.py` dùng dữ liệu nhỏ có sẵn trong code. |
-| 2. Chia dữ liệu | Trong `recsys/eval_methods/`: `ratio_split.py` chia ngẫu nhiên theo tỷ lệ; `stratified_split.py` chia trong từng nhóm người dùng hoặc item; `timestamp_split.py` chia theo thời gian; `cross_validation.py` chia nhiều lượt, lần lượt dùng từng phần làm test. Nếu đã chia sẵn, dùng `BaseMethod.from_splits()` trong `base_method.py`. |
-| 3. Chạy model | `recsys/experiment/experiment.py` điều phối từng model và gọi phương pháp đánh giá. `base_method.py` gọi model học trên train, sau đó dự đoán và xếp hạng item cho từng người dùng. Các ví dụ dùng model từ Cornac: MostPop dựa vào độ phổ biến, MF học sở thích người dùng–item. |
-| 4. Chấm điểm | `ranking_eval()` trong `base_method.py` xác định item phù hợp theo ngưỡng đánh giá (`rating_threshold`), gọi công thức trong `recsys/metrics/ranking.py` và lấy điểm trung bình qua các người dùng được đánh giá. Có thể tính thêm điểm validation. |
-| 5. Xuất kết quả | `recsys/experiment/result.py` chứa kết quả và tạo bảng điểm; `experiment.py` in bảng, ghi log và lưu model khi có cấu hình. Ví dụ MovieLens ghi thêm file JSON vào `output/cornac_style/`. |
+**Đầu vào:** dữ liệu người dùng–item–điểm đánh giá (thêm thời gian nếu cần),
+model và danh sách metric. **Đầu ra:** điểm AUC, NDCG@K, Recall@K của từng model
+trên test và, nếu có yêu cầu, validation.
 
+**Luồng chính:** đọc dữ liệu → chia các tập → gọi Experiment → model học →
+xếp hạng và tính metric cho từng người dùng → tổng hợp kết quả.
+Train dùng để học; validation hỗ trợ chọn cấu hình; test dùng để đánh giá cuối cùng.
+
+Ví dụ với `movielens_experiment.py --method ratio`, có thể đọc code theo thứ tự:
+
+| Bước | File / hàm | Công việc |
+| --- | --- | --- |
+| 1. Chuẩn bị | `examples/movielens_experiment.py` | Đọc MovieLens bằng Reader của Cornac; chọn RatioSplit, model MostPop/MF và ba metric. Demo nhỏ trong `examples/cornac_style_demo.py` dùng dữ liệu đã chia sẵn. |
+| 2. Tạo các tập dữ liệu | `recsys/eval_methods/ratio_split.py` và `base_method.py` | RatioSplit chia dữ liệu; BaseMethod dùng Dataset của Cornac để tạo train, validation, test và ánh xạ mã người dùng/item sang chỉ số. |
+| 3. Điều phối và huấn luyện | `recsys/experiment/experiment.py` → `Experiment.run()` → `BaseMethod.evaluate()` trong `base_method.py` | Experiment lần lượt đưa từng model vào phương pháp đánh giá. BaseMethod gọi `model.fit(train_set, val_set)` để model học; validation có thể được model dùng trong quá trình học. |
+| 4. Dự đoán và chấm điểm | `ranking_eval()` trong `base_method.py` → `recsys/metrics/ranking.py` | Với từng người dùng, lấy item phù hợp theo `rating_threshold`, tạo tập item cần xét, gọi `model.rank()` để lấy thứ hạng và điểm dự đoán. Sau đó gọi từng metric và lấy trung bình điểm qua những người dùng được đánh giá. Bỏ qua người không có positive trong tập đang đánh giá. |
+| 5. Tổng hợp và xuất | `recsys/experiment/result.py`, `experiment.py` | Đóng gói điểm và thời gian chạy; Experiment gom kết quả của các model, in bảng và ghi log. Khi có `save_dir`, lưu model cho cách đánh giá không phải CrossValidation. Ví dụ MovieLens ghi thêm JSON vào `output/cornac_style/`. |
+
+
+Các lựa chọn thay cho RatioSplit trong `recsys/eval_methods/`:
+
+| File / cách dùng | Khi nào dùng? |
+| --- | --- |
+| `ratio_split.py` | Chia ngẫu nhiên theo tỷ lệ hoặc số lượng. |
+| `stratified_split.py` | Chia trong từng nhóm người dùng hoặc item; có thể theo thời gian. |
+| `timestamp_split.py` | Chia theo thời gian để dữ liệu cũ nằm trước dữ liệu mới. |
+| `cross_validation.py` | Chạy nhiều lượt, lần lượt dùng từng phần làm test rồi tổng hợp điểm các lượt. |
+| `BaseMethod.from_splits()` trong `base_method.py` | Nhận train/test và validation nếu có, khi dữ liệu đã chia sẵn. |
+
+**Phạm vi code:** chia dữ liệu, đánh giá, công thức metric và tổng hợp kết quả dùng
+các module trong `recsys`. Reader, Dataset và model MostPop/MF dùng thư viện Cornac cài sẵn.
 
 ## 2. Recall@K, NDCG@K và AUC
 
