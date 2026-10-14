@@ -38,8 +38,7 @@ có thể ghi JSON. Giá trị không xác định được xuất thành `null`
 
 File `examples/evaluation_demo.py` minh họa luồng đánh giá bằng dữ liệu nhỏ;
 `examples/movielens_experiment.py` chạy RatioSplit trên MovieLens.
-Reader, Dataset, model chạy thử và một số tiện ích hiện vẫn dùng Cornac;
-chưa kiểm thử tích hợp Data Layer/Models của nhóm vì các bạn chưa gửi code.
+Reader, Dataset, model chạy thử hiện vẫn dùng Cornac
 
 ## 2. Recall@K, NDCG@K và AUC
 
