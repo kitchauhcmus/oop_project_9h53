@@ -23,8 +23,6 @@ Ví dụ khi chạy `movielens_experiment.py --method ratio`, code đi theo các
 | 4. Xem model gợi ý thế nào | `ranking_eval()` trong `base_method.py` và `recsys/metrics/ranking.py` | Với từng người dùng, code xác định item phù hợp dựa vào điểm họ đã chấm và ngưỡng `rating_threshold`. Sau đó nhờ model chấm điểm, xếp hạng các item, rồi dùng ba metric để kiểm tra kết quả. Cuối cùng lấy trung bình điểm của các người dùng được đánh giá; bỏ qua người không có item phù hợp trong tập đang xét. |
 | 5. In và lưu kết quả | `recsys/experiment/result.py` và `experiment.py` | `result.py` giữ điểm, thời gian chạy và tạo bảng kết quả. `experiment.py` gom kết quả các model, in ra Terminal và ghi vào file log. Nếu có `save_dir` thì lưu thêm model, trừ khi chạy CrossValidation. Ví dụ MovieLens còn lưu điểm vào file JSON trong `output/cornac_style/`. |
 
-Nếu có validation và bật `show_validation`, kết quả sẽ có thêm bảng điểm validation
-bên cạnh bảng test.
 
 Trong `recsys/eval_methods/`, mỗi file chia dữ liệu theo một cách:
 
