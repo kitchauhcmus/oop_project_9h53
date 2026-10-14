@@ -1,4 +1,4 @@
-# Kiểm thử Evaluation
+# Test
 
 Cấu trúc thư mục tương ứng với recsys: metrics, eval_methods, experiment.
 fixtures chứa dữ liệu mẫu dùng chung. dataset là bộ đối chiếu Cornac trên
