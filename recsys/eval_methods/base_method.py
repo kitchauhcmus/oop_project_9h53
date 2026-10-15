@@ -8,7 +8,16 @@ from ..metrics import RankingMetric
 from ..experiment.result import Result
 from cornac.utils import get_rng
 
-def ranking_eval(model, metrics, train_set, test_set, val_set=None, rating_threshold=1.0, exclude_unknowns=True, verbose=False):
+def ranking_eval(
+    model,  # Model dùng để huấn luyện hoặc lấy thứ hạng/điểm dự đoán.
+    metrics,  # Danh sách metric cần tính cho model.
+    train_set,  # Dataset train dùng để model học và xác định item đã biết.
+    test_set,  # Dataset cần chấm điểm trong lần đánh giá này.
+    val_set=None,  # Dataset validation; None nếu không sử dụng.
+    rating_threshold=1.0,  # Rating từ ngưỡng này trở lên được xem là positive.
+    exclude_unknowns=True,  # Bật để giới hạn ứng viên trong các item đã có ở train.
+    verbose=False,  # Bật để in thông tin và tiến trình chạy.
+):
     """Tính điểm xếp hạng cho từng người dùng rồi lấy trung bình."""
     if len(metrics) == 0:
         return ([], [])
@@ -52,7 +61,16 @@ def ranking_eval(model, metrics, train_set, test_set, val_set=None, rating_thres
 class BaseMethod:
     """Chuẩn bị dữ liệu và đánh giá model trên tập kiểm tra, tập xác thực."""
 
-    def __init__(self, data=None, fmt='UIR', rating_threshold=1.0, seed=None, exclude_unknowns=True, verbose=False, **kwargs):
+    def __init__(
+        self,
+        data=None,  # Dữ liệu tương tác đầu vào để chia và đánh giá.
+        fmt='UIR',  # Định dạng tương tác: UIR hoặc UIRT (có timestamp).
+        rating_threshold=1.0,  # Rating từ ngưỡng này trở lên được xem là positive.
+        seed=None,  # Seed để tái lập thao tác ngẫu nhiên với cùng dữ liệu.
+        exclude_unknowns=True,  # Bật để loại user/item chưa có trong train khi tạo dữ liệu đánh giá.
+        verbose=False,  # Bật để in thông tin và tiến trình chạy.
+        **kwargs,  # Tùy chọn bổ sung: ánh xạ ID global_uid_map, global_iid_map.
+    ):
         self.data = data
         self.fmt = fmt
         self.train_set = None
@@ -101,7 +119,12 @@ class BaseMethod:
                 ranking_metrics.append(metric)
         return sorted(ranking_metrics, key=lambda metric: metric.name)
 
-    def _build_datasets(self, train_data, test_data, val_data=None):
+    def _build_datasets(
+        self,
+        train_data,  # Các tương tác train chưa chuyển thành Dataset.
+        test_data,  # Các tương tác test chưa chuyển thành Dataset.
+        val_data=None,  # Các tương tác validation; None nếu không sử dụng.
+    ):
 
         # Tạo các dataset dùng chung ánh xạ ID từ train, test và validation.
         self.train_set = Dataset.build(data=train_data, fmt=self.fmt, global_uid_map=self.global_uid_map, global_iid_map=self.global_iid_map, seed=self.seed, exclude_unknowns=False)
@@ -136,7 +159,12 @@ class BaseMethod:
             print('Total users = {}'.format(self.total_users))
             print('Total items = {}'.format(self.total_items))
 
-    def build(self, train_data, test_data, val_data=None):
+    def build(
+        self,
+        train_data,  # Các tương tác train chưa chuyển thành Dataset.
+        test_data,  # Các tương tác test chưa chuyển thành Dataset.
+        val_data=None,  # Các tương tác validation; None nếu không sử dụng.
+    ):
         if train_data is None or len(train_data) == 0:
             raise ValueError('train_data is required but None or empty!')
         if test_data is None or len(test_data) == 0:
@@ -148,7 +176,16 @@ class BaseMethod:
         return self
 
     @staticmethod
-    def eval(model, train_set, test_set, val_set, rating_threshold, exclude_unknowns, ranking_metrics, verbose):
+    def eval(
+        model,  # Model dùng để huấn luyện hoặc lấy thứ hạng/điểm dự đoán.
+        train_set,  # Dataset train dùng để model học và xác định item đã biết.
+        test_set,  # Dataset cần chấm điểm trong lần đánh giá này.
+        val_set,  # Dataset validation; None nếu không sử dụng.
+        rating_threshold,  # Rating từ ngưỡng này trở lên được xem là positive.
+        exclude_unknowns,  # Bật để giới hạn ứng viên trong các item đã có ở train.
+        ranking_metrics,  # Danh sách ranking metric đã được chuẩn hóa và sắp xếp.
+        verbose,  # Bật để in thông tin và tiến trình chạy.
+    ):
         """Tính các metric và đóng gói kết quả của một model."""
         metric_avg_results = OrderedDict()
         metric_user_results = OrderedDict()
@@ -158,7 +195,12 @@ class BaseMethod:
             metric_user_results[mt.name] = user_results[i]
         return Result(model.name, metric_avg_results, metric_user_results)
 
-    def evaluate(self, model, metrics, show_validation=True):
+    def evaluate(
+        self,
+        model,  # Model dùng để huấn luyện hoặc lấy thứ hạng/điểm dự đoán.
+        metrics,  # Danh sách metric cần tính cho model.
+        show_validation=True,  # Có tính và trả thêm điểm validation hay không.
+    ):
         """Huấn luyện model và đánh giá trên các tập dữ liệu đã chuẩn bị."""
         if self.train_set is None:
             raise ValueError('train_set is required but None!')
@@ -189,7 +231,18 @@ class BaseMethod:
         return (test_result, val_result)
 
     @classmethod
-    def from_splits(cls, train_data, test_data, val_data=None, fmt='UIR', rating_threshold=1.0, exclude_unknowns=False, seed=None, verbose=False, **kwargs):
+    def from_splits(
+        cls,
+        train_data,  # Các tương tác train chưa chuyển thành Dataset.
+        test_data,  # Các tương tác test chưa chuyển thành Dataset.
+        val_data=None,  # Các tương tác validation; None nếu không sử dụng.
+        fmt='UIR',  # Định dạng tương tác: UIR hoặc UIRT (có timestamp).
+        rating_threshold=1.0,  # Rating từ ngưỡng này trở lên được xem là positive.
+        exclude_unknowns=False,  # Bật để loại user/item chưa có trong train khi tạo dữ liệu đánh giá.
+        seed=None,  # Seed để tái lập thao tác ngẫu nhiên với cùng dữ liệu.
+        verbose=False,  # Bật để in thông tin và tiến trình chạy.
+        **kwargs,  # Tùy chọn bổ sung: ánh xạ ID global_uid_map, global_iid_map.
+    ):
         """Tạo phương pháp đánh giá từ dữ liệu đã chia sẵn."""
         method = cls(fmt=fmt, rating_threshold=rating_threshold, exclude_unknowns=exclude_unknowns, seed=seed, verbose=verbose, **kwargs)
         return method.build(train_data=train_data, test_data=test_data, val_data=val_data)

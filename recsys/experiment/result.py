@@ -1,7 +1,13 @@
 import numpy as np
 NUM_FMT = '{:.4f}'
 
-def _table_format(data, headers=None, index=None, extra_spaces=0, h_bars=None):
+def _table_format(
+    data,  # Các hàng dữ liệu cần trình bày thành bảng.
+    headers=None,  # Tên các cột của bảng; None nếu không có tiêu đề.
+    index=None,  # Nhãn từng hàng (tên model); None nếu không có.
+    extra_spaces=0,  # Số khoảng trắng bổ sung vào độ rộng mỗi cột.
+    h_bars=None,  # Vị trí các hàng cần thêm đường kẻ ngang phía trước.
+):
     if headers is not None:
         data.insert(0, headers)
     if index is not None:
@@ -22,7 +28,12 @@ def _table_format(data, headers=None, index=None, extra_spaces=0, h_bars=None):
 class Result:
     """Lưu điểm trung bình và điểm theo người dùng của một model."""
 
-    def __init__(self, model_name, metric_avg_results, metric_user_results):
+    def __init__(
+        self,
+        model_name,  # Tên model gắn với kết quả đánh giá.
+        metric_avg_results,  # Điểm trung bình của từng metric cùng thời gian chạy.
+        metric_user_results,  # Điểm từng metric theo user để kiểm tra chi tiết.
+    ):
         self.model_name = model_name
         self.metric_avg_results = metric_avg_results
         self.metric_user_results = metric_user_results

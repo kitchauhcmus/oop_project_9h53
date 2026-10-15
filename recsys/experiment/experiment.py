@@ -7,7 +7,15 @@ from ..metrics.ranking import RankingMetric
 class Experiment:
     """Chạy nhiều model với cùng phương pháp đánh giá và danh sách metric."""
 
-    def __init__(self, eval_method, models, metrics, show_validation=True, verbose=False, save_dir=None):
+    def __init__(
+        self,
+        eval_method,  # Đối tượng chuẩn bị split và đánh giá từng model.
+        models,  # Danh sách model cần so sánh trên cùng các tập dữ liệu.
+        metrics,  # Danh sách metric cần tính cho model.
+        show_validation=True,  # Có tính và trả thêm điểm validation hay không.
+        verbose=False,  # Bật để in thông tin và tiến trình chạy.
+        save_dir=None,  # Thư mục lưu JSON/TXT; None dùng output/evaluation.
+    ):
         self.eval_method = eval_method
         self.models = self._validate_models(models)
         self.metrics = self._validate_metrics(metrics)
