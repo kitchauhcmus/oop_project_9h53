@@ -3,7 +3,7 @@ import pytest
 from fastapi.testclient import TestClient
 from cornac.data import Dataset, Reader
 from cornac.models import BPR
-from app import app
+from recsys.serving.app import app
 
 
 
