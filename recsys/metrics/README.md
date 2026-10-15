@@ -1,0 +1,60 @@
+# Ranking Metrics
+
+## 1. Luồng thực hiện
+
+**Luồng thực hiện:** nhận positive và dự đoán xếp hạng/điểm từ bước đánh giá → gọi compute() của metric → trả điểm cho từng user → bên eval_methods tổng hợp kết quả.
+
+Class **RankingMetric** trong [ranking.py](ranking.py) quy định giao diện
+`compute()` chung và các thuộc tính như tên metric, K. Các class **Recall**,
+**NDCG** và **AUC** kế thừa RankingMetric, mỗi class triển khai công thức riêng.
+Recall kiểm tra số positive xuất hiện trong Top-K; NDCG gọi `dcg_score()` để tính
+DCG và IDCG rồi chuẩn hóa; AUC so sánh điểm giữa các cặp positive-negative.
+
+
+## 2. Recall@K, NDCG@K và AUC
+
+**Input:** 
+
+- **Recall và NDCG:** `gt_pos` là tập các item thực sự được xác định là positive trong dữ liệu đánh giá;
+  `pd_rank` là danh sách các item được model xếp hạng theo điểm dự đoán từ cao xuống thấp.
+  Truyền K khi tạo metric, ví dụ `Recall(k=3)`, `NDCG(k=3)`.
+- **AUC:** `item_indices` chứa các item cần đánh giá, `pd_scores` chứa điểm dự đoán tương ứng theo cùng thứ tự. `gt_pos` chứa các item positive, còn `gt_neg` chứa các item negative. Nếu không truyền `gt_neg`, những item không thuộc `gt_pos` sẽ được xem là negative. AUC đánh giá trên toàn bộ tập ứng viên, không sử dụng K.
+
+| Metric | Cách tính | Ý nghĩa |
+| --- | --- | --- |
+| **Recall@K** | Số positive trong Top-K / tổng số positive | Tìm đúng bao nhiêu item |
+| **NDCG@K** | DCG / IDCG. DCG cộng `1/log2(vị trí+1)` cho mỗi positive trong Top-K; IDCG là điểm tối đa khi xếp positive lên đầu. | Xếp item phù hợp cao đến đâu |
+| **AUC** | Số cặp có điểm positive **lớn hơn** điểm negative / tổng số cặp positive-negative. | Phân biệt positive và negative tốt đến mức nào |
+
+**Quy ước AUC:** cặp hòa điểm đóng góp **0** vào tử số.
+Ví dụ, nếu chỉ có một positive và một negative cùng điểm thì AUC bằng 0.
+
+**Ví dụ:** Model xếp hạng A, B, C, D, E theo điểm giảm dần, không hòa điểm;
+positive là {A, C, E}; negative là {B, D}; K = 3.
+
+*Lưu ý:* Các item không thuộc tập positive được xem là negative để tính toán, nhưng không có nghĩa người dùng thực sự không thích chúng. Trong ví dụ này, item positive được tính là 1, item negative được tính là 0; vị trí xếp hạng bắt đầu từ 1.
+
+**Recall@3**
+
+- **Cách tính:** Top-3 là A, B, C, có 2 positive là A và C.
+  Vậy `Recall@3 = 2/3 ≈ 0.6667`.
+- **Ý nghĩa:** Model có tìm được nhiều item trong A, C, E ở Top-3 không?
+  Đánh giá khả năng tìm lại item phù hợp, hạn chế bỏ sót.
+
+**NDCG@3**
+
+- **Cách tính:** A ở vị trí 1, C ở vị trí 3 nên
+  `DCG = 1/log2(2) + 1/log2(4) = 1.5`. Xếp lý tưởng ba positive lên đầu thì
+  `IDCG = 1 + 1/log2(3) + 1/log2(4) ≈ 2.1309`. Vậy `NDCG@3 ≈ 0.7039`.
+- **Ý nghĩa:** Model có đưa A, C, E lên những vị trí đầu không?
+  Đánh giá khả năng ưu tiên item phù hợp ở vị trí cao trong danh sách gợi ý.
+
+**AUC**
+
+- **Cách tính:** Có `3 × 2 = 6` cặp positive-negative. Positive có điểm cao hơn
+  negative ở 3 cặp: (A, B), (A, D), (C, D). Không có cặp hòa nên `AUC = 3/6 = 0.5`.
+- **Ý nghĩa:** Model có chấm điểm A, C, E cao hơn B, D không?
+  Đánh giá khả năng phân biệt positive và negative trên toàn bộ tập ứng viên.
+
+**Output:** Khi dữ liệu hợp lệ, Recall@K, NDCG@K và AUC trả về điểm từ **0 đến 1**, càng cao càng tốt. Recall@K và NDCG@K có thể trả `NaN` khi không có positive; AUC có thể trả `NaN` khi không có positive hoặc negative. Đây là kết quả không xác định, không phải điểm 0. Đầu vào không hợp lệ cũng có thể gây lỗi.
+
