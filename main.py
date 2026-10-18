@@ -1,13 +1,17 @@
-import os
-from oop_project_9h53.readers.rating_reader import RatingReader
+"""Run the MovieLens popularity-baseline example."""
+
+from datasets import load_feedback
+from experiment import run_popularity_experiment
+
 
 def main():
-    cur_dir = os.path.dirname(os.path.abspath(__file__))
-
-    file_path = os.path.join(cur_dir, "data", "ratings.csv")
-
-    reader = RatingReader(file_path)
-    ratings_data = reader.get_data()
+    interactions = load_feedback(fmt="UIR")
+    results = run_popularity_experiment(interactions)
+    print("MovieLens popularity baseline")
+    print(f"Train interactions: {results['train_size']:,}")
+    print(f"Test interactions:  {results['test_size']:,}")
+    print(f"MAE:  {results['MAE']:.4f}")
+    print(f"RMSE: {results['RMSE']:.4f}")
 
 
 if __name__ == "__main__":
