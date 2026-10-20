@@ -5,7 +5,9 @@ This dataset (ml-latest-small) describes 5-star rating and free-text tagging act
 
 Users were selected at random for inclusion. All selected users had rated at least 20 movies. No demographic information is included. Each user is represented by an id, and no other information is provided.
 
-The data are contained in the files `links.csv`, `movies.csv`, `ratings.csv` and `tags.csv`. More details about the contents and use of all these files follows.
+The project does not bundle the dataset files. Its MovieLens loader downloads
+the selected ratings or movie metadata file on first use and stores it in the
+user cache (by default `~/.9h53`), following the same usage terms below.
 
 This is a *development* dataset. As such, it may change over time and is not an appropriate dataset for shared research results. See available *benchmark* datasets if that is your intent.
 

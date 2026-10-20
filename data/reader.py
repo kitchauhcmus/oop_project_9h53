@@ -4,7 +4,13 @@ import csv
 from io import StringIO
 from pathlib import Path
 
-from exception import DataFormatError
+try:  # Works both as top-level ``data`` and nested ``recsys.data``.
+    from ..exceptions import DataError as DataFormatError
+except ImportError:
+    try:
+        from ..exception import DataFormatError
+    except ImportError:
+        from exception import DataFormatError
 
 
 class Reader:
@@ -23,7 +29,7 @@ class Reader:
         "T": ("timestamp", "time"),
     }
 
-    def read(self, file_path, fmt="UIRT", sep=",", skip_lines=0, encoding="utf-8"):
+    def read(self, file_path, fmt="UIR", sep="\t", skip_lines=0, encoding="utf-8"):
         fmt = fmt.upper()
         if fmt not in {"UIR", "UIRT"}:
             raise ValueError("fmt must be 'UIR' or 'UIRT'")
