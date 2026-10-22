@@ -47,4 +47,3 @@ nhiều K trước khi huấn luyện. Quy tắc chia tập xem trong
 [Metrics](../metrics/README.md).
 
 `run()` mặc định lưu vào `output/evaluation`; truyền `save_dir` để đổi nơi lưu.
-Đây là kết quả đánh giá, không phải file model để Serving nạp.
