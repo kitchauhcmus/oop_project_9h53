@@ -1,3 +1,2 @@
-# Chỉ cần cho Evaluation + Data Layer + Models của nhóm.
 numpy
 scipy
