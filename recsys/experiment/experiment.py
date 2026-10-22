@@ -13,14 +13,12 @@ class Experiment:
         models,  # Danh sách model cần so sánh trên cùng các tập dữ liệu.
         metrics,  # Danh sách metric cần tính cho model.
         show_validation=True,  # Có tính và trả thêm điểm validation hay không.
-        verbose=False,  # Bật để in thông tin và tiến trình chạy.
         save_dir=None,  # Thư mục lưu JSON/TXT; None dùng output/evaluation.
     ):
         self.eval_method = eval_method
         self.models = self._validate_models(models)
         self.metrics = self._validate_metrics(metrics)
         self.show_validation = show_validation
-        self.verbose = verbose
         self.save_dir = save_dir
         self.result = None
         self.val_result = None
@@ -35,7 +33,7 @@ class Experiment:
         for model in input_models:
             if not isinstance(getattr(model, 'name', None), str) or not model.name:
                 raise ValueError('Every model must have a non-empty name')
-            for method in ('fit', 'rank', 'transform'):
+            for method in ('fit', 'rank'):
                 if not callable(getattr(model, method, None)):
                     raise ValueError(f'Model {model.name} must implement {method}()')
         return list(input_models)
@@ -60,10 +58,6 @@ class Experiment:
         """Chạy các model, in bảng điểm và lưu kết quả theo cấu hình."""
         self.val_result = None
         self._create_result()
-        if self.verbose:
-            self.eval_method.verbose = self.verbose
-            for model in self.models:
-                model.verbose = self.verbose
         for model in self.models:
             test_result, val_result = self.eval_method.evaluate(model=model, metrics=self.metrics, show_validation=self.show_validation)
             self.result.append(test_result)

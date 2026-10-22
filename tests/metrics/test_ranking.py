@@ -27,6 +27,15 @@ class TestRanking(unittest.TestCase):
         self.assertEqual(metric.k, -1)
         self.assertEqual(metric.compute(), 1.0)
 
+    def test_invalid_k(self):
+        for cls in (Recall, NDCG):
+            for k in (0, -2, 1.5, True, '10', [], [1, 2.5], [True], np.array([[1, 2]])):
+                with self.subTest(metric=cls.__name__, k=k):
+                    with self.assertRaises(ValueError):
+                        cls(k)
+            self.assertEqual(cls(np.int64(2)).k, 2)
+            self.assertEqual(cls([1, 3]).k, [1, 3])
+
     def test_ndcg(self):
         # Kiểm tra điểm NDCG theo thứ hạng, trên toàn danh sách và Top-K.
         ndcg = NDCG()

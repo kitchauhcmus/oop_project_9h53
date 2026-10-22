@@ -8,10 +8,11 @@ from pathlib import Path
 import unittest
 import cornac
 import numpy as np
-from cornac.data import Reader
-from cornac.models import MF, MostPop
+from recsys.data import Reader
+from cornac.data import Reader as OriginalReader
+from recsys.models import PopularityRecommender, MatrixFactorization, UserKNNRecommender
 from cornac.eval_methods import RatioSplit as OriginalRatioSplit
-from cornac.experiment import Experiment as OriginalExperiment
+from cornac.eval_methods.base_method import ranking_eval as original_ranking_eval
 from recsys.eval_methods import RatioSplit
 from recsys.experiment import Experiment
 from recsys.metrics import AUC, NDCG, Recall
@@ -33,6 +34,7 @@ class TestMovieLens(unittest.TestCase):
 
     def test_split_parity(self):
         # Kiểm tra chia MovieLens khớp Cornac và không trùng cặp người dùng-item giữa các tập.
+        self.assertEqual(self.data, OriginalReader().read(str(self.path), fmt='UIRT', sep='\t'))
         local, original = (self.split(), self.split(OriginalRatioSplit))
         parts = []
         for attribute in ('train_set', 'val_set', 'test_set'):
@@ -42,42 +44,68 @@ class TestMovieLens(unittest.TestCase):
             self.assertEqual(actual.iid_map, expected.iid_map)
             for left, right in zip(actual.uir_tuple, expected.uir_tuple):
                 np.testing.assert_array_equal(left, right)
+            np.testing.assert_array_equal(actual.timestamps, expected.timestamps)
             parts.append(set(zip(actual.uir_tuple[0], actual.uir_tuple[1])))
         for i in range(len(parts)):
             for j in range(i + 1, len(parts)):
                 self.assertFalse(parts[i] & parts[j], 'A user-item pair leaked between splits')
 
     def test_score_parity(self):
-        # Đối chiếu ba metric của MostPop và MF với Cornac trên cả test và validation.
-
-        def models():
-            return [MostPop(), MF(k=10, max_iter=5, learning_rate=0.01, lambda_reg=0.02, use_bias=True, seed=123, num_threads=1)]
-        local_dir, original_dir = (self.output / 'local', self.output / 'cornac')
-        local_dir.mkdir(exist_ok=True)
-        original_dir.mkdir(exist_ok=True)
-        local = Experiment(self.split(), models(), [AUC(), NDCG(10), Recall(10)], save_dir=str(local_dir))
-        original = OriginalExperiment(self.split(OriginalRatioSplit), models(), [cornac.metrics.AUC(), cornac.metrics.NDCG(10), cornac.metrics.Recall(10)], save_dir=str(original_dir))
+        # Cùng dự đoán của model nhóm: hai bộ Evaluation phải tính điểm giống nhau.
+        # Không so điểm MF nhóm với MF Cornac vì thuật toán huấn luyện khác nhau.
+        models = [PopularityRecommender(),
+                  MatrixFactorization(k_factors=10, n_epochs=1, random_state=123),
+                  UserKNNRecommender(k_neighbors=20)]
+        method = self.split()
+        local = Experiment(method, models, [AUC(), NDCG(10), Recall(10)],
+                           save_dir=str(self.output / 'local'))
         with contextlib.redirect_stdout(io.StringIO()):
             local.run()
-            original.run()
-        report = {'dataset': str(self.path.resolve()), 'rows': len(self.data), 'sha256': hashlib.sha256(self.path.read_bytes()).hexdigest(), 'cornac_version': cornac.__version__, 'seed': 123, 'mf_iterations': 5, 'k': 10, 'rating_threshold': 4, 'test_size': 0.2, 'val_size': 0.1, 'results': {}}
-        for phase in ('result', 'val_result'):
-            actual_results, expected_results = (getattr(local, phase), getattr(original, phase))
-            self.assertEqual(len(actual_results), 2)
-            self.assertEqual(len(actual_results), len(expected_results))
+
+        class ReferenceAdapter:
+            # Chỉ dùng trong test: Cornac truyền k, model nhóm trả toàn bộ thứ hạng.
+            def __init__(self, model):
+                self.model = model
+
+            def rank(self, user_idx, item_indices, k=-1):
+                return self.model.rank(user_idx=user_idx, item_indices=item_indices)
+
+        report = {'dataset': str(self.path.resolve()), 'rows': len(self.data),
+                  'sha256': hashlib.sha256(self.path.read_bytes()).hexdigest(),
+                  'cornac_version': cornac.__version__, 'seed': 123,
+                  'mf_epochs': 1, 'k': 10, 'rating_threshold': 4, 'results': {}}
+        reference_metrics = [cornac.metrics.AUC(), cornac.metrics.NDCG(10),
+                             cornac.metrics.Recall(10)]
+        for phase, dataset, validation in (
+            ('result', method.test_set, method.val_set),
+            ('val_result', method.val_set, None),
+        ):
+            actual_results = getattr(local, phase)
+            self.assertEqual(len(actual_results), 3)
             report['results'][phase] = {}
-            for actual, expected in zip(actual_results, expected_results):
-                self.assertEqual(actual.model_name, expected.model_name)
+            for model, actual in zip(models, actual_results):
+                expected, _ = original_ranking_eval(
+                    model=ReferenceAdapter(model), metrics=reference_metrics,
+                    train_set=method.train_set, test_set=dataset, val_set=validation,
+                    rating_threshold=4, exclude_unknowns=True,
+                )
                 scores = {}
-                for metric in ('AUC', 'NDCG@10', 'Recall@10'):
-                    value = float(actual.metric_avg_results[metric])
-                    baseline = float(expected.metric_avg_results[metric])
-                    self.assertTrue(np.isfinite(value), f'{actual.model_name}: {metric} is undefined')
+                for metric, baseline in zip(reference_metrics, expected):
+                    value = float(actual.metric_avg_results[metric.name])
+                    self.assertTrue(np.isfinite(value))
                     self.assertGreaterEqual(value, 0.0)
                     self.assertLessEqual(value, 1.0)
-                    self.assertAlmostEqual(value, baseline, places=10, msg=f'{phase}/{actual.model_name}/{metric}')
-                    scores[metric] = {'local': value, 'cornac': baseline}
-                report['results'][phase][actual.model_name] = scores
-        (self.output / 'comparison.json').write_text(json.dumps(report, indent=2, allow_nan=False), encoding='utf-8')
+                    self.assertAlmostEqual(value, baseline, places=10,
+                                           msg=f'{phase}/{model.name}/{metric.name}')
+                    scores[metric.name] = {'local': value, 'reference': float(baseline)}
+                report['results'][phase][model.name] = scores
+        exported = json.loads(local.output_file.read_text(encoding='utf-8'))
+        self.assertEqual(len(exported['test']), 3)
+        self.assertEqual(len(exported['validation']), 3)
+        (self.output / 'comparison.json').write_text(
+            json.dumps(report, indent=2, allow_nan=False), encoding='utf-8',
+        )
+
+
 if __name__ == '__main__':
     unittest.main()

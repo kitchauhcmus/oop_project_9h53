@@ -27,7 +27,7 @@ class TestResultExport(unittest.TestCase):
     def test_save_results(self):
 
         # Lưu JSON và bảng kết quả cho nhiều model, không gọi model.save().
-        models = [SimpleNamespace(name=n, fit=Mock(), rank=Mock(), transform=Mock(), save=Mock())
+        models = [SimpleNamespace(name=n, fit=Mock(), rank=Mock(), save=Mock())
                   for n in ('A', 'B')]
         method = SimpleNamespace(val_set=None, rating_threshold=4, exclude_unknowns=True, seed=123)
         method.evaluate = Mock(side_effect=[(Result(n, {'AUC': score}, {}), None)
