@@ -17,5 +17,3 @@ Hướng dẫn cài đặt và chạy: [EVALUATION_SETUP.md](EVALUATION_SETUP.md
 - [Experiment](recsys/experiment/README.md): chạy nhiều model và xuất kết quả.
 - [Tests](tests/README.md): kiểm tra Evaluation và đối chiếu MovieLens.
 
-Evaluation sử dụng Data Layer và Models trong `recsys`. Serving hiện còn dùng
-Cornac và cần được phần phụ trách Serving tích hợp riêng.
