@@ -11,7 +11,6 @@ from recsys.exceptions import (
 class BaseRecommender(ABC):
     """
     Lớp cơ sở trừu tượng cho mọi mô hình gợi ý (Recommendation Models).
-    Tương thích kép: Chạy được với cả InteractionDataset tự viết và cornac.data.Dataset.
     """
     def __init__(self, name: str):
         self._name = name
@@ -35,7 +34,6 @@ class BaseRecommender(ABC):
         if not self._is_fitted or self._train_set is None:
             raise ModelNotFittedError(f"Mô hình '{self._name}' chưa được huấn luyện. Hãy gọi fit() trước.")
 
-    # --- Adapter hỗ trợ đọc cả Dataset tự viết lẫn Cornac Dataset ---
     @staticmethod
     def _extract_triplets(train_set: Any) -> Tuple[np.ndarray, np.ndarray, np.ndarray]:
         if hasattr(train_set, "triplet_arrays"):
@@ -86,7 +84,6 @@ class BaseRecommender(ABC):
         u_indices, i_indices, _ = self._extract_triplets(self._train_set)
         return set(i_indices[u_indices == inner_uid].tolist())
 
-    # --- Các phương thức cốt lõi ---
     def fit(self, train_set: Any, val_set: Any = None) -> "BaseRecommender":
         if train_set is None:
             raise DataError("Tập dữ liệu huấn luyện không được phép None.")
@@ -108,7 +105,6 @@ class BaseRecommender(ABC):
         pass
 
     def score(self, user_idx: int, item_idx: int | None = None) -> np.ndarray | float:
-        """Hỗ trợ giao diện chuẩn Cornac: score(user_idx) hoặc score(user_idx, item_idx)."""
         self._check_fitted()
         if not isinstance(user_idx, (int, np.integer)) or user_idx < 0 or user_idx >= self._train_set.num_users:
             raise UnknownEntityError(f"user_idx={user_idx} nằm ngoài phạm vi.")
@@ -124,7 +120,6 @@ class BaseRecommender(ABC):
         user_idx: int,
         item_indices: List[int] | None = None
     ) -> Tuple[np.ndarray, np.ndarray]:
-        """Hỗ trợ giao diện chuẩn Cornac: trả về (ranked_items, item_scores)."""
         self._check_fitted()
         all_scores = self.score(user_idx, item_idx=None).copy()
         if item_indices is None:

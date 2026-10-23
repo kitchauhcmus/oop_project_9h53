@@ -4,7 +4,7 @@ from recsys.models.base import BaseRecommender
 from recsys.exceptions import InvalidParameterError
 
 class PopularityRecommender(BaseRecommender):
-    """Mô hình gợi ý theo độ phổ biến (tương ứng MostPop trong Cornac)."""
+    """Mô hình gợi ý theo độ phổ biến"""
     def __init__(self, name: str = "PopularityRecommender"):
         super().__init__(name=name)
         self._item_popularity_scores: np.ndarray = np.array([])
