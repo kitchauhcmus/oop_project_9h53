@@ -19,7 +19,7 @@ from recsys.models import (
 )
 
 
-class TestTeamModels(unittest.TestCase):
+class TestModelIntegration(unittest.TestCase):
     def setUp(self):
         self.train = [('u', 'a', 5), ('v', 'b', 5), ('v', 'c', 4),
                       ('w', 'b', 5), ('w', 'd', 3), ('x', 'e', 5)]

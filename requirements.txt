@@ -6,4 +6,3 @@ tqdm==4.70.1
 fastapi
 uvicorn
 pydantic
-cornac

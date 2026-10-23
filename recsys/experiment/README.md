@@ -47,3 +47,23 @@ nhiều K trước khi huấn luyện. Quy tắc chia tập xem trong
 [Metrics](../metrics/README.md).
 
 `run()` mặc định lưu vào `output/evaluation`; truyền `save_dir` để đổi nơi lưu.
+
+## Ghi chú chạy thử
+
+Chạy tại thư mục gốc repo sau khi cài thư viện chung:
+
+```powershell
+python -m pip install -r requirements.txt
+python -m examples.evaluation_demo
+python -m examples.movielens_experiment --data "C:\data\ml-100k\u.data" --iterations 1
+```
+
+Data Layer nằm trong `recsys/data`, `recsys/datasets`, `recsys/utils`.
+Ví dụ MovieLens đọc UIRT, chia ngẫu nhiên với RatioSplit, chạy các model và xuất
+AUC, NDCG@10, Recall@10 cùng thời gian. Timestamp được giữ trong Dataset;
+RatioSplit không chia theo thời gian. `--iterations 1` dùng để chạy thử nhanh.
+
+Bảng và JSON/TXT do Experiment xuất ra là kết quả dùng để báo cáo hoặc đối chiếu
+benchmark. Khi so sánh với hệ thống khác, cần cùng dữ liệu chia tập, ngưỡng rating,
+K và quy tắc chọn ứng viên. Các unit test chỉ kiểm tra tính đúng của code;
+không chạy Cornac để tạo bảng benchmark. Xem [hướng dẫn test](../../tests/README.md).
