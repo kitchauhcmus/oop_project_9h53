@@ -198,14 +198,25 @@ class BaseMethod:
                 if pairs & other_pairs:
                     raise ValueError(f'{name} and {other_name} contain overlapping user-item pairs')
             split_pairs[name] = pairs
-        self.val_set = None
-        self.global_uid_map.clear()
-        self.global_iid_map.clear()
-        # Tạo các dataset dùng chung ánh xạ ID từ train, test và validation.
-        self.train_set = Dataset.build(data=train_data, fmt=self.fmt, global_uid_map=self.global_uid_map, global_iid_map=self.global_iid_map, seed=self.seed, exclude_unknowns=False)
-        self.test_set = Dataset.build(data=test_data, fmt=self.fmt, global_uid_map=self.global_uid_map, global_iid_map=self.global_iid_map, seed=self.seed, exclude_unknowns=self.exclude_unknowns)
+        # Tạo bằng ánh xạ mới; nếu có lỗi, các Dataset cũ vẫn nguyên vẹn.
+        uid_map, iid_map = OrderedDict(), OrderedDict()
+        train_set = Dataset.build(
+            data=train_data, fmt=self.fmt, global_uid_map=uid_map,
+            global_iid_map=iid_map, seed=self.seed, exclude_unknowns=False,
+        )
+        test_set = Dataset.build(
+            data=test_data, fmt=self.fmt, global_uid_map=uid_map,
+            global_iid_map=iid_map, seed=self.seed, exclude_unknowns=self.exclude_unknowns,
+        )
+        val_set = None
         if val_data is not None and len(val_data) > 0:
-            self.val_set = Dataset.build(data=val_data, fmt=self.fmt, global_uid_map=self.global_uid_map, global_iid_map=self.global_iid_map, seed=self.seed, exclude_unknowns=self.exclude_unknowns)
+            val_set = Dataset.build(
+                data=val_data, fmt=self.fmt, global_uid_map=uid_map,
+                global_iid_map=iid_map, seed=self.seed, exclude_unknowns=self.exclude_unknowns,
+            )
+        # Chỉ thay trạng thái sau khi tất cả các tập được tạo thành công.
+        self.global_uid_map, self.global_iid_map = uid_map, iid_map
+        self.train_set, self.test_set, self.val_set = train_set, test_set, val_set
         return self
 
     @staticmethod

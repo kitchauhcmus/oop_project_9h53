@@ -14,7 +14,7 @@
 
 `total_users`, `total_items`: trả tổng số user và item trong bảng ánh xạ ID chung; đây là các property.
 
-`build_datasets()`: kiểm tra train/test và từ chối cặp user–item xuất hiện ở nhiều tập, xóa trạng thái cũ rồi gọi `Dataset.build()` của Data Layer để tạo các Dataset dùng chung ánh xạ ID; trả `self`.
+`build_datasets()`: kiểm tra train/test và từ chối cặp user–item xuất hiện ở nhiều tập, gọi `Dataset.build()` với ánh xạ tạm và chỉ thay trạng thái khi tất cả Dataset được tạo thành công của Data Layer để tạo các Dataset dùng chung ánh xạ ID; trả `self`.
 
 `from_splits()`: nhận dữ liệu đã chia sẵn, tạo đối tượng BaseMethod và gọi `build_datasets()`; trả đối tượng đã có các Dataset.
 
@@ -50,3 +50,5 @@ evaluate()
 - `build_datasets()` và `from_splits()` báo lỗi nếu train, test hoặc validation chứa chung cặp user–item, trước khi lọc unknown. Trùng trong riêng một tập vẫn do Dataset xử lý.
 - `exclude_unknowns=True` có thể làm số dòng Dataset thực tế ít hơn kích thước chia ban đầu.
 - `metrics` là list, ví dụ `[AUC(), Recall(10), NDCG([5, 10])]`. `organize_metrics()` mở rộng list K trước khi tính điểm.
+
+Nếu tạo lại Dataset thất bại, train/test/validation và ánh xạ ID của lần tạo trước được giữ nguyên.

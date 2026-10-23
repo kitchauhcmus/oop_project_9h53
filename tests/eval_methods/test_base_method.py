@@ -60,6 +60,27 @@ class TestBaseMethod(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, 'overlapping'):
                     BaseMethod.from_splits(train_data=train_rows, test_data=test_rows, val_data=val_rows)
 
+    def test_failed_rebuild_preserves_datasets(self):
+        train = [('u', 'a', 5), ('v', 'b', 5), ('v', 'c', 5)]
+        method = BaseMethod.from_splits(
+            train, [('u', 'b', 5)], [('u', 'c', 5)], exclude_unknowns=True,
+        )
+        original = (method.train_set, method.test_set, method.val_set)
+        old_maps = (dict(method.global_uid_map), dict(method.global_iid_map))
+        for new_train, new_test, new_val in (
+            ([('x', 'z', 5)], [('unknown', 'new', 5)], None),
+            (train, [('u', 'b', 5)], [('unknown', 'new', 5)]),
+        ):
+            with self.subTest(validation=new_val):
+                with self.assertRaisesRegex(ValueError, 'empty after filtering'):
+                    method.build_datasets(new_train, new_test, new_val)
+                for actual, expected in zip((method.train_set, method.test_set, method.val_set), original):
+                    self.assertIs(actual, expected)
+                self.assertEqual(dict(method.global_uid_map), old_maps[0])
+                self.assertEqual(dict(method.global_iid_map), old_maps[1])
+                result, _ = method.evaluate(PopularityRecommender(), [Recall(2)])
+                self.assertEqual(result.metric_avg_results['Recall@2'], 1.0)
+
     def test_organize_metrics(self):
         # Kiểm tra tách các giá trị K, bỏ trùng, sắp xếp metric và từ chối loại không hợp lệ.
         ranking_metrics = BaseMethod.organize_metrics([NDCG(), AUC()])

@@ -1,4 +1,5 @@
 import json
+from numbers import Integral
 from pathlib import Path
 from datetime import datetime
 from .result import ExperimentResult
@@ -72,12 +73,15 @@ class Experiment:
         save_dir = Path('output/evaluation' if self.save_dir is None else self.save_dir)
         save_dir.mkdir(parents=True, exist_ok=True)
         self.output_file = save_dir / f'evaluation-{timestamp}.json'
+        seed = getattr(self.eval_method, 'seed', None)
+        if isinstance(seed, Integral):
+            seed = int(seed)  # Chuyển số nguyên NumPy thành kiểu JSON hỗ trợ.
         report = {
             'schema_version': 1,
             'evaluation_method': type(self.eval_method).__name__,
             'rating_threshold': getattr(self.eval_method, 'rating_threshold', None),
             'exclude_unknowns': getattr(self.eval_method, 'exclude_unknowns', None),
-            'seed': getattr(self.eval_method, 'seed', None),
+            'seed': seed,
             'undefined_value': None,
             'test': self.result.to_records(),
             'validation': self.val_result.to_records() if self.val_result is not None else [],

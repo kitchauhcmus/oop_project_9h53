@@ -67,3 +67,5 @@ Bảng và JSON/TXT do Experiment xuất ra là kết quả dùng để báo cá
 benchmark. Khi so sánh với hệ thống khác, cần cùng dữ liệu chia tập, ngưỡng rating,
 K và quy tắc chọn ứng viên. Các unit test chỉ kiểm tra tính đúng của code;
 không chạy Cornac để tạo bảng benchmark. Xem [hướng dẫn test](../../tests/README.md).
+
+Khi xuất JSON, seed kiểu số nguyên NumPy được chuyển thành số nguyên Python; seed `None` được ghi thành `null`.
