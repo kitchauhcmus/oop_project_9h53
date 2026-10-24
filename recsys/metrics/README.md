@@ -1,15 +1,36 @@
 # Ranking Metrics
 
-## 1. Luồng thực hiện
+## 1. Giải thích các hàm
 
-**Luồng thực hiện:** nhận positive và dự đoán xếp hạng/điểm từ bước đánh giá → gọi compute() của metric → trả điểm cho từng user → bên eval_methods tổng hợp kết quả.
+### Class RankingMetric
 
-Class **RankingMetric** trong [ranking.py](ranking.py) quy định giao diện
-`compute()` chung và các thuộc tính như tên metric, K. Các class **Recall**,
-**NDCG** và **AUC** kế thừa RankingMetric, mỗi class triển khai công thức riêng.
-Recall kiểm tra số positive xuất hiện trong Top-K; NDCG gọi `dcg_score()` để tính
-DCG và IDCG rồi chuẩn hóa; AUC so sánh điểm giữa các cặp positive-negative.
+`__init__()`: kiểm tra K rồi lưu tên metric, giá trị K và quy ước điểm cao hơn có tốt hơn hay không. K phải là số nguyên dương hoặc -1; có thể truyền list/tuple/mảng một chiều không rỗng gồm các K hợp lệ. Không chấp nhận boolean, số thực hoặc chuỗi. Sai cấu hình sẽ báo ValueError ngay khi tạo metric.
 
+Ví dụ `Recall([5, 10])` cần đi qua `organize_metrics()` để thành hai metric trước khi gọi `compute()`. `compute()` của Recall/NDCG tính cho một K mỗi lần.
+
+`compute()`: phương thức trừu tượng quy định giao diện tính điểm; các lớp metric con phải triển khai.
+
+### Class NDCG
+
+`__init__()`: nhận K và khởi tạo metric NDCG tại K.
+
+`dcg_score()`: nhận các item positive và danh sách xếp hạng, tính tổng điểm liên quan có giảm trọng số theo vị trí; trả điểm DCG.
+
+`compute()`: tính DCG của danh sách dự đoán và IDCG của thứ tự lý tưởng, trả `DCG / IDCG` cho một user.
+
+### Class Recall
+
+`__init__()`: nhận K và khởi tạo metric Recall tại K.
+
+`compute()`: nhận các item positive và danh sách xếp hạng, trả tỷ lệ positive tìm được trong Top-K trên tổng số positive của một user.
+
+### Class AUC
+
+`__init__()`: khởi tạo metric AUC, không dùng giới hạn Top-K.
+
+`compute()`: nhận ID ứng viên, điểm dự đoán tương ứng và các item positive/negative; trả tỷ lệ cặp có điểm positive lớn hơn negative. Trong code hiện tại, cặp hòa điểm đóng góp 0.
+
+**Lưu ý chung:** các hàm `compute()` tính điểm cho một user; `ranking_eval()` tổng hợp điểm qua các user. Các hàm `__init__()` khởi tạo trạng thái, không trả kết quả đánh giá.
 
 ## 2. Recall@K, NDCG@K và AUC
 

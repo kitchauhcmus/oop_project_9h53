@@ -1,8 +1,8 @@
 from pathlib import Path
 import unittest
-from cornac.data import Reader
+from recsys.data import Reader
 from recsys.eval_methods import RatioSplit
-from cornac.models import PMF
+from recsys.models import MatrixFactorization
 from recsys.metrics import NDCG, Recall
 from recsys.experiment.experiment import Experiment
 
@@ -13,12 +13,12 @@ class TestExperiment(unittest.TestCase):
 
     def test_with_ratio_split(self):
         # Kiểm tra Experiment chạy với RatioSplit và thử cấu hình thiếu model hoặc metric.
-        Experiment(eval_method=RatioSplit(self.data + [(self.data[0][0], self.data[1][1], 5.0)], exclude_unknowns=True, seed=123, verbose=True), models=[PMF(1, 0)], metrics=[NDCG(2), Recall(2)], verbose=True).run()
+        Experiment(eval_method=RatioSplit(self.data + [(self.data[0][0], self.data[1][1], 5.0)], exclude_unknowns=True, seed=123), models=[MatrixFactorization(k_factors=1, n_epochs=1)], metrics=[NDCG(2), Recall(2)]).run()
         with self.assertRaises(ValueError):
             Experiment(None, None, None)
 
         with self.assertRaises(ValueError):
-            Experiment(None, [PMF(1, 0)], None)
+            Experiment(None, [MatrixFactorization(k_factors=1, n_epochs=1)], None)
 
 
 if __name__ == '__main__':

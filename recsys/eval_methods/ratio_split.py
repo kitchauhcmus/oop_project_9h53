@@ -1,6 +1,7 @@
-from math import ceil
+from math import ceil, isfinite
+from numbers import Integral, Real
 from .base_method import BaseMethod
-from cornac.utils.common import safe_indexing
+from ..utils import safe_indexing
 
 class RatioSplit(BaseMethod):
     """Chia ngẫu nhiên tương tác theo tỷ lệ train, validation và test."""
@@ -13,11 +14,15 @@ class RatioSplit(BaseMethod):
         rating_threshold=1.0,  # Rating từ ngưỡng này trở lên được xem là positive.
         seed=None,  # Seed để tái lập thao tác ngẫu nhiên với cùng dữ liệu.
         exclude_unknowns=True,  # Bật để loại user/item chưa có trong train khi tạo dữ liệu đánh giá.
-        verbose=False,  # Bật để in thông tin và tiến trình chạy.
-        **kwargs,  # Tùy chọn cho BaseMethod và data_size dùng tính kích thước split.
+        **kwargs,  # Tùy chọn cho BaseMethod; data_size nếu có phải bằng len(data).
     ):
-        super().__init__(data=data, rating_threshold=rating_threshold, seed=seed, exclude_unknowns=exclude_unknowns, verbose=verbose, **kwargs)
-        self.train_size, self.val_size, self.test_size = self.validate_size(val_size=val_size, test_size=test_size, data_size=kwargs.get('data_size', len(data)))
+        if 'data_size' in kwargs and kwargs.pop('data_size') != len(data):
+            raise ValueError('data_size must equal len(data)')
+        pairs = [(row[0], row[1]) for row in data]
+        if len(set(pairs)) != len(pairs):
+            raise ValueError('Duplicate user-item pairs must be resolved before splitting')
+        super().__init__(data=data, rating_threshold=rating_threshold, seed=seed, exclude_unknowns=exclude_unknowns, **kwargs)
+        self.train_size, self.val_size, self.test_size = self.validate_size(val_size=val_size, test_size=test_size, data_size=len(data))
         self._split()
 
     @staticmethod
@@ -26,22 +31,22 @@ class RatioSplit(BaseMethod):
         test_size,  # Tỷ lệ test nếu < 1; từ 1 trở lên là số tương tác.
         data_size,  # Tổng số tương tác dùng để tính kích thước các tập.
     ):
-        if val_size is None:
-            val_size = 0.0
-        elif val_size < 0:
-            raise ValueError('val_size={} should be greater than zero'.format(val_size))
-        elif val_size >= data_size:
-            raise ValueError(f'val_size={val_size} should be smaller than data_size={data_size}')
-        if test_size is None:
-            test_size = 0.0
-        elif test_size < 0:
-            raise ValueError(f'test_size={test_size} should be greater than zero')
-        elif test_size >= data_size:
-            raise ValueError(f'test_size={test_size} should be smaller than data_size={data_size}')
-        if val_size < 1:
-            val_size = ceil(val_size * data_size)
-        if test_size < 1:
-            test_size = ceil(test_size * data_size)
+        if isinstance(data_size, bool) or not isinstance(data_size, Integral) or data_size <= 0:
+            raise ValueError('data_size must be a positive integer')
+
+        def interaction_count(size, name):
+            if size is None:
+                return 0
+            if isinstance(size, bool) or not isinstance(size, Real) or not isfinite(size) or size < 0:
+                raise ValueError(f'{name} must be a finite non-negative number')
+            if size < 1:
+                return ceil(size * data_size)
+            if size != int(size):
+                raise ValueError(f'{name} must be a whole interaction count when >= 1')
+            return int(size)
+
+        val_size = interaction_count(val_size, 'val_size')
+        test_size = interaction_count(test_size, 'test_size')
         val_test_size = val_size + test_size
         if val_test_size >= data_size:
             raise ValueError(f'val_size + test_size ({val_test_size}) should be smaller than data_size={data_size}')
@@ -58,4 +63,4 @@ class RatioSplit(BaseMethod):
         train_data = safe_indexing(self.data, train_idx)
         test_data = safe_indexing(self.data, test_idx)
         val_data = safe_indexing(self.data, val_idx) if len(val_idx) > 0 else None
-        self.build(train_data=train_data, test_data=test_data, val_data=val_data)
+        self.build_datasets(train_data=train_data, test_data=test_data, val_data=val_data)

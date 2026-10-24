@@ -3,8 +3,8 @@ import unittest
 import itertools
 import random
 from recsys.eval_methods import RatioSplit
-from cornac.data import Reader
-from cornac.models import MF
+from recsys.data import Reader
+from recsys.models import MatrixFactorization
 from recsys.metrics import NDCG, Recall
 
 class TestRatioSplit(unittest.TestCase):
@@ -46,33 +46,49 @@ class TestRatioSplit(unittest.TestCase):
             RatioSplit.validate_size(3, 8, 10)
 
 
+    def test_invalid_split_inputs(self):
+        rows = [('u', str(i), 5) for i in range(10)]
+        with self.assertRaisesRegex(ValueError, 'data_size'):
+            RatioSplit(rows, data_size=20, exclude_unknowns=False)
+        with self.assertRaisesRegex(ValueError, 'Duplicate'):
+            RatioSplit(rows + [('u', '0', 1)], exclude_unknowns=False)
+        for invalid in (1.5, float('nan'), float('inf'), True, '2'):
+            for val_size, test_size in ((invalid, 2), (0, invalid)):
+                with self.subTest(val_size=val_size, test_size=test_size):
+                    with self.assertRaises(ValueError):
+                        RatioSplit.validate_size(val_size, test_size, 10)
+
+    def test_disjoint_complete_split(self):
+        rows = [('u', str(i), 5) for i in range(10)]
+        split = RatioSplit(rows, test_size=2, val_size=2, seed=7, exclude_unknowns=False)
+        pairs = [set(zip(ds.uir_tuple[0], ds.uir_tuple[1]))
+                 for ds in (split.train_set, split.test_set, split.val_set)]
+        self.assertEqual([len(part) for part in pairs], [6, 2, 2])
+        self.assertEqual(len(set.union(*pairs)), len(rows))
+        for left, right in itertools.combinations(pairs, 2):
+            self.assertFalse(left & right)
+
     def test_splits(self):
         # Kiểm tra số bản ghi sau chia theo tỷ lệ và thử trường hợp không tạo được tập hợp lệ.
         with self.assertRaises(ValueError):
-            RatioSplit(self.data, test_size=0.1, val_size=0.1, seed=123, verbose=True)
+            RatioSplit(self.data, test_size=0.1, val_size=0.1, seed=123)
 
         data = [(u, i, random.randint(1, 5)) for u, i in itertools.product(['u1', 'u2', 'u3', 'u4'], ['i1', 'i2', 'i3', 'i4', 'i5'])]
-        ratio_split = RatioSplit(data, test_size=0.1, val_size=0.1, seed=123, verbose=True)
+        ratio_split = RatioSplit(data, test_size=0.1, val_size=0.1, seed=123)
         self.assertTrue(ratio_split.train_size == 16)
         self.assertTrue(ratio_split.test_size == 2)
         self.assertTrue(ratio_split.val_size == 2)
 
     def test_evaluate(self):
-        # Kiểm tra đánh giá MF sau chia ngẫu nhiên, kể cả khi bổ sung tương tác trùng.
-        ratio_split = RatioSplit(self.data, exclude_unknowns=False, verbose=True)
-        ratio_split.evaluate(MF(), [NDCG(), Recall()])
-        ratio_split = RatioSplit(self.data, exclude_unknowns=False, verbose=True)
-        ratio_split.evaluate(MF(), [NDCG(), Recall()])
-        users = []
-        items = []
-        for u, i, r in self.data:
-            users.append(u)
-            items.append(i)
-        for u in users:
-            for i in items:
-                self.data.append((u, i, 5))
-        ratio_split = RatioSplit(self.data, exclude_unknowns=False, verbose=True)
-        ratio_split.evaluate(MF(), [NDCG(), Recall()])
+        # Dữ liệu đủ tương tác để user/item của test đã có trong train.
+        data = [(u, i, 5) for u, i in itertools.product(range(4), range(5))]
+        ratio_split = RatioSplit(data, seed=123, exclude_unknowns=True)
+        result, _ = ratio_split.evaluate(
+            MatrixFactorization(k_factors=2, n_epochs=1), [NDCG(2), Recall(2)],
+        )
+        self.assertTrue(result.metric_user_results['Recall@2'])
+        self.assertGreaterEqual(result.metric_avg_results['Recall@2'], 0)
+        self.assertLessEqual(result.metric_avg_results['Recall@2'], 1)
     def test_empty_test_size(self):
         # Test rỗng phải báo lỗi, không được dùng toàn bộ dữ liệu làm test.
         for test_size in (0, None):

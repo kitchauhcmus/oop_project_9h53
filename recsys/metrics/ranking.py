@@ -1,5 +1,6 @@
 from abc import ABC, abstractmethod
 import numpy as np
+from numbers import Integral
 
 class RankingMetric(ABC):
     """Lớp trừu tượng quy định giao diện chung cho các metric xếp hạng."""
@@ -10,7 +11,14 @@ class RankingMetric(ABC):
         k=-1,  # Số item Top-K; -1 xét toàn bộ danh sách.
         higher_better=True,  # True nếu điểm càng lớn thì chất lượng càng tốt.
     ):
-        assert hasattr(k, '__len__') or k == -1 or k > 0
+        values = k if isinstance(k, (list, tuple, np.ndarray)) else [k]
+        if isinstance(values, np.ndarray) and values.ndim != 1:
+            raise ValueError('K must be an integer or a one-dimensional list of integers')
+        if len(values) == 0 or any(
+            isinstance(value, (bool, np.bool_)) or not isinstance(value, Integral)
+            or (value != -1 and value <= 0) for value in values
+        ):
+            raise ValueError('Each K must be a positive integer or -1; K lists cannot be empty')
         self.type = 'ranking'
         self.name = name
         self.k = k

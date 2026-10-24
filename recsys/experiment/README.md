@@ -1,25 +1,71 @@
 # Experiment và Result
 
-**Luồng thực hiện:** nhận phương pháp đánh giá, models và metrics → kiểm tra đầu vào → đánh giá từng model → gom Result → in bảng và lưu JSON/TXT.
+## Class Experiment
 
-Class **Experiment** trong [experiment.py](experiment.py) chạy nhiều model
-trên cùng phương pháp đánh giá và các tập dữ liệu đã chuẩn bị.
-`__init__()` nhận cấu hình; `_validate_models()` kiểm tra tên model và các phương
-thức `fit`, `rank`, `transform`; `_validate_metrics()` kiểm tra các đối tượng
-RankingMetric.
+`__init__()`: nhận phương pháp đánh giá, models, metrics và cấu hình lưu kết quả; kiểm tra đầu vào và lưu cấu hình.
 
-Hàm `run()` gọi `_create_result()` để chuẩn bị nơi chứa kết quả, rồi lần lượt gọi
-`eval_method.evaluate()` cho từng model. Kết quả test được thêm vào `result`;
-kết quả validation được thêm vào `val_result` khi có sử dụng. Cuối cùng hàm
-in bảng, lưu file và trả danh sách kết quả test. Mỗi hàng là một model;
-các cột là metrics đã chọn cùng thời gian huấn luyện/đánh giá.
+`_validate_models()`: kiểm tra danh sách model không rỗng, mỗi model có tên và hai phương thức `fit()`, `rank()`; trả danh sách model hợp lệ.
 
-Class **Result** trong [result.py](result.py) chứa kết quả của một model:
-`model_name` là tên, `metric_avg_results` chứa điểm trung bình và thời gian,
-còn `metric_user_results` chứa điểm của từng user. `__str__()` gọi hàm
-`_table_format()` để trình bày thành bảng.
+`_validate_metrics()`: kiểm tra mỗi metric thuộc lớp RankingMetric; trả danh sách metric hợp lệ.
 
-Class **ExperimentResult** chứa nhiều Result. `__str__()` ghép thành bảng so sánh,
-còn `to_records()` chuyển thành danh sách bản ghi gồm `model` và `metrics` để ghi
-JSON. Số được giữ đầy đủ độ chính xác khi xuất JSON; giá trị không xác định được
-ghi thành `null`, không phải 0. Bảng hiển thị làm tròn đến bốn chữ số thập phân.
+`_create_result()`: khởi tạo nơi chứa kết quả test và validation nếu có sử dụng.
+
+`run()`: lần lượt đánh giá các model, gom kết quả, in bảng và lưu JSON/TXT; trả ExperimentResult chứa kết quả test.
+
+## Class Result
+
+`__init__()`: lưu tên model, điểm trung bình của từng metric và điểm chi tiết theo user.
+
+`__str__()`: chuyển kết quả một model thành chuỗi bảng để hiển thị.
+
+## Class ExperimentResult
+
+`to_records()`: chuyển kết quả nhiều model thành danh sách bản ghi gồm tên model và điểm tổng hợp để lưu JSON; giá trị không xác định được chuyển thành `null` khi ghi file.
+
+`__str__()`: chuyển kết quả nhiều model thành chuỗi bảng so sánh.
+
+## Hàm hỗ trợ
+
+`_table_format()`: nhận dữ liệu, tiêu đề và nhãn hàng, căn chỉnh các cột rồi trả chuỗi bảng văn bản.
+
+## Luồng sử dụng
+
+```text
+RatioSplit(...) hoặc BaseMethod.from_splits(...)
+→ kiểm tra dữ liệu và tạo Dataset
+→ Experiment(eval_method=..., models=[...], metrics=[...])
+→ run()
+→ evaluate() cho từng model
+→ Result của từng model → ExperimentResult → bảng và JSON/TXT
+```
+
+Các model dùng cùng đối tượng chia dữ liệu để so sánh trên cùng train/test/validation.
+Truyền metrics dạng list, ví dụ `[AUC(), Recall(10), NDCG([5, 10])]`.
+K được kiểm tra khi tạo metric; `evaluate()` gọi `organize_metrics()` để mở rộng
+nhiều K trước khi huấn luyện. Quy tắc chia tập xem trong
+[Eval Methods](../eval_methods/README.md), cách tính điểm xem trong
+[Metrics](../metrics/README.md).
+
+`run()` mặc định lưu vào `output/evaluation`; truyền `save_dir` để đổi nơi lưu.
+
+## Ghi chú chạy thử
+
+Chạy tại thư mục gốc repo sau khi cài thư viện chung:
+
+```powershell
+python -m pip install -r requirements.txt
+python -m examples.evaluation_demo
+python -m examples.movielens_experiment --data "C:\data\ml-100k\u.data" --iterations 1
+```
+
+Data Layer nằm trong `recsys/data`, `recsys/datasets`, `recsys/utils`.
+Ví dụ MovieLens đọc UIRT, chia ngẫu nhiên với RatioSplit, chạy các model và xuất
+AUC, NDCG@10, Recall@10 cùng thời gian. Timestamp được giữ trong Dataset;
+RatioSplit không chia theo thời gian. `--iterations 1` dùng để chạy thử nhanh.
+
+Bảng và JSON/TXT do Experiment xuất ra là kết quả dùng để báo cáo hoặc đối chiếu
+benchmark. Khi so sánh với hệ thống khác, cần cùng dữ liệu chia tập, ngưỡng rating,
+K và quy tắc chọn ứng viên. Các unit test chỉ kiểm tra tính đúng của code;
+không chạy Cornac để tạo bảng benchmark. Xem [hướng dẫn test](../../tests/README.md).
+
+Khi xuất JSON, seed kiểu số nguyên NumPy được chuyển thành số nguyên Python; seed `None` được ghi thành `null`.
