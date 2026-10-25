@@ -4,7 +4,7 @@ from recsys.models.base import BaseRecommender
 from recsys.exceptions import InvalidParameterError
 
 class MatrixFactorization(BaseRecommender):
-    """Mô hình Phân rã Ma trận huấn luyện bằng SGD (tương ứng MF trong Cornac)."""
+    """Mô hình Phân rã Ma trận huấn luyện bằng SGD"""
     def __init__(
         self,
         k_factors: int = 20,
