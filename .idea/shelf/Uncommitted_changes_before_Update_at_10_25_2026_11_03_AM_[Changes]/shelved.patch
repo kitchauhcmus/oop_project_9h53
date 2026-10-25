@@ -1,0 +1,441 @@
+Index: recsys/models/base.py
+IDEA additional info:
+Subsystem: com.intellij.openapi.diff.impl.patch.BaseRevisionTextPatchEP
+<+>from abc import ABC, abstractmethod\r\nimport numpy as np\r\nfrom typing import Any, List, Set, Tuple\r\nfrom recsys.exceptions import (\r\n    DataError,\r\n    InvalidParameterError,\r\n    ModelNotFittedError,\r\n    UnknownEntityError\r\n)\r\n\r\nclass BaseRecommender(ABC):\r\n    \"\"\"\r\n    Lớp cơ sở trừu tượng cho mọi mô hình gợi ý (Recommendation Models).\r\n    Tương thích kép: Chạy được với cả InteractionDataset tự viết và cornac.data.Dataset.\r\n    \"\"\"\r\n    def __init__(self, name: str):\r\n        self._name = name\r\n        self._is_fitted: bool = False\r\n        self._train_set: Any = None\r\n\r\n    @property\r\n    def name(self) -> str:\r\n        return self._name\r\n\r\n    @property\r\n    def is_fitted(self) -> bool:\r\n        return self._is_fitted\r\n\r\n    @property\r\n    def train_set(self) -> Any:\r\n        self._check_fitted()\r\n        return self._train_set\r\n\r\n    def _check_fitted(self) -> None:\r\n        if not self._is_fitted or self._train_set is None:\r\n            raise ModelNotFittedError(f\"Mô hình '{self._name}' chưa được huấn luyện. Hãy gọi fit() trước.\")\r\n\r\n    # --- Adapter hỗ trợ đọc cả Dataset tự viết lẫn Cornac Dataset ---\r\n    @staticmethod\r\n    def _extract_triplets(train_set: Any) -> Tuple[np.ndarray, np.ndarray, np.ndarray]:\r\n        if hasattr(train_set, \"triplet_arrays\"):\r\n            return train_set.triplet_arrays\r\n        if hasattr(train_set, \"uir_tuple\"):\r\n            u, i, r = train_set.uir_tuple\r\n            return np.asarray(u, dtype=np.int32), np.asarray(i, dtype=np.int32), np.asarray(r, dtype=np.float32)\r\n        raise DataError(\"Dataset không hợp lệ hoặc không chứa dữ liệu tương tác (u, i, r).\")\r\n\r\n    @staticmethod\r\n    def _get_global_mean(train_set: Any, ratings: np.ndarray) -> float:\r\n        if hasattr(train_set, \"global_mean\"):\r\n            return float(train_set.global_mean)\r\n        return float(np.mean(ratings)) if len(ratings) > 0 else 0.0\r\n\r\n    def _to_inner_uid(self, raw_uid: str) -> int:\r\n        if hasattr(self._train_set, \"to_inner_uid\"):\r\n            return self._train_set.to_inner_uid(raw_uid)\r\n        if hasattr(self._train_set, \"uid_map\"):\r\n            uid_map = self._train_set.uid_map\r\n            if raw_uid in uid_map:\r\n                return int(uid_map[raw_uid])\r\n            if str(raw_uid) in uid_map:\r\n                return int(uid_map[str(raw_uid)])\r\n        raise UnknownEntityError(f\"User ID '{raw_uid}' không tồn tại trong tập huấn luyện.\")\r\n\r\n    def _to_inner_iid(self, raw_iid: str) -> int:\r\n        if hasattr(self._train_set, \"to_inner_iid\"):\r\n            return self._train_set.to_inner_iid(raw_iid)\r\n        if hasattr(self._train_set, \"iid_map\"):\r\n            iid_map = self._train_set.iid_map\r\n            if raw_iid in iid_map:\r\n                return int(iid_map[raw_iid])\r\n            if str(raw_iid) in iid_map:\r\n                return int(iid_map[str(raw_iid)])\r\n        raise UnknownEntityError(f\"Item ID '{raw_iid}' không tồn tại trong tập huấn luyện.\")\r\n\r\n    def _to_raw_iid(self, inner_iid: int) -> str:\r\n        if hasattr(self._train_set, \"to_raw_iid\"):\r\n            return self._train_set.to_raw_iid(inner_iid)\r\n        if hasattr(self._train_set, \"item_ids\"):\r\n            return str(list(self._train_set.item_ids)[inner_iid])\r\n        return str(inner_iid)\r\n\r\n    def _get_seen_items(self, inner_uid: int) -> Set[int]:\r\n        if hasattr(self._train_set, \"get_seen_items\"):\r\n            return self._train_set.get_seen_items(inner_uid)\r\n        u_indices, i_indices, _ = self._extract_triplets(self._train_set)\r\n        return set(i_indices[u_indices == inner_uid].tolist())\r\n\r\n    # --- Các phương thức cốt lõi ---\r\n    def fit(self, train_set: Any, val_set: Any = None) -> \"BaseRecommender\":\r\n        if train_set is None:\r\n            raise DataError(\"Tập dữ liệu huấn luyện không được phép None.\")\r\n        u_idx, _, _ = self._extract_triplets(train_set)\r\n        if len(u_idx) == 0:\r\n            raise DataError(\"Tập dữ liệu huấn luyện không được rỗng.\")\r\n\r\n        self._train_set = train_set\r\n        self._fit_internal(train_set)\r\n        self._is_fitted = True\r\n        return self\r\n\r\n    @abstractmethod\r\n    def _fit_internal(self, train_set: Any) -> None:\r\n        pass\r\n\r\n    @abstractmethod\r\n    def _score_all_items(self, inner_uid: int) -> np.ndarray:\r\n        pass\r\n\r\n    def score(self, user_idx: int, item_idx: int | None = None) -> np.ndarray | float:\r\n        \"\"\"Hỗ trợ giao diện chuẩn Cornac: score(user_idx) hoặc score(user_idx, item_idx).\"\"\"\r\n        self._check_fitted()\r\n        if not isinstance(user_idx, (int, np.integer)) or user_idx < 0 or user_idx >= self._train_set.num_users:\r\n            raise UnknownEntityError(f\"user_idx={user_idx} nằm ngoài phạm vi.\")\r\n        all_scores = self._score_all_items(int(user_idx))\r\n        if item_idx is None:\r\n            return all_scores\r\n        if not isinstance(item_idx, (int, np.integer)) or item_idx < 0 or item_idx >= self._train_set.num_items:\r\n            raise UnknownEntityError(f\"item_idx={item_idx} nằm ngoài phạm vi.\")\r\n        return float(all_scores[int(item_idx)])\r\n\r\n    def rank(\r\n        self,\r\n        user_idx: int,\r\n        item_indices: List[int] | None = None\r\n    ) -> Tuple[np.ndarray, np.ndarray]:\r\n        \"\"\"Hỗ trợ giao diện chuẩn Cornac: trả về (ranked_items, item_scores).\"\"\"\r\n        self._check_fitted()\r\n        all_scores = self.score(user_idx, item_idx=None).copy()\r\n        if item_indices is None:\r\n            ranked_items = np.argsort(all_scores)[::-1]\r\n            return ranked_items, all_scores\r\n        sub_indices = np.asarray(item_indices, dtype=np.int32)\r\n        sub_scores = all_scores[sub_indices]\r\n        ranked_order = np.argsort(sub_scores)[::-1]\r\n        return sub_indices[ranked_order], sub_scores\r\n\r\n    def predict(self, raw_uid: str, raw_iid: str) -> float:\r\n        self._check_fitted()\r\n        inner_uid = self._to_inner_uid(raw_uid)\r\n        inner_iid = self._to_inner_iid(raw_iid)\r\n        return float(self.score(inner_uid, inner_iid))\r\n\r\n    def recommend(\r\n        self,\r\n        raw_uid: str,\r\n        top_k: int = 10,\r\n        remove_seen: bool = True\r\n    ) -> List[Tuple[str, float]]:\r\n        self._check_fitted()\r\n        if not isinstance(top_k, int) or isinstance(top_k, bool) or top_k <= 0:\r\n            raise InvalidParameterError(f\"Tham số top_k phải là số nguyên dương, nhận được: {top_k}\")\r\n\r\n        inner_uid = self._to_inner_uid(raw_uid)\r\n        scores = self._score_all_items(inner_uid).copy()\r\n\r\n        if remove_seen:\r\n            for seen_iid in self._get_seen_items(inner_uid):\r\n                scores[seen_iid] = -np.inf\r\n\r\n        k = min(top_k, self._train_set.num_items)\r\n        top_indices = np.argsort(scores)[::-1][:k]\r\n\r\n        results = []\r\n        for idx in top_indices:\r\n            if scores[idx] == -np.inf:\r\n                break\r\n            results.append((self._to_raw_iid(int(idx)), float(scores[idx])))\r\n        return results
+Subsystem: com.intellij.openapi.diff.impl.patch.CharsetEP
+<+>UTF-8
+===================================================================
+diff --git a/recsys/models/base.py b/recsys/models/base.py
+--- a/recsys/models/base.py	(revision 435f09cb871ef10850ee60cf75c6d199327e601f)
++++ b/recsys/models/base.py	(date 1792900793784)
+@@ -11,7 +11,6 @@
+ class BaseRecommender(ABC):
+     """
+     Lớp cơ sở trừu tượng cho mọi mô hình gợi ý (Recommendation Models).
+-    Tương thích kép: Chạy được với cả InteractionDataset tự viết và cornac.data.Dataset.
+     """
+     def __init__(self, name: str):
+         self._name = name
+@@ -35,7 +34,6 @@
+         if not self._is_fitted or self._train_set is None:
+             raise ModelNotFittedError(f"Mô hình '{self._name}' chưa được huấn luyện. Hãy gọi fit() trước.")
+ 
+-    # --- Adapter hỗ trợ đọc cả Dataset tự viết lẫn Cornac Dataset ---
+     @staticmethod
+     def _extract_triplets(train_set: Any) -> Tuple[np.ndarray, np.ndarray, np.ndarray]:
+         if hasattr(train_set, "triplet_arrays"):
+@@ -86,7 +84,6 @@
+         u_indices, i_indices, _ = self._extract_triplets(self._train_set)
+         return set(i_indices[u_indices == inner_uid].tolist())
+ 
+-    # --- Các phương thức cốt lõi ---
+     def fit(self, train_set: Any, val_set: Any = None) -> "BaseRecommender":
+         if train_set is None:
+             raise DataError("Tập dữ liệu huấn luyện không được phép None.")
+@@ -108,7 +105,6 @@
+         pass
+ 
+     def score(self, user_idx: int, item_idx: int | None = None) -> np.ndarray | float:
+-        """Hỗ trợ giao diện chuẩn Cornac: score(user_idx) hoặc score(user_idx, item_idx)."""
+         self._check_fitted()
+         if not isinstance(user_idx, (int, np.integer)) or user_idx < 0 or user_idx >= self._train_set.num_users:
+             raise UnknownEntityError(f"user_idx={user_idx} nằm ngoài phạm vi.")
+@@ -124,7 +120,6 @@
+         user_idx: int,
+         item_indices: List[int] | None = None
+     ) -> Tuple[np.ndarray, np.ndarray]:
+-        """Hỗ trợ giao diện chuẩn Cornac: trả về (ranked_items, item_scores)."""
+         self._check_fitted()
+         all_scores = self.score(user_idx, item_idx=None).copy()
+         if item_indices is None:
+Index: recsys/models/popularity.py
+IDEA additional info:
+Subsystem: com.intellij.openapi.diff.impl.patch.BaseRevisionTextPatchEP
+<+>import numpy as np\r\nfrom typing import Any, List, Tuple\r\nfrom recsys.models.base import BaseRecommender\r\nfrom recsys.exceptions import InvalidParameterError\r\n\r\nclass PopularityRecommender(BaseRecommender):\r\n    \"\"\"Mô hình gợi ý theo độ phổ biến (tương ứng MostPop trong Cornac).\"\"\"\r\n    def __init__(self, name: str = \"PopularityRecommender\"):\r\n        super().__init__(name=name)\r\n        self._item_popularity_scores: np.ndarray = np.array([])\r\n\r\n    def _fit_internal(self, train_set: Any) -> None:\r\n        _, i_indices, _ = self._extract_triplets(train_set)\r\n        counts = np.bincount(i_indices, minlength=train_set.num_items).astype(np.float32)\r\n        max_count = float(np.max(counts)) if len(counts) > 0 else 1.0\r\n        self._item_popularity_scores = counts / max(max_count, 1.0)\r\n\r\n    def _score_all_items(self, inner_uid: int) -> np.ndarray:\r\n        return self._item_popularity_scores\r\n\r\n    def recommend_popular(self, top_k: int = 10) -> List[Tuple[str, float]]:\r\n        self._check_fitted()\r\n        if not isinstance(top_k, int) or isinstance(top_k, bool) or top_k <= 0:\r\n            raise InvalidParameterError(\"Tham số top_k phải là số nguyên dương.\")\r\n        k = min(top_k, self._train_set.num_items)\r\n        top_indices = np.argsort(self._item_popularity_scores)[::-1][:k]\r\n        return [\r\n            (self._to_raw_iid(int(idx)), float(self._item_popularity_scores[idx]))\r\n            for idx in top_indices\r\n        ]
+Subsystem: com.intellij.openapi.diff.impl.patch.CharsetEP
+<+>UTF-8
+===================================================================
+diff --git a/recsys/models/popularity.py b/recsys/models/popularity.py
+--- a/recsys/models/popularity.py	(revision 435f09cb871ef10850ee60cf75c6d199327e601f)
++++ b/recsys/models/popularity.py	(date 1792900793784)
+@@ -4,7 +4,7 @@
+ from recsys.exceptions import InvalidParameterError
+ 
+ class PopularityRecommender(BaseRecommender):
+-    """Mô hình gợi ý theo độ phổ biến (tương ứng MostPop trong Cornac)."""
++    """Mô hình gợi ý theo độ phổ biến"""
+     def __init__(self, name: str = "PopularityRecommender"):
+         super().__init__(name=name)
+         self._item_popularity_scores: np.ndarray = np.array([])
+Index: recsys/models/matrix_factorization.py
+IDEA additional info:
+Subsystem: com.intellij.openapi.diff.impl.patch.BaseRevisionTextPatchEP
+<+>import numpy as np\r\nfrom typing import Any\r\nfrom recsys.models.base import BaseRecommender\r\nfrom recsys.exceptions import InvalidParameterError\r\n\r\nclass MatrixFactorization(BaseRecommender):\r\n    \"\"\"Mô hình Phân rã Ma trận huấn luyện bằng SGD (tương ứng MF trong Cornac).\"\"\"\r\n    def __init__(\r\n        self,\r\n        k_factors: int = 20,\r\n        learning_rate: float = 0.01,\r\n        reg: float = 0.02,\r\n        n_epochs: int = 15,\r\n        use_bias: bool = True,\r\n        random_state: int = 42,\r\n        name: str = \"MatrixFactorization\"\r\n    ):\r\n        super().__init__(name=name)\r\n        self._validate_params(k_factors, learning_rate, reg, n_epochs)\r\n\r\n        self._k = k_factors\r\n        self._lr = learning_rate\r\n        self._reg = reg\r\n        self._n_epochs = n_epochs\r\n        self._use_bias = use_bias\r\n        self._random_state = random_state\r\n\r\n        self._global_mean: float = 0.0\r\n        self._u_bias: np.ndarray = np.array([])\r\n        self._i_bias: np.ndarray = np.array([])\r\n        self._P: np.ndarray = np.array([])\r\n        self._Q: np.ndarray = np.array([])\r\n\r\n    @staticmethod\r\n    def _validate_params(k_factors: int, lr: float, reg: float, n_epochs: int) -> None:\r\n        if not isinstance(k_factors, int) or isinstance(k_factors, bool) or k_factors <= 0:\r\n            raise InvalidParameterError(\"k_factors phải là số nguyên dương.\")\r\n        if lr <= 0:\r\n            raise InvalidParameterError(\"learning_rate phải lớn hơn 0.\")\r\n        if reg < 0:\r\n            raise InvalidParameterError(\"Hệ số điều chuẩn (reg) không được âm.\")\r\n        if not isinstance(n_epochs, int) or isinstance(n_epochs, bool) or n_epochs <= 0:\r\n            raise InvalidParameterError(\"n_epochs phải là số nguyên dương.\")\r\n\r\n    def _fit_internal(self, train_set: Any) -> None:\r\n        rng = np.random.default_rng(self._random_state)\r\n        n_users, n_items = train_set.num_users, train_set.num_items\r\n        u_indices, i_indices, ratings = self._extract_triplets(train_set)\r\n\r\n        self._P = rng.normal(0.0, 0.1, size=(n_users, self._k)).astype(np.float32)\r\n        self._Q = rng.normal(0.0, 0.1, size=(n_items, self._k)).astype(np.float32)\r\n        self._u_bias = np.zeros(n_users, dtype=np.float32)\r\n        self._i_bias = np.zeros(n_items, dtype=np.float32)\r\n        self._global_mean = self._get_global_mean(train_set, ratings) if self._use_bias else 0.0\r\n\r\n        n_interactions = len(ratings)\r\n        order = np.arange(n_interactions)\r\n\r\n        P, Q = self._P, self._Q\r\n        u_b, i_b = self._u_bias, self._i_bias\r\n        mu, lr, reg, use_bias = self._global_mean, self._lr, self._reg, self._use_bias\r\n\r\n        for _ in range(self._n_epochs):\r\n            rng.shuffle(order)\r\n            for idx in order:\r\n                u = u_indices[idx]\r\n                i = i_indices[idx]\r\n                r = ratings[idx]\r\n\r\n                pu = P[u]\r\n                qi = Q[i]\r\n                pred = mu + u_b[u] + i_b[i] + np.dot(pu, qi)\r\n                err = r - pred\r\n\r\n                if use_bias:\r\n                    u_b[u] += lr * (err - reg * u_b[u])\r\n                    i_b[i] += lr * (err - reg * i_b[i])\r\n\r\n                P[u] = pu + lr * (err * qi - reg * pu)\r\n                Q[i] = qi + lr * (err * pu - reg * qi)\r\n\r\n    def _score_all_items(self, inner_uid: int) -> np.ndarray:\r\n        scores = np.dot(self._Q, self._P[inner_uid])\r\n        if self._use_bias:\r\n            scores = scores + self._global_mean + self._u_bias[inner_uid] + self._i_bias\r\n        return scores
+Subsystem: com.intellij.openapi.diff.impl.patch.CharsetEP
+<+>UTF-8
+===================================================================
+diff --git a/recsys/models/matrix_factorization.py b/recsys/models/matrix_factorization.py
+--- a/recsys/models/matrix_factorization.py	(revision 435f09cb871ef10850ee60cf75c6d199327e601f)
++++ b/recsys/models/matrix_factorization.py	(date 1792900793784)
+@@ -4,7 +4,7 @@
+ from recsys.exceptions import InvalidParameterError
+ 
+ class MatrixFactorization(BaseRecommender):
+-    """Mô hình Phân rã Ma trận huấn luyện bằng SGD (tương ứng MF trong Cornac)."""
++    """Mô hình Phân rã Ma trận huấn luyện bằng SGD"""
+     def __init__(
+         self,
+         k_factors: int = 20,
+Index: .idea/misc.xml
+IDEA additional info:
+Subsystem: com.intellij.openapi.diff.impl.patch.CharsetEP
+<+>UTF-8
+===================================================================
+diff --git a/.idea/misc.xml b/.idea/misc.xml
+new file mode 100644
+--- /dev/null	(date 1792754713243)
++++ b/.idea/misc.xml	(date 1792754713243)
+@@ -0,0 +1,7 @@
++<?xml version="1.0" encoding="UTF-8"?>
++<project version="4">
++  <component name="Black">
++    <option name="sdkName" value="Python 3.14 (oop_project_9h53)" />
++  </component>
++  <component name="ProjectRootManager" version="2" project-jdk-name="Python 3.14 (oop_project_9h53)" project-jdk-type="Python SDK" />
++</project>
+\ No newline at end of file
+Index: .idea/inspectionProfiles/profiles_settings.xml
+IDEA additional info:
+Subsystem: com.intellij.openapi.diff.impl.patch.CharsetEP
+<+>UTF-8
+===================================================================
+diff --git a/.idea/inspectionProfiles/profiles_settings.xml b/.idea/inspectionProfiles/profiles_settings.xml
+new file mode 100644
+--- /dev/null	(date 1792754060219)
++++ b/.idea/inspectionProfiles/profiles_settings.xml	(date 1792754060219)
+@@ -0,0 +1,6 @@
++<component name="InspectionProjectProfileManager">
++  <settings>
++    <option name="USE_PROJECT_PROFILE" value="false" />
++    <version value="1.0" />
++  </settings>
++</component>
+\ No newline at end of file
+Index: tests/models/test_models.py
+IDEA additional info:
+Subsystem: com.intellij.openapi.diff.impl.patch.BaseRevisionTextPatchEP
+<+>import pytest\r\nimport numpy as np\r\nimport cornac\r\nfrom recsys.models import (\r\n    PopularityRecommender,\r\n    UserKNNRecommender,\r\n    MatrixFactorization\r\n)\r\nfrom recsys.exceptions import (\r\n    DataError,\r\n    InvalidParameterError,\r\n    ModelNotFittedError,\r\n    UnknownEntityError\r\n)\r\n\r\n@pytest.fixture\r\ndef cornac_train_set():\r\n    uir_data = [\r\n        (\"u1\", \"m1\", 5.0), (\"u1\", \"m2\", 4.0),\r\n        (\"u2\", \"m1\", 4.5), (\"u2\", \"m3\", 3.0),\r\n        (\"u3\", \"m2\", 5.0), (\"u3\", \"m3\", 4.0),\r\n        (\"u4\", \"m1\", 5.0), (\"u4\", \"m4\", 4.5),\r\n    ]\r\n    return cornac.data.Dataset.from_uir(uir_data, seed=42)\r\n\r\ndef test_models_fit_and_recommend(cornac_train_set):\r\n    for model in [\r\n        PopularityRecommender(),\r\n        UserKNNRecommender(k_neighbors=2),\r\n        MatrixFactorization(k_factors=4, n_epochs=10)\r\n    ]:\r\n        model.fit(cornac_train_set)\r\n        assert model.is_fitted is True\r\n        recs = model.recommend(\"u1\", top_k=2, remove_seen=True)\r\n        rec_ids = {iid for iid, _ in recs}\r\n        # u1 đã xem m1, m2 -> chỉ được gợi ý m3, m4\r\n        assert \"m1\" not in rec_ids and \"m2\" not in rec_ids\r\n        assert rec_ids.issubset({\"m3\", \"m4\"})\r\n\r\ndef test_cornac_compatible_score_and_rank(cornac_train_set):\r\n    mf = MatrixFactorization(k_factors=4, n_epochs=10).fit(cornac_train_set)\r\n    scores = mf.score(user_idx=0)\r\n    assert len(scores) == cornac_train_set.num_items\r\n    single_score = mf.score(user_idx=0, item_idx=1)\r\n    assert np.isclose(scores[1], single_score)\r\n\r\n    ranked_items, _ = mf.rank(user_idx=0)\r\n    assert len(ranked_items) == cornac_train_set.num_items\r\n\r\ndef test_request_before_training_raises_error():\r\n    for model in [PopularityRecommender(), UserKNNRecommender(), MatrixFactorization()]:\r\n        with pytest.raises(ModelNotFittedError):\r\n            model.recommend(\"u1\", top_k=2)\r\n        with pytest.raises(ModelNotFittedError):\r\n            model.score(0)\r\n\r\ndef test_invalid_hyperparameters():\r\n    with pytest.raises(InvalidParameterError):\r\n        MatrixFactorization(k_factors=0)\r\n    with pytest.raises(InvalidParameterError):\r\n        MatrixFactorization(learning_rate=-0.01)\r\n    with pytest.raises(InvalidParameterError):\r\n        MatrixFactorization(reg=-1.0)\r\n    with pytest.raises(InvalidParameterError):\r\n        MatrixFactorization(n_epochs=0)\r\n    with pytest.raises(InvalidParameterError):\r\n        UserKNNRecommender(k_neighbors=0)\r\n\r\ndef test_invalid_recommend_top_k(cornac_train_set):\r\n    pop = PopularityRecommender().fit(cornac_train_set)\r\n    with pytest.raises(InvalidParameterError):\r\n        pop.recommend(\"u1\", top_k=0)\r\n    with pytest.raises(InvalidParameterError):\r\n        pop.recommend(\"u1\", top_k=-5)\r\n\r\ndef test_unknown_user_and_item_raises_error(cornac_train_set):\r\n    mf = MatrixFactorization(k_factors=4, n_epochs=5).fit(cornac_train_set)\r\n    with pytest.raises(UnknownEntityError):\r\n        mf.recommend(\"unknown_user_999\", top_k=2)\r\n    with pytest.raises(UnknownEntityError):\r\n        mf.predict(\"u1\", \"unknown_movie_999\")\r\n    with pytest.raises(UnknownEntityError):\r\n        mf.score(user_idx=999)\r\n\r\ndef test_fit_with_none_raises_data_error():\r\n    mf = MatrixFactorization()\r\n    with pytest.raises(DataError):\r\n        mf.fit(None)\r\n
+Subsystem: com.intellij.openapi.diff.impl.patch.CharsetEP
+<+>UTF-8
+===================================================================
+diff --git a/tests/models/test_models.py b/tests/models/test_models.py
+--- a/tests/models/test_models.py	(revision 435f09cb871ef10850ee60cf75c6d199327e601f)
++++ b/tests/models/test_models.py	(date 1792900793784)
+@@ -14,7 +14,7 @@
+ )
+ 
+ @pytest.fixture
+-def cornac_train_set():
++def train_set():
+     uir_data = [
+         ("u1", "m1", 5.0), ("u1", "m2", 4.0),
+         ("u2", "m1", 4.5), ("u2", "m3", 3.0),
+@@ -23,29 +23,28 @@
+     ]
+     return cornac.data.Dataset.from_uir(uir_data, seed=42)
+ 
+-def test_models_fit_and_recommend(cornac_train_set):
++def test_models_fit_and_recommend(train_set):
+     for model in [
+         PopularityRecommender(),
+         UserKNNRecommender(k_neighbors=2),
+         MatrixFactorization(k_factors=4, n_epochs=10)
+     ]:
+-        model.fit(cornac_train_set)
++        model.fit(train_set)
+         assert model.is_fitted is True
+         recs = model.recommend("u1", top_k=2, remove_seen=True)
+         rec_ids = {iid for iid, _ in recs}
+-        # u1 đã xem m1, m2 -> chỉ được gợi ý m3, m4
+         assert "m1" not in rec_ids and "m2" not in rec_ids
+         assert rec_ids.issubset({"m3", "m4"})
+ 
+-def test_cornac_compatible_score_and_rank(cornac_train_set):
+-    mf = MatrixFactorization(k_factors=4, n_epochs=10).fit(cornac_train_set)
++def test_compatible_score_and_rank(train_set):
++    mf = MatrixFactorization(k_factors=4, n_epochs=10).fit(train_set)
+     scores = mf.score(user_idx=0)
+-    assert len(scores) == cornac_train_set.num_items
++    assert len(scores) == train_set.num_items
+     single_score = mf.score(user_idx=0, item_idx=1)
+     assert np.isclose(scores[1], single_score)
+ 
+     ranked_items, _ = mf.rank(user_idx=0)
+-    assert len(ranked_items) == cornac_train_set.num_items
++    assert len(ranked_items) == train_set.num_items
+ 
+ def test_request_before_training_raises_error():
+     for model in [PopularityRecommender(), UserKNNRecommender(), MatrixFactorization()]:
+@@ -66,15 +65,15 @@
+     with pytest.raises(InvalidParameterError):
+         UserKNNRecommender(k_neighbors=0)
+ 
+-def test_invalid_recommend_top_k(cornac_train_set):
+-    pop = PopularityRecommender().fit(cornac_train_set)
++def test_invalid_recommend_top_k(train_set):
++    pop = PopularityRecommender().fit(train_set)
+     with pytest.raises(InvalidParameterError):
+         pop.recommend("u1", top_k=0)
+     with pytest.raises(InvalidParameterError):
+         pop.recommend("u1", top_k=-5)
+ 
+-def test_unknown_user_and_item_raises_error(cornac_train_set):
+-    mf = MatrixFactorization(k_factors=4, n_epochs=5).fit(cornac_train_set)
++def test_unknown_user_and_item_raises_error(train_set):
++    mf = MatrixFactorization(k_factors=4, n_epochs=5).fit(train_set)
+     with pytest.raises(UnknownEntityError):
+         mf.recommend("unknown_user_999", top_k=2)
+     with pytest.raises(UnknownEntityError):
+Index: recsys/examples/example_models.py
+IDEA additional info:
+Subsystem: com.intellij.openapi.diff.impl.patch.BaseRevisionTextPatchEP
+<+>import cornac\r\nfrom recsys.models import PopularityRecommender, UserKNNRecommender, MatrixFactorization\r\n\r\ndef run_example():\r\n    # Dữ liệu mẫu (User, Item, Rating)\r\n    uir_data = [\r\n        (\"u1\", \"m1\", 5.0), (\"u1\", \"m2\", 4.0),\r\n        (\"u2\", \"m1\", 4.5), (\"u2\", \"m3\", 3.0),\r\n        (\"u3\", \"m2\", 5.0), (\"u3\", \"m3\", 4.0), (\"u3\", \"m4\", 4.5),\r\n        (\"u4\", \"m1\", 5.0), (\"u4\", \"m4\", 4.0),\r\n    ]\r\n    train_set = cornac.data.Dataset.from_uir(uir_data, seed=42)\r\n\r\n    models = [\r\n        PopularityRecommender(name=\"Popularity\"),\r\n        UserKNNRecommender(k_neighbors=2, name=\"UserKNN\"),\r\n        MatrixFactorization(k_factors=8, n_epochs=20, name=\"MatrixFactorization\"),\r\n    ]\r\n\r\n    for model in models:\r\n        model.fit(train_set)\r\n        recs = model.recommend(raw_uid=\"u1\", top_k=2, remove_seen=True)\r\n        pred = model.predict(raw_uid=\"u1\", raw_iid=\"m3\")\r\n        print(f\"[{model.name}] Dự đoán (u1, m3) = {pred:.4f} | Top-2 Gợi ý cho u1: {recs}\")\r\n\r\nif __name__ == \"__main__\":\r\n    run_example()
+Subsystem: com.intellij.openapi.diff.impl.patch.CharsetEP
+<+>UTF-8
+===================================================================
+diff --git a/recsys/examples/example_models.py b/recsys/examples/example_models.py
+--- a/recsys/examples/example_models.py	(revision 435f09cb871ef10850ee60cf75c6d199327e601f)
++++ b/recsys/examples/example_models.py	(date 1792900793784)
+@@ -2,7 +2,6 @@
+ from recsys.models import PopularityRecommender, UserKNNRecommender, MatrixFactorization
+ 
+ def run_example():
+-    # Dữ liệu mẫu (User, Item, Rating)
+     uir_data = [
+         ("u1", "m1", 5.0), ("u1", "m2", 4.0),
+         ("u2", "m1", 4.5), ("u2", "m3", 3.0),
+Index: .idea/.gitignore
+IDEA additional info:
+Subsystem: com.intellij.openapi.diff.impl.patch.CharsetEP
+<+>UTF-8
+===================================================================
+diff --git a/.idea/.gitignore b/.idea/.gitignore
+new file mode 100644
+--- /dev/null	(date 1792754059890)
++++ b/.idea/.gitignore	(date 1792754059890)
+@@ -0,0 +1,5 @@
++# Default ignored files
++/shelf/
++/workspace.xml
++# Editor-based HTTP Client requests
++/httpRequests/
+Index: recsys/models/README.md
+IDEA additional info:
+Subsystem: com.intellij.openapi.diff.impl.patch.CharsetEP
+<+>UTF-8
+===================================================================
+diff --git a/recsys/models/README.md b/recsys/models/README.md
+new file mode 100644
+--- /dev/null	(date 1792900793784)
++++ b/recsys/models/README.md	(date 1792900793784)
+@@ -0,0 +1,112 @@
++# 🧠 Models
++
++File README.md này mô tả chi tiết về thiết kế hệ thống, thuật toán, các đặc tính OOP và Design Patterns được áp dụng trong phần `models`.
++
++---
++
++## 📁 1. Niệm vụ của các File
++
++| Tên File | Nhiệm vụ cốt lõi | Vai trò trong kiến trúc |
++| :--- | :--- | :--- |
++| `base.py` | Chứa lớp cơ sở trừu tượng `BaseRecommender`. Quản lý vòng đời mô hình (`fit`, `score`, `rank`, `predict`, `recommend`), kiểm tra tính hợp lệ và chuyển đổi dữ liệu. | Cơ sở của toàn bộ các thuật toán. Đảm bảo tính nhất quán và khả năng tương thích với `InteractionDataset` tự viết và cả `cornac.data.Dataset`. |
++| `popularity.py` | Mô hình gợi ý theo độ phổ biến (`PopularityRecommender` - tương đương `MostPop`). |Là mô hình đơn giản làm thước đo cơ sở để đánh giá xem các mô hình nâng cao hơn có thực sự hiệu quả không, đồng thời giải quyết bài toán Cold-Start. |
++| `user_knn.py` | Mô hình lọc cộng tác dựa trên láng giềng với độ đo Cosine Similarity. | Đại diện cho nhóm thuật toán gợi ý dựa trên bộ nhớ và sự tương đồng trực tiếp giữa những người dùng. |
++| `matrix_factorization.py` | Mô hình Phân rã ma trận (`MatrixFactorization`) tối ưu hóa bằng Stochastic Gradient Descent (SGD). | Đại diện cho nhóm khai phá đặc trưng ẩn, giải quyết triệt để độ thưa của dữ liệu. |
++
++---
++
++## 🏛️ 2. Các đặc tính OOP & Design Patterns
++
++### 2.1. Bốn đặc trưng cơ sở
++
++1. **Tính Trừu tượng (Abstraction):**
++   * **Nằm ở:** Lớp `BaseRecommender(ABC)` trong `base.py` với 2 phương thức `@abstractmethod` là `_fit_internal()` và `_score_all_items()`.
++   * **Vì sao có:** Bắt buộc mọi mô hình con khi thêm vào hệ thống đều phải định nghĩa rõ 2 việc: *"Học cái gì từ dữ liệu?"* và *"Tính điểm cho toàn bộ item của 1 user như thế nào?"*. Nhờ lớp trừu tượng này, các tầng cao hơn (như `Evaluation` hay `UI/API`) chỉ cần làm việc với khái niệm `BaseRecommender` mà không cần quan tâm thuật toán bên dưới là thuật toán gì dù là KNN hay Matrix Factorization.
++
++2. **Tính Kế thừa (Inheritance):**
++   * **Nằm ở** Cả 3 lớp `PopularityRecommender`, `UserKNNRecommender`, và `MatrixFactorization` đều kế thừa từ `BaseRecommender`.
++   * **Vì sao có:** Thay vì phải viết lại logic lọc các item đã xem, kiểm tra mô hình đã huấn luyện chưa (`_check_fitted`), ánh xạ Raw ID $\leftrightarrow$ Inner ID, hay sắp xếp lấy Top-K ở cả 3 mô hình, ta chỉ cần viết một lần tại `base.py`. Các lớp con giảm được hơn 70% lượng code thừa, chỉ tập trung 100% vào toán học.
++
++3. **Tính Đóng gói (Encapsulation):**
++   * **Nằm ở:** 
++     * Toàn bộ thuộc tính trạng thái và siêu tham số đều đặt tiền tố `_` (protected/private convention) như `_is_fitted`, `_train_set`, `_P`, `_Q`, `_sim_matrix`.
++     * Cung cấp quyền truy cập chỉ đọc an toàn qua `@property` (`name`, `is_fitted`, `train_set`, `k_neighbors`). Đặc biệt, property `train_set` tự động gọi `_check_fitted()` trước khi trả về.
++   * **Vì sao có:** Bảo vệ tính toàn vẹn của mô hình. Ngăn chặn việc code bên ngoài vô tình ghi đè làm hỏng dữ liệu quan trọng, hoặc truy cập vào dữ liệu khi mô hình chưa được huấn luyện (gây lỗi `NoneType`).
++
++4. **Tính Đa hình (Polymorphism):**
++   * **Nằm ở:** Khi chạy pipeline đánh giá mô hình, ta có thể đưa một danh sách `[PopularityRecommender(), UserKNNRecommender(), MatrixFactorization()]` vào vòng lặp và gọi cùng một lệnh `model.recommend(uid)` hoặc `model.rank(user_idx)`.
++   * **Vì sao có:** Khi muốn thử nghiệm thêm thuật toán mới (ví dụ: ItemKNN, BPR, NeuMF), ta chỉ cần kế thừa `BaseRecommender` mà không phải sửa bất kỳ dòng code nào ở phần chấm điểm (Evaluator).
++
++---
++
++### 2.2. Các Design Patterns đã áp dụng
++
++#### 1. Template Method
++* **Vị trí:** Phương thức `fit()`, `score()`, `rank()`, và `recommend()` trong `BaseRecommender` (`base.py`).
++* **Cách hoạt động:** 
++  * Hàm `fit()` định nghĩa sẵn một quy trình cố định: Kiểm tra `train_set` khác `None` $\rightarrow$ Kiểm tra dữ liệu không rỗng $\rightarrow$ Lưu `self._train_set` $\rightarrow$ Gọi hook **`self._fit_internal(train_set)`** $\rightarrow$ Bật cờ `self._is_fitted = True` $\rightarrow$ Trả về `self`.
++  * Tương tự, `recommend()` định nghĩa sẵn khung: Kiểm tra lỗi $\rightarrow$ Ánh xạ ID $\rightarrow$ Gọi hook **`self._score_all_items(inner_uid)`** $\rightarrow$ Loại bỏ item đã xem bằng `-np.inf` $\rightarrow$ Sắp xếp trả về Top-K.
++* **Tối ưu:** Đảm bảo 100% các mô hình tuân thủ cùng một quy trình kiểm soát lỗi và chuẩn đầu ra, nhưng vẫn cho phép mỗi thuật toán tự do tùy biến bước tính toán cốt lõi bên trong `_fit_internal` và `_score_all_items`.
++
++#### 🔌 2. Adapter Pattern
++* **Vị trí:** Nhóm các phương thức `_extract_triplets()`, `_get_global_mean()`, `_to_inner_uid()`, `_to_inner_iid()`, `_to_raw_iid()`, `_get_seen_items()` trong `base.py`.
++* **Cách hoạt động:** Sử dụng `hasattr()` để kiểm tra linh hoạt cấu trúc của đối tượng `train_set` truyền vào. Ví dụ: Nếu là Dataset tự viết thì đọc thuộc tính `triplet_arrays` và hàm `to_inner_uid()`; nếu là Dataset của thư viện **Cornac** thì tự động chuyển sang đọc `uir_tuple` và dictionary `uid_map`.
++* **Tối ưu:** Tạo ra **Khả năng tương thích kép**. Các mô hình tự cài đặt trong project có thể chạy độc lập trên cấu trúc dữ liệu tự viết, vừa có thể cắm trực tiếp vào `cornac.Experiment` để benchmark chéo với các thuật toán chuẩn mà không cần viết thêm bất kỳ lớp Wrapper trung gian nào.
++
++#### ♟️ 3. Strategy Pattern
++* **Vị trí:** Toàn bộ hệ thống phân cấp `BaseRecommender` và các lớp con.
++* **Cách hoạt động:** Mỗi lớp con (`PopularityRecommender`, `UserKNNRecommender`, `MatrixFactorization`) đóng vai trò là một Strategy tính điểm gợi ý khác nhau nhưng có chung Interface.
++* **Tối ưu:** Cho phép thay đổi thuật toán gợi ý linh hoạt ngay tại thời điểm chạy tùy theo ngữ cảnh (ví dụ: nếu user mới chưa có lịch sử thì gọi Strategy `PopularityRecommender.recommend_popular()`, nếu user cũ thì dùng `MatrixFactorization`).
++
++---
++
++## ⚙️ 3. Chi tiết cài đặt các Models:
++
++### 3.1. `BaseRecommender` (`base.py`)
++* **Vì sao bắt các lớp con cài đặt `_score_all_items(inner_uid)` (trả về vector điểm của toàn bộ items) thay vì `_score_single_item(u, i)`?**
++  * **Tối ưu hóa Vectorization:** Trong bài toán Recommendation (đặc biệt là bước `recommend` và `rank`), chúng ta luôn cần tính điểm cho hàng nghìn items để lấy Top-K. Nếu viết hàm tính điểm từng cặp `(u, i)` rồi dùng vòng lặp `for` để quét qua toàn bộ items, tốc độ sẽ rất chậm. Việc ép các lớp con tính điểm theo vector (`np.ndarray`) giúp tận dụng tối đa khả năng tính toán ma trận song song cấp thấp của **NumPy**, giúp tối ưu thời gian hơn việc sử dụng vòng lặp `for` như bình thường
++  * **Gán `-np.inf` khi lọc item đã xem (`remove_seen=True`):**
++  * Thay vì xóa phần tử khỏi mảng (làm thay đổi kích thước mảng, tốn bộ nhớ copy và làm lệch toàn bộ chỉ số index `inner_iid`), ta chỉ cần gán `scores[seen_iid] = -np.inf`. Khi chạy `np.argsort(scores)[::-1]`, các item này tự động bị đẩy xuống cuối mảng mà vẫn giữ nguyên chỉ số index gốc.
++
++---
++
++### 3.2. `PopularityRecommender` (`popularity.py`)
++* **Cách cài đặt:** Đếm tần suất xuất hiện của mỗi item trong tập huấn luyện và chuẩn hóa về đoạn $[0, 1]$ theo công thức:
++  $$\text{score}(i) = \frac{\text{count}(i)}{\max_{j \in I} \text{count}(j)}$$
++* **Các tối ưu**
++  * **Chuẩn hóa Min-Max theo `max(max_count, 1.0)`:** Đưa điểm số về thang $[0, 1]$ giúp dễ dàng kết hợp với các mô hình khác, đồng thời `max(..., 1.0)` giúp chống lỗi chia cho $0$.
++  * **Mở rộng hàm `recommend_popular(top_k)`:** Giải quyết bài toán **Cold-Start User** (người dùng mới chưa có `raw_uid` trong hệ thống vẫn nhận được gợi ý).
++
++---
++
++### 3.3. `UserKNNRecommender` (`user_knn.py`)
++* **Cách cài đặt:** 
++  1. Xây dựng ma trận tương tác User-Item $R \in \mathbb{R}^{M \times N}$.
++  2. Tính ma trận tương đồng Cosine giữa mọi cặp người dùng $S \in \mathbb{R}^{M \times M}$:
++     $$S_{u, v} = \frac{\mathbf{r}_u \cdot \mathbf{r}_v}{\|\mathbf{r}_u\|_2 \|\mathbf{r}_v\|_2}$$
++  3. Dự đoán điểm của user $u$ cho toàn bộ items dựa trên trung bình có trọng số của $K$ người dùng giống $u$ nhất ($N_K(u)$):
++     $$\hat{\mathbf{r}}_u = \frac{\sum_{v \in N_K(u)} S_{u, v} \cdot \mathbf{r}_v}{\sum_{v \in N_K(u)} |S_{u, v}| + 10^{-8}}$$
++* **Các tối ưu**
++  * **Tính Cosine Similarity bằng Nhân Ma trận:** Thay vì dùng 2 vòng lặp lồng nhau để tính `scipy.spatial.distance.cosine` giữa từng cặp user, code đã chuẩn hóa từng dòng của ma trận $R$ về độ dài đơn vị (`R_normalized = R / norms`), sau đó chỉ dùng **1 phép nhân ma trận** `np.dot(R_normalized, R_normalized.T)`. Cách này biến toàn bộ phép tính Cosine thành phép nhân ma trận cực kỳ tối ưu.
++  * **Xử lý số học** 
++    * Xử lý các user không có tương tác (`norms[norms == 0.0] = 1.0`) trước khi chia.
++    * Đặt đường chéo chính về $0$ (`np.fill_diagonal(self._sim_matrix, 0.0)`) để một user không tự lấy chính mình làm "láng giềng" gần nhất (tránh Data Leakage).
++    * Cộng hằng số làm trơn $\epsilon = 10^{-8}$ vào mẫu số `sim_sum` để tuyệt đối không bao giờ xảy ra lỗi `NaN` khi các láng giềng có độ tương đồng bằng $0$.
++  * **Tính điểm tất cả items cùng lúc bằng tích vô hướng:** Biểu thức `np.dot(top_k_sims, self._R[top_k_users])` nhân một vector $(1 \times K)$ với ma trận con $(K \times N)$ để tạo ra ngay vector điểm $(1 \times N)$ cho toàn bộ items chỉ trong một bước.
++
++---
++
++### 3.4. `MatrixFactorization` (`matrix_factorization.py`)
++* **Cách cài đặt:** Phân rã ma trận đánh giá thưa thành tích của hai ma trận không gian ẩn chiều thấp $P \in \mathbb{R}^{M \times K}$ (User factors) và $Q \in \mathbb{R}^{N \times K}$ (Item factors), kết hợp với thiên lệch (Bias) toàn cục $\mu$, thiên lệch người dùng $b_u$ và thiên lệch sản phẩm $b_i$:
++  $$\hat{r}_{u, i} = \mu + b_u + b_i + \mathbf{p}_u^T \mathbf{q}_i$$
++  Tối ưu hóa hàm mất mát bình phương có điều chuẩn $L_2$ bằng **Stochastic Gradient Descent (SGD)** qua từng tương tác đã biết $(u, i, r_{u,i})$:
++  $$e_{u,i} = r_{u,i} - \hat{r}_{u,i}$$
++  $$\begin{aligned}
++  b_u &\leftarrow b_u + \gamma (e_{u,i} - \lambda b_u) \\
++  b_i &\leftarrow b_i + \gamma (e_{u,i} - \lambda b_i) \\
++  \mathbf{p}_u &\leftarrow \mathbf{p}_u + \gamma (e_{u,i} \mathbf{q}_i - \lambda \mathbf{p}_u) \\
++  \mathbf{q}_i &\leftarrow \mathbf{q}_i + \gamma (e_{u,i} \mathbf{p}_u - \lambda \mathbf{q}_i)
++  \end{aligned}$$
++* **Các tối ưu**
++  * **Tại sao dùng SGD thay vì SVD cổ điển?** Trong bài toán gợi ý thực tế, ma trận tương tác cực kỳ thưa (>95% là ô trống). SVD cổ điển yêu cầu điền số $0$ vào các ô trống (gây tốn bộ nhớ). Việc sử dụng SGD chỉ duyệt qua các tương tác thực sự tồn tại (`n_interactions`) giúp độ phức tạp, tiết kiệm RAM và chính xác hơn rất nhiều.
++  * **Tại sao thêm Bias ($\mu, b_u, b_i$)?** Trong thực tế, có những người dùng luôn chấm điểm rất khắt khe ($b_u < 0$) và có những bộ phim bom tấn luôn được điểm cao ($b_i > 0$) bất kể sở thích cá nhân. Việc tách riêng phần Bias giúp hai ma trận ẩn $P$ và $Q$ không phải "gánh" phần độ lệch tổng quát này, từ đó tập trung học đúng tương tác sở thích thực sự giữa user và item.
+\ No newline at end of file
+Index: .idea/modules.xml
+IDEA additional info:
+Subsystem: com.intellij.openapi.diff.impl.patch.CharsetEP
+<+>UTF-8
+===================================================================
+diff --git a/.idea/modules.xml b/.idea/modules.xml
+new file mode 100644
+--- /dev/null	(date 1792754060214)
++++ b/.idea/modules.xml	(date 1792754060214)
+@@ -0,0 +1,8 @@
++<?xml version="1.0" encoding="UTF-8"?>
++<project version="4">
++  <component name="ProjectModuleManager">
++    <modules>
++      <module fileurl="file://$PROJECT_DIR$/.idea/oop_project_9h53.iml" filepath="$PROJECT_DIR$/.idea/oop_project_9h53.iml" />
++    </modules>
++  </component>
++</project>
+\ No newline at end of file
+Index: .idea/vcs.xml
+IDEA additional info:
+Subsystem: com.intellij.openapi.diff.impl.patch.CharsetEP
+<+>UTF-8
+===================================================================
+diff --git a/.idea/vcs.xml b/.idea/vcs.xml
+new file mode 100644
+--- /dev/null	(date 1792754060222)
++++ b/.idea/vcs.xml	(date 1792754060222)
+@@ -0,0 +1,6 @@
++<?xml version="1.0" encoding="UTF-8"?>
++<project version="4">
++  <component name="VcsDirectoryMappings">
++    <mapping directory="" vcs="Git" />
++  </component>
++</project>
+\ No newline at end of file
+Index: .idea/inspectionProfiles/Project_Default.xml
+IDEA additional info:
+Subsystem: com.intellij.openapi.diff.impl.patch.CharsetEP
+<+>UTF-8
+===================================================================
+diff --git a/.idea/inspectionProfiles/Project_Default.xml b/.idea/inspectionProfiles/Project_Default.xml
+new file mode 100644
+--- /dev/null	(date 1792754060138)
++++ b/.idea/inspectionProfiles/Project_Default.xml	(date 1792754060138)
+@@ -0,0 +1,12 @@
++<component name="InspectionProjectProfileManager">
++  <profile version="1.0">
++    <option name="myName" value="Project Default" />
++    <inspection_tool class="PyUnresolvedReferencesInspection" enabled="true" level="WARNING" enabled_by_default="true">
++      <option name="ignoredIdentifiers">
++        <list>
++          <option value="pygame.*" />
++        </list>
++      </option>
++    </inspection_tool>
++  </profile>
++</component>
+\ No newline at end of file
+Index: .idea/oop_project_9h53.iml
+IDEA additional info:
+Subsystem: com.intellij.openapi.diff.impl.patch.CharsetEP
+<+>UTF-8
+===================================================================
+diff --git a/.idea/oop_project_9h53.iml b/.idea/oop_project_9h53.iml
+new file mode 100644
+--- /dev/null	(date 1792754168134)
++++ b/.idea/oop_project_9h53.iml	(date 1792754168134)
+@@ -0,0 +1,17 @@
++<?xml version="1.0" encoding="UTF-8"?>
++<module type="PYTHON_MODULE" version="4">
++  <component name="NewModuleRootManager">
++    <content url="file://$MODULE_DIR$">
++      <excludeFolder url="file://$MODULE_DIR$/.venv" />
++    </content>
++    <orderEntry type="jdk" jdkName="Python 3.14 (oop_project_9h53)" jdkType="Python SDK" />
++    <orderEntry type="sourceFolder" forTests="false" />
++  </component>
++  <component name="PyDocumentationSettings">
++    <option name="format" value="PLAIN" />
++    <option name="myDocStringFormat" value="Plain" />
++  </component>
++  <component name="TestRunnerService">
++    <option name="PROJECT_TEST_RUNNER" value="py.test" />
++  </component>
++</module>
+\ No newline at end of file
