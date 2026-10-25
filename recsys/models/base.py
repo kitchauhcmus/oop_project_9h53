@@ -1,21 +1,21 @@
 from abc import ABC, abstractmethod
+from pathlib import Path
+import pickle
 import numpy as np
 from typing import Any, List, Set, Tuple
-from recsys.exceptions import (
-    DataError,
-    InvalidParameterError,
-    ModelNotFittedError,
-    UnknownEntityError
-)
+from recsys.exceptions import DataError, InvalidParameterError, ModelNotFittedError, UnknownEntityError
+from recsys.utils import get_cache_dir
+
 
 class BaseRecommender(ABC):
     """
     Lớp cơ sở trừu tượng cho mọi mô hình gợi ý (Recommendation Models).
     """
-    def __init__(self, name: str):
+    def __init__(self, name: str, verbose=False):
         self._name = name
         self._is_fitted: bool = False
         self._train_set: Any = None
+        self._verbose = verbose
 
     @property
     def name(self) -> str:
@@ -162,3 +162,48 @@ class BaseRecommender(ABC):
                 break
             results.append((self._to_raw_iid(int(idx)), float(scores[idx])))
         return results
+
+    def save(self, save_dir=None) -> str:
+        if save_dir is None:
+            save_dir = get_cache_dir() / "model_weights"
+        import os
+        from datetime import datetime
+        import pickle
+        import copy
+
+        model_dir = os.path.join(save_dir, self.name)
+        os.makedirs(model_dir, exist_ok=True)
+        timestamp = datetime.now().strftime("%Y-%m-%d_%H-%M-%S-%f")
+        model_file = os.path.join(model_dir, "{}.pkl".format(timestamp))
+
+        saved_model = copy.deepcopy(self)
+        pickle.dump(
+            saved_model, open(model_file, "wb"), protocol=pickle.HIGHEST_PROTOCOL
+        )
+        if self._verbose:
+            print("{} model is saved to {}".format(self.name, model_file))
+
+        return model_file
+
+    @classmethod
+    def load(cls, file_path: str) -> "BaseRecommender":
+
+        path = Path(file_path)
+
+        if not path.exists():
+            raise FileNotFoundError(f"Đường dẫn '{path}' không tồn tại.")
+
+        if path.is_dir():
+            pkl_files = sorted(path.glob("*.pkl"))
+            if not pkl_files:
+                raise FileNotFoundError(f"Chưa lưu model pretrained nào '{path}'.")
+            file_path = pkl_files[-1]
+        else:
+            file_path = path
+
+        with open(file_path, "rb") as f:
+            model = pickle.load(f)
+
+        model.load_from = file_path.stem
+
+        return model

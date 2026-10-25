@@ -69,6 +69,16 @@ class TestRanking(unittest.TestCase):
         pd_rank = np.asarray([1, 2, 0])
         self.assertEqual(1, rec_2.compute(gt_pos, pd_rank))
 
+    def test_auc_without_comparable_pairs(self):
+        for positives, negatives in (([], [0]), ([0], []), ([], [])):
+            with self.subTest(positives=positives, negatives=negatives):
+                with np.errstate(invalid='raise', divide='raise'):
+                    value = AUC().compute(
+                        item_indices=np.array([0]), pd_scores=np.array([1.0]),
+                        gt_pos=np.array(positives), gt_neg=np.array(negatives),
+                    )
+                self.assertTrue(np.isnan(value))
+
     def test_auc(self):
         # Kiểm tra AUC với các điểm dự đoán mẫu và tập negative được chỉ định.
         auc = AUC()

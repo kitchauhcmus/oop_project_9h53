@@ -6,7 +6,7 @@ import unittest
 import numpy as np
 
 from recsys.data import Dataset, Reader
-from recsys.exception import DataFormatError
+from recsys.exceptions import DataFormatError
 from recsys.eval_methods import BaseMethod, RatioSplit
 from recsys.metrics import AUC, NDCG, Recall
 from recsys.models import PopularityRecommender

@@ -11,17 +11,19 @@ from recsys.models import PopularityRecommender, MatrixFactorization, UserKNNRec
 from recsys.eval_methods import RatioSplit
 from recsys.experiment import Experiment
 from recsys.metrics import AUC, NDCG, Recall
-ROOT = Path(__file__).resolve().parents[2]
+from recsys.utils import get_cache_dir
+
+DATA = get_cache_dir
 
 class TestMovieLens(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls):
-        cls.path = Path(os.environ.get('MOVIELENS_DATA', str(ROOT / 'output/ml-100k/u.data')))
+        cls.path = Path(os.environ.get('MOVIELENS_DATA', str(DATA / 'movielens-test/100K/u.data')))
         if not cls.path.is_file():
             raise FileNotFoundError(f'Missing MovieLens UIRT file: {cls.path}. Set MOVIELENS_DATA to your u.data path.')
         cls.data = Reader().read(str(cls.path), fmt='UIRT', sep='\t')
-        cls.output = ROOT / 'output/dataset-tests'
+        cls.output = DATA / 'dataset-tests'
         cls.output.mkdir(parents=True, exist_ok=True)
 
     def split(self):

@@ -1,102 +1,210 @@
-import os
+import csv
+import importlib
+
 import pytest
 from fastapi.testclient import TestClient
-from cornac.data import Dataset, Reader
-from cornac.models import BPR
-from recsys.serving.app import app
+
+from recsys.data import Dataset
+from recsys.models import MatrixFactorization, PopularityRecommender, UserKNNRecommender
+
+serving = importlib.import_module("recsys.serving.app")
 
 
+@pytest.fixture
+def saved_model(tmp_path):
+    train = Dataset.from_uir([("u", "a", 5), ("v", "b", 5), ("v", "c", 4)])
+    return PopularityRecommender().fit(train).save(str(tmp_path / "models"))
 
-@pytest.fixture(scope="module")
-def load_model(tmp_path_factory):
-    save_dir = tmp_path_factory.mktemp("saved_models")
 
-    triplet_data = Reader().read("tests/data.txt")
-    train_set = Dataset.from_uir(triplet_data)
-    model = BPR(k=10, max_iter=100, learning_rate=0.01, lambda_reg=0.01, seed=123)
-    model.fit(train_set)
-    saved_path = model.save(save_dir=str(save_dir), save_trainset=True)
-    return saved_path
-
-@pytest.fixture(scope="module")
-def client(load_model):
-    os.environ["MODEL_PATH"] = load_model
-    os.environ["MODEL_CLASS"] = "cornac.models.BPR"
-
-    # Gọi hàm startup để load model vào app
-    from app import load_model as startup_load_model
-
-    startup_load_model()
-
-    # Khởi tạo TestClient của FastAPI
-    with TestClient(app) as test_client:
+@pytest.fixture
+def client(saved_model, tmp_path, monkeypatch):
+    monkeypatch.setenv("MODEL_PATH", saved_model)
+    monkeypatch.delenv("TRAIN_SET", raising=False)
+    monkeypatch.setenv("FEEDBACK_PATH", str(tmp_path / "feedback" / "ratings.csv"))
+    with TestClient(serving.app) as test_client:
         yield test_client
 
-# TEST CASES
 
-# Test endpoint GET /recommend
-def test_recommend(client):
-    response = client.get("/recommend?uid=930&k=5")
+def test_startup_loads_embedded_training_set(client):
+    assert serving.train_set is serving.model.train_set
+    assert serving.train_set.num_users == 2
+
+
+def test_recommend_and_default_k(client):
+    response = client.get("/recommend", params={"uid": "u", "k": 2})
     assert response.status_code == 200
-
-    data = response.json()
-    assert len(data["recommendations"]) == 5
-    assert data["query"]["uid"] == "930"
-    assert data["query"]["k"] == 5
-    assert data["query"]["remove_seen"] == False
-
-
-# Test thiếu tham số uid ở GET /recommend
-def test_recommend_missing_uid(client):
-    response = client.get("/recommend?k=5")
-    # FastAPI tự động trả về 422 Unprocessable Entity khi thiếu Query param bắt buộc
-    assert response.status_code == 422
+    assert len(response.json()["recommendations"]) == 2
+    assert response.json()["query"] == {"uid": "u", "k": 2, "remove_seen": False}
+    response = client.get("/recommend", params={"uid": "u"})
+    assert response.status_code == 200
+    assert response.json()["query"]["k"] == 10
 
 
-# Test endpoint POST /feedback
-def test_feedback(client):
-    response = client.post("/feedback?uid=930&iid=795&rating=5")
+def test_remove_seen(client):
+    response = client.get("/recommend", params={"uid": "u", "remove_seen": True})
+    assert response.status_code == 200
+    assert {item for item, score in response.json()["recommendations"]} == {"b", "c"}
+
+
+@pytest.mark.parametrize("params, expected", [
+    ({}, 422), ({"uid": ""}, 422), ({"uid": "u", "k": 0}, 422),
+    ({"uid": "u", "k": -1}, 422), ({"uid": "missing"}, 404),
+])
+def test_recommend_invalid_query(client, params, expected):
+    assert client.get("/recommend", params=params).status_code == expected
+
+
+def test_feedback_then_evaluate(client):
+    response = client.post("/feedback", params={"uid": "u", "iid": "b", "rating": 5})
     assert response.status_code == 200
     assert response.json()["message"] == "Feedback added"
-
-
-# Test POST /feedback thiếu uid
-def test_feedback_missing_uid(client):
-    response = client.post("/feedback?iid=795&rating=5")
-    assert response.status_code == 422
-
-
-# Test endpoint POST /evaluate
-def test_evaluate_json(client):
-    json_data = {"metrics": ["RMSE()", "Recall(k=5)"]}
-    response = client.post("/evaluate", json=json_data)
-
+    with serving._feedback_path().open(encoding="utf-8", newline="") as file:
+        row = next(csv.reader(file))
+    assert row[:3] == ["u", "b", "5.0"]
+    response = client.post("/evaluate", json={"metrics": ["Recall(k=2)"]})
     assert response.status_code == 200
-    data = response.json()
-    assert "RMSE" in data["result"]
-    assert "Recall@5" in data["result"]
-    assert "RMSE" in data["user_result"]
-
-
-# Test phương thức HTTP không hợp lệ (GET thay vì POST)
-def test_evaluate_incorrect_method(client):
-    response = client.get("/evaluate")
-    assert response.status_code == 405
-
-
-# Test body JSON không đúng cấu trúc/thiếu metrics
-def test_evaluate_missing_metrics(client):
-    json_data = {}
-    response = client.post("/evaluate", json=json_data)
-    assert response.status_code == 422
-
-
-# Test evaluate truyền danh sách dữ liệu tùy chỉnh
-def test_evaluate_use_data(client):
-    json_data = {
-        "metrics": ["RMSE()", "Recall(k=5)"],
-        "data": [["930", "795", 5.0], ["195", "795", 3.0]],
+    assert response.json() == {
+        "result": {"Recall@2": 1.0}, "user_result": {"Recall@2": {"u": 1.0}},
     }
-    response = client.post("/evaluate", json=json_data)
+
+
+def test_evaluate_supported_metrics(client):
+    response = client.post("/evaluate", json={
+        "metrics": ["Recall(k=2)", "NDCG(k=2)", "AUC()"],
+        "data": [["u", "b", 5]], "exclude_unknowns": True,
+    })
     assert response.status_code == 200
-    assert "RMSE" in response.json()["result"]
+    assert response.json()["result"]["Recall@2"] == 1.0
+    assert set(response.json()["result"]) == {"Recall@2", "NDCG@2", "AUC"}
+    assert all("u" in scores for scores in response.json()["user_result"].values())
+
+
+def test_evaluate_expands_metric_k(client):
+    response = client.post("/evaluate", json={
+        "metrics": ["Recall(k=[1, 2])"], "data": [["u", "b", 5]],
+    })
+    assert response.status_code == 200
+    assert set(response.json()["result"]) == {"Recall@1", "Recall@2"}
+
+
+@pytest.mark.parametrize("metric", [
+    "RMSE()", "Recall", "Recall(k=0)", "1", "Recall().__class__",
+    "__import__('os')", "Recall(k=1+1)", "Recall(**{})", "Recall(k=1, k=2)",
+])
+def test_reject_invalid_metrics(client, metric):
+    response = client.post("/evaluate", json={"metrics": [metric], "data": [["u", "b", 5]]})
+    assert response.status_code == 400
+
+
+@pytest.mark.parametrize("body", [
+    {}, {"metrics": []}, {"metrics": ["Recall()"], "data": [["u", "b"]]},
+    {"metrics": ["Recall()"], "data": [["u", "b", "bad"]]},
+])
+def test_evaluate_invalid_schema(client, body):
+    assert client.post("/evaluate", json=body).status_code == 422
+
+
+@pytest.mark.parametrize("exclude_unknowns", [True, False])
+def test_unknown_data_does_not_mutate_train_maps(client, exclude_unknowns):
+    old_users = serving.train_set.uid_map.copy()
+    old_items = serving.train_set.iid_map.copy()
+    response = client.post("/evaluate", json={
+        "metrics": ["Recall(k=2)"], "data": [["new-user", "new-item", 5]],
+        "exclude_unknowns": exclude_unknowns,
+    })
+    assert response.status_code == 400
+    assert serving.train_set.uid_map == old_users
+    assert serving.train_set.iid_map == old_items
+    assert client.get("/recommend", params={"uid": "u"}).status_code == 200
+
+
+def test_no_feedback(client):
+    assert client.post("/evaluate", json={"metrics": ["Recall()"]}).status_code == 400
+
+
+def test_explicit_empty_data_does_not_use_stored_feedback(client):
+    client.post("/feedback", params={"uid": "u", "iid": "b", "rating": 5})
+    response = client.post("/evaluate", json={"metrics": ["Recall()"], "data": []})
+    assert response.status_code == 400
+
+
+def test_malformed_feedback_returns_client_error(client):
+    client.post("/feedback", params={"uid": "u", "iid": "b"})
+    with serving._feedback_path().open("a", encoding="utf-8", newline="") as file:
+        csv.writer(file).writerow(["u", "c", "invalid-rating"])
+    assert client.post("/evaluate", json={"metrics": ["Recall()"]}).status_code == 400
+
+
+@pytest.mark.parametrize("rating", ["nan", "inf", "-inf"])
+def test_nonfinite_feedback_is_rejected(client, rating):
+    response = client.post("/feedback", params={"uid": "u", "iid": "b", "rating": rating})
+    assert response.status_code == 422
+    assert not serving._feedback_path().exists()
+
+
+def test_auc_without_negatives_returns_null(client):
+    response = client.post("/evaluate", json={"metrics": ["AUC()"], "data": [["v", "a", 5]]})
+    assert response.status_code == 200
+    assert response.json() == {"result": {"AUC": None}, "user_result": {"AUC": {"v": None}}}
+
+
+def test_no_positive_feedback_returns_null(client):
+    with pytest.warns(RuntimeWarning, match="No users"):
+        response = client.post("/evaluate", json={
+            "metrics": ["Recall(k=2)"], "data": [["u", "b", 1]], "rating_threshold": 4,
+        })
+    assert response.status_code == 200
+    assert response.json() == {"result": {"Recall@2": None}, "user_result": {"Recall@2": {}}}
+
+
+def test_service_unavailable(client, monkeypatch):
+    monkeypatch.setattr(serving, "model", None)
+    assert client.get("/recommend", params={"uid": "u"}).status_code == 503
+    assert client.post("/evaluate", json={"metrics": ["Recall()"]}).status_code == 503
+
+
+def test_unfitted_model_returns_service_unavailable(client, monkeypatch):
+    monkeypatch.setattr(serving.model, "_is_fitted", False)
+    assert client.get("/recommend", params={"uid": "u"}).status_code == 503
+
+
+def test_missing_model_path(monkeypatch):
+    monkeypatch.delenv("MODEL_PATH", raising=False)
+    with pytest.raises(ValueError, match="MODEL_PATH"):
+        serving.load_model()
+
+
+def test_explicit_train_set(client, monkeypatch, tmp_path):
+    path = tmp_path / "train.pkl"
+    serving.train_set.save(path)
+    monkeypatch.setenv("TRAIN_SET", str(path))
+    serving.load_model()
+    assert serving.train_set.uid_map == serving.model.train_set.uid_map
+
+
+def test_mismatched_train_set_rejected(client, monkeypatch, tmp_path):
+    path = tmp_path / "train.pkl"
+    Dataset.from_uir([("other", "item", 5)]).save(path)
+    monkeypatch.setenv("TRAIN_SET", str(path))
+    previous_model = serving.model
+    with pytest.raises(ValueError, match="mappings"):
+        serving.load_model()
+    assert serving.model is previous_model
+
+
+@pytest.mark.parametrize("model_class, kwargs", [
+    (UserKNNRecommender, {"k_neighbors": 1}),
+    (MatrixFactorization, {"k_factors": 1, "n_epochs": 1}),
+])
+def test_other_custom_models(tmp_path, monkeypatch, model_class, kwargs):
+    train = Dataset.from_uir([("u", "a", 5), ("v", "b", 5), ("v", "c", 4)])
+    path = model_class(**kwargs).fit(train).save(str(tmp_path))
+    monkeypatch.setenv("MODEL_PATH", path)
+    monkeypatch.delenv("TRAIN_SET", raising=False)
+    with TestClient(serving.app) as client:
+        assert client.get("/recommend", params={"uid": "u", "remove_seen": True}).status_code == 200
+        assert client.post("/evaluate", json={
+            "metrics": ["Recall(k=2)"], "data": [["u", "b", 5]],
+        }).status_code == 200
+    assert serving.model is None
+    assert serving.train_set is None

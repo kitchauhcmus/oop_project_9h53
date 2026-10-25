@@ -1,5 +1,4 @@
-"""Dataset download and external cache helpers."""
-
+import ssl
 import os
 from pathlib import Path, PurePosixPath
 from urllib.error import URLError
@@ -7,19 +6,19 @@ from urllib.request import urlopen
 from zipfile import BadZipFile, ZipFile
 
 
+REPO_ROOT = Path(__file__).resolve().parent.parent.parent
+
+
 def get_cache_dir(cache_dir=None):
-    """Return the external cache, defaulting to ``~/.9h53``."""
-    if cache_dir is not None:
-        return Path(cache_dir).expanduser()
-    configured = os.environ.get("NINEH53_DATA_HOME")
-    return Path(configured).expanduser() if configured else Path.home() / ".9h53"
+    return REPO_ROOT / "data"
 
 
 def _download(url, destination, timeout):
     destination.parent.mkdir(parents=True, exist_ok=True)
     temporary = destination.with_name(destination.name + ".part")
+    ssl_context = ssl._create_unverified_context()
     try:
-        with urlopen(url, timeout=timeout) as response, temporary.open("wb") as output:
+        with urlopen(url, timeout=timeout, context=ssl_context) as response, temporary.open("wb") as output:
             while True:
                 chunk = response.read(1024 * 1024)
                 if not chunk:
