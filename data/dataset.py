@@ -34,6 +34,8 @@ class Dataset:
         self.global_mean = float(np.mean(ratings))
         self._csr_matrix = None
         self._csc_matrix = None
+        self._dok_matrix = None
+        self.add_modalities()
 
     @property
     def user_ids(self):
@@ -68,6 +70,33 @@ class Dataset:
                 (ratings, (users, items)), shape=(self.num_users, self.num_items)
             )
         return self._csc_matrix
+
+    @property
+    def dok_matrix(self):
+        """Return a DOK interaction matrix for Cornac modality builders."""
+        if self._dok_matrix is None:
+            from scipy.sparse import dok_matrix
+
+            users, items, ratings = self.uir_tuple
+            matrix = dok_matrix((self.num_users, self.num_items), dtype=ratings.dtype)
+            matrix[users, items] = ratings
+            self._dok_matrix = matrix
+        return self._dok_matrix
+
+    def add_modalities(self, **kwargs):
+        """Store optional Cornac-style modalities on the dataset.
+
+        Rating-only datasets have no modalities, but Cornac evaluation methods
+        call this API during setup even when all modality arguments are None.
+        """
+        names = (
+            "user_feature", "user_text", "user_image", "user_graph",
+            "item_feature", "item_text", "item_image", "item_graph",
+            "sentiment", "review_text",
+        )
+        for name in names:
+            setattr(self, name, kwargs.get(name))
+        return self
 
     @classmethod
     def build(
