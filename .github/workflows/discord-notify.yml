@@ -1,15 +1,20 @@
-
 name: Discord Notifications
 
 on:
   push:
   pull_request:
+    types: [opened, synchronize, reopened, closed]
+  issues:
+    types: [opened, edited, closed, reopened]
+  issue_comment:
+    types: [created]
+  release:
+    types: [published]
   workflow_dispatch:
 
 jobs:
   notify:
     runs-on: ubuntu-latest
-
     steps:
       - name: Notify Discord
         uses: PingChunChung/actions-discord-notifier@v1
@@ -17,4 +22,4 @@ jobs:
           webhook: ${{ secrets.DISCORD_WEBHOOK_URL }}
           status: ${{ job.status }}
           title: "GitHub Repository Update"
-          description: "A new GitHub event occurred."
+          description: "Sự kiện ${{ github.event_name }} vừa diễn ra trên repo!"
