@@ -1,4 +1,4 @@
-import cornac
+from recsys.data import Dataset
 from recsys.models import PopularityRecommender, UserKNNRecommender, MatrixFactorization
 
 def run_example():
@@ -8,7 +8,7 @@ def run_example():
         ("u3", "m2", 5.0), ("u3", "m3", 4.0), ("u3", "m4", 4.5),
         ("u4", "m1", 5.0), ("u4", "m4", 4.0),
     ]
-    train_set = cornac.data.Dataset.from_uir(uir_data, seed=42)
+    train_set = Dataset.from_uir(uir_data, seed=42)
 
     models = [
         PopularityRecommender(name="Popularity"),

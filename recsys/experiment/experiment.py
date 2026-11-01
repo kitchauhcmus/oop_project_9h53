@@ -70,10 +70,14 @@ class Experiment:
             output += '\nVALIDATION:\n...\n{}'.format(self.val_result)
         output += '\nTEST:\n...\n{}'.format(self.result)
         print(output)
+
         timestamp = datetime.now().strftime('%Y-%m-%d_%H-%M-%S-%f')
         save_dir = get_cache_dir() if self.save_dir is None else Path(self.save_dir)
-        save_dir.mkdir(parents=True, exist_ok=True)
-        self.output_file = save_dir / f'experiment/evaluation-{timestamp}.json'
+        output_dir = save_dir / "experiment"
+        output_dir.mkdir(parents=True, exist_ok=True)
+
+        self.output_file = output_dir / f"evaluation-{timestamp}.json"
+        
         seed = getattr(self.eval_method, 'seed', None)
         if isinstance(seed, Integral):
             seed = int(seed)  # Chuyển số nguyên NumPy thành kiểu JSON hỗ trợ.

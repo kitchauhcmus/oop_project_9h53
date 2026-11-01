@@ -21,24 +21,24 @@ _SOURCES = {
     "SMALL": MovieLensSource(
         "https://files.grouplens.org/datasets/movielens/ml-latest-small.zip",
         "ratings.csv", ",", 1, "ml-latest-small/ratings.csv",
-        "ml-latest-small/movies.csv",
+        "movies.csv",
     ),
     "100K": MovieLensSource(
-        "http://files.grouplens.org/datasets/movielens/ml-100k/u.data",
+        "https://files.grouplens.org/datasets/movielens/ml-100k/u.data",
         "u.data", "\t", movies_path="u.item",
-        movies_url="http://files.grouplens.org/datasets/movielens/ml-100k/u.item",
+        movies_url="https://files.grouplens.org/datasets/movielens/ml-100k/u.item",
     ),
     "1M": MovieLensSource(
-        "http://files.grouplens.org/datasets/movielens/ml-1m.zip",
-        "ratings.dat", "::", 0, "ml-1m/ratings.dat", "ml-1m/movies.dat",
+        "https://files.grouplens.org/datasets/movielens/ml-1m.zip",
+        "ratings.dat", "::", 0, "ml-1m/ratings.dat", "movies.dat",
     ),
     "10M": MovieLensSource(
-        "http://files.grouplens.org/datasets/movielens/ml-10m.zip",
-        "ratings.dat", "::", 0, "ml-10M100K/ratings.dat", "ml-10M100K/movies.dat",
+        "https://files.grouplens.org/datasets/movielens/ml-10m.zip",
+        "ratings.dat", "::", 0, "ml-10M100K/ratings.dat", "movies.dat",
     ),
     "20M": MovieLensSource(
-        "http://files.grouplens.org/datasets/movielens/ml-20m.zip",
-        "ratings.csv", ",", 1, "ml-20m/ratings.csv", "ml-20m/movies.csv",
+        "https://files.grouplens.org/datasets/movielens/ml-20m.zip",
+        "ratings.csv", ",", 1, "ml-20m/ratings.csv", "movies.csv",
     ),
 }
 
@@ -122,9 +122,10 @@ def load_movies(path=None, *, variant="100K", cache_dir=None, timeout=60):
             return list(csv.DictReader(file))
 
     rows = []
+    separator = "|" if key == "100K" else source.separator
     with metadata_file.open("r", encoding="latin-1", newline="") as file:
         for line_number, line in enumerate(file, start=1):
-            fields = line.rstrip("\r\n").split(source.separator)
+            fields = line.rstrip("\r\n").split(separator)
             if key == "100K":
                 if len(fields) < 3:
                     raise ValueError(f"Malformed movie row at {metadata_file}:{line_number}")

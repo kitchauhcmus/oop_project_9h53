@@ -16,13 +16,23 @@ class RatioSplit(BaseMethod):
         exclude_unknowns=True,  # Bật để loại user/item chưa có trong train khi tạo dữ liệu đánh giá.
         **kwargs,  # Tùy chọn cho BaseMethod; data_size nếu có phải bằng len(data).
     ):
-        if 'data_size' in kwargs and kwargs.pop('data_size') != len(data):
+        if data is None:
+            raise ValueError('data must be a non-empty sized collection')
+        try:
+            actual_data_size = len(data)
+        except TypeError as error:
+            raise ValueError('data must be a non-empty sized collection') from error
+        if actual_data_size == 0:
+            raise ValueError('data must be a non-empty sized collection')
+        if 'data_size' in kwargs and kwargs.pop('data_size') != actual_data_size:
             raise ValueError('data_size must equal len(data)')
         pairs = [(row[0], row[1]) for row in data]
         if len(set(pairs)) != len(pairs):
             raise ValueError('Duplicate user-item pairs must be resolved before splitting')
         super().__init__(data=data, rating_threshold=rating_threshold, seed=seed, exclude_unknowns=exclude_unknowns, **kwargs)
-        self.train_size, self.val_size, self.test_size = self.validate_size(val_size=val_size, test_size=test_size, data_size=len(data))
+        self.train_size, self.val_size, self.test_size = self.validate_size(
+            val_size=val_size, test_size=test_size, data_size=actual_data_size,
+        )
         self._split()
 
     @staticmethod

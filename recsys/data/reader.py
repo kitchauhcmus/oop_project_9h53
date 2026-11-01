@@ -1,6 +1,7 @@
 """Read MovieLens-style and delimited user-item interactions."""
 
 import csv
+import math
 from io import StringIO
 from pathlib import Path
 from ..exceptions import DataFormatError
@@ -20,9 +21,9 @@ class Reader:
         "R": ("rating", "score"),
         "T": ("timestamp", "time"),
     }
+    _MISSING_IDS = {"", "n/a", "na", "null", "none"}
 
     def read(self, file_path, fmt="UIR", sep="\t", skip_lines=0, encoding="utf-8"):
-        print(file_path)
         fmt = fmt.upper()
         if fmt not in {"UIR", "UIRT"}:
             raise ValueError("fmt must be 'UIR' or 'UIRT'")
@@ -67,7 +68,13 @@ class Reader:
             try:
                 user = row[indexes["U"]].strip()
                 item = row[indexes["I"]].strip()
+                if user.lower() in self._MISSING_IDS:
+                    raise ValueError("user ID is missing")
+                if item.lower() in self._MISSING_IDS:
+                    raise ValueError("item ID is missing")
                 rating = float(row[indexes["R"]].strip())
+                if not math.isfinite(rating):
+                    raise ValueError("rating must be finite")
                 values = (user, item, rating)
                 if "T" in indexes:
                     values += (int(row[indexes["T"]].strip()),)
