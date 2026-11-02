@@ -17,3 +17,10 @@ class ModelNotFittedError(RecSysException):
 class UnknownEntityError(RecSysException):
     """Lỗi khi truy vấn User hoặc Item không tồn tại trong tập huấn luyện."""
     pass
+
+class RecommendationError(Exception):
+    """Lỗi trong quá trình Recommend"""
+
+
+class DataFormatError(RecommendationError, ValueError):
+    """Lỗi khi Data không đúng Format"""

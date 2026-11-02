@@ -3,15 +3,7 @@
 import csv
 from io import StringIO
 from pathlib import Path
-
-try:  # Works both as top-level ``data`` and nested ``recsys.data``.
-    from ..exception import DataFormatError
-except ImportError:
-    try:
-        from ..exception import DataFormatError
-    except ImportError:
-        from exception import DataFormatError
-
+from ..exceptions import DataFormatError
 
 class Reader:
     """Read interaction files as ``(user, item, rating[, timestamp])`` tuples.
@@ -30,6 +22,7 @@ class Reader:
     }
 
     def read(self, file_path, fmt="UIR", sep="\t", skip_lines=0, encoding="utf-8"):
+        print(file_path)
         fmt = fmt.upper()
         if fmt not in {"UIR", "UIRT"}:
             raise ValueError("fmt must be 'UIR' or 'UIRT'")

@@ -97,6 +97,8 @@ class AUC(RankingMetric):
         gt_neg_mask = np.logical_not(gt_pos_mask) if gt_neg is None else np.isin(item_indices, gt_neg)
         pos_scores = pd_scores[gt_pos_mask]
         neg_scores = pd_scores[gt_neg_mask]
+        if len(pos_scores) == 0 or len(neg_scores) == 0:
+            return float('nan')
         ui_scores = np.repeat(pos_scores, len(neg_scores))
         uj_scores = np.tile(neg_scores, len(pos_scores))
         return (ui_scores > uj_scores).sum() / len(uj_scores)

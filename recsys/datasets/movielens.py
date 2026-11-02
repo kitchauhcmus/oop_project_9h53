@@ -3,14 +3,8 @@
 import csv
 from dataclasses import dataclass
 from pathlib import Path
-
-try:  # Also supports placement under ``recsys.datasets`` in the team project.
-    from ..data import Reader
-    from ..utils.download import cached_file
-except ImportError:
-    from data import Reader
-    from utils.download import cached_file
-
+from ..data import Reader
+from ..utils.download import cached_file
 
 @dataclass(frozen=True)
 class MovieLensSource:

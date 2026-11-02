@@ -2,7 +2,6 @@ import cornac
 from recsys.models import PopularityRecommender, UserKNNRecommender, MatrixFactorization
 
 def run_example():
-    # Dữ liệu mẫu (User, Item, Rating)
     uir_data = [
         ("u1", "m1", 5.0), ("u1", "m2", 4.0),
         ("u2", "m1", 4.5), ("u2", "m3", 3.0),

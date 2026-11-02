@@ -1,22 +1,21 @@
 from abc import ABC, abstractmethod
+from pathlib import Path
+import pickle
 import numpy as np
 from typing import Any, List, Set, Tuple
-from recsys.exceptions import (
-    DataError,
-    InvalidParameterError,
-    ModelNotFittedError,
-    UnknownEntityError
-)
+from recsys.exceptions import DataError, InvalidParameterError, ModelNotFittedError, UnknownEntityError
+from recsys.utils import get_cache_dir
+
 
 class BaseRecommender(ABC):
     """
     Lớp cơ sở trừu tượng cho mọi mô hình gợi ý (Recommendation Models).
-    Tương thích kép: Chạy được với cả InteractionDataset tự viết và cornac.data.Dataset.
     """
-    def __init__(self, name: str):
+    def __init__(self, name: str, verbose=False):
         self._name = name
         self._is_fitted: bool = False
         self._train_set: Any = None
+        self._verbose = verbose
 
     @property
     def name(self) -> str:
@@ -35,7 +34,6 @@ class BaseRecommender(ABC):
         if not self._is_fitted or self._train_set is None:
             raise ModelNotFittedError(f"Mô hình '{self._name}' chưa được huấn luyện. Hãy gọi fit() trước.")
 
-    # --- Adapter hỗ trợ đọc cả Dataset tự viết lẫn Cornac Dataset ---
     @staticmethod
     def _extract_triplets(train_set: Any) -> Tuple[np.ndarray, np.ndarray, np.ndarray]:
         if hasattr(train_set, "triplet_arrays"):
@@ -86,7 +84,6 @@ class BaseRecommender(ABC):
         u_indices, i_indices, _ = self._extract_triplets(self._train_set)
         return set(i_indices[u_indices == inner_uid].tolist())
 
-    # --- Các phương thức cốt lõi ---
     def fit(self, train_set: Any, val_set: Any = None) -> "BaseRecommender":
         if train_set is None:
             raise DataError("Tập dữ liệu huấn luyện không được phép None.")
@@ -108,7 +105,6 @@ class BaseRecommender(ABC):
         pass
 
     def score(self, user_idx: int, item_idx: int | None = None) -> np.ndarray | float:
-        """Hỗ trợ giao diện chuẩn Cornac: score(user_idx) hoặc score(user_idx, item_idx)."""
         self._check_fitted()
         if not isinstance(user_idx, (int, np.integer)) or user_idx < 0 or user_idx >= self._train_set.num_users:
             raise UnknownEntityError(f"user_idx={user_idx} nằm ngoài phạm vi.")
@@ -124,7 +120,6 @@ class BaseRecommender(ABC):
         user_idx: int,
         item_indices: List[int] | None = None
     ) -> Tuple[np.ndarray, np.ndarray]:
-        """Hỗ trợ giao diện chuẩn Cornac: trả về (ranked_items, item_scores)."""
         self._check_fitted()
         all_scores = self.score(user_idx, item_idx=None).copy()
         if item_indices is None:
@@ -167,3 +162,48 @@ class BaseRecommender(ABC):
                 break
             results.append((self._to_raw_iid(int(idx)), float(scores[idx])))
         return results
+
+    def save(self, save_dir=None) -> str:
+        if save_dir is None:
+            save_dir = get_cache_dir() / "model_weights"
+        import os
+        from datetime import datetime
+        import pickle
+        import copy
+
+        model_dir = os.path.join(save_dir, self.name)
+        os.makedirs(model_dir, exist_ok=True)
+        timestamp = datetime.now().strftime("%Y-%m-%d_%H-%M-%S-%f")
+        model_file = os.path.join(model_dir, "{}.pkl".format(timestamp))
+
+        saved_model = copy.deepcopy(self)
+        pickle.dump(
+            saved_model, open(model_file, "wb"), protocol=pickle.HIGHEST_PROTOCOL
+        )
+        if self._verbose:
+            print("{} model is saved to {}".format(self.name, model_file))
+
+        return model_file
+
+    @classmethod
+    def load(cls, file_path: str) -> "BaseRecommender":
+
+        path = Path(file_path)
+
+        if not path.exists():
+            raise FileNotFoundError(f"Đường dẫn '{path}' không tồn tại.")
+
+        if path.is_dir():
+            pkl_files = sorted(path.glob("*.pkl"))
+            if not pkl_files:
+                raise FileNotFoundError(f"Chưa lưu model pretrained nào '{path}'.")
+            file_path = pkl_files[-1]
+        else:
+            file_path = path
+
+        with open(file_path, "rb") as f:
+            model = pickle.load(f)
+
+        model.load_from = file_path.stem
+
+        return model
