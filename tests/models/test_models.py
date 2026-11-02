@@ -1,6 +1,6 @@
 import pytest
 import numpy as np
-import cornac
+from recsys.data import Dataset
 from recsys.models import (
     PopularityRecommender,
     UserKNNRecommender,
@@ -16,12 +16,16 @@ from recsys.exceptions import (
 @pytest.fixture
 def train_set():
     uir_data = [
-        ("u1", "m1", 5.0), ("u1", "m2", 4.0),
-        ("u2", "m1", 4.5), ("u2", "m3", 3.0),
-        ("u3", "m2", 5.0), ("u3", "m3", 4.0),
-        ("u4", "m1", 5.0), ("u4", "m4", 4.5),
+        ("u1", "m1", 5.0),
+        ("u1", "m2", 4.0),
+        ("u2", "m1", 4.5),
+        ("u2", "m3", 3.0),
+        ("u3", "m2", 5.0),
+        ("u3", "m3", 4.0),
+        ("u4", "m1", 5.0),
+        ("u4", "m4", 4.5),
     ]
-    return cornac.data.Dataset.from_uir(uir_data, seed=42)
+    return Dataset.from_uir(uir_data, seed=42)
 
 def test_models_fit_and_recommend(train_set):
     for model in [

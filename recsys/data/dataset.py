@@ -1,6 +1,7 @@
 """Interaction Dataset compatible with the Cornac data API used by the team."""
 
 import pickle
+import math
 import warnings
 from collections import OrderedDict
 from pathlib import Path
@@ -83,10 +84,29 @@ class Dataset:
         users, items, ratings, timestamps, seen = [], [], [], [], set()
         duplicate_count = 0
 
+        missing_ids = {"", "n/a", "na", "null", "none"}
         for index, row in enumerate(data):
             if len(row) < 3:
                 raise ValueError(f"Interaction at index {index} must have at least 3 fields")
             uid, iid, rating = row[:3]
+            if uid is None or (isinstance(uid, str) and uid.strip().lower() in missing_ids):
+                raise ValueError(f"Interaction at index {index} has a missing user ID")
+            if iid is None or (isinstance(iid, str) and iid.strip().lower() in missing_ids):
+                raise ValueError(f"Interaction at index {index} has a missing item ID")
+            try:
+                rating = float(rating)
+            except (TypeError, ValueError) as error:
+                raise ValueError(f"Interaction at index {index} has an invalid rating") from error
+            if not math.isfinite(rating):
+                raise ValueError(f"Interaction at index {index} has a non-finite rating")
+            timestamp = None
+            if fmt == "UIRT":
+                if len(row) < 4:
+                    raise ValueError(f"UIRT interaction at index {index} has no timestamp")
+                try:
+                    timestamp = int(row[3])
+                except (TypeError, ValueError) as error:
+                    raise ValueError(f"Interaction at index {index} has an invalid timestamp") from error
             if exclude_unknowns and (uid not in uid_map or iid not in iid_map):
                 continue
             pair = (uid, iid)
@@ -96,11 +116,9 @@ class Dataset:
             seen.add(pair)
             users.append(uid_map.setdefault(uid, len(uid_map)))
             items.append(iid_map.setdefault(iid, len(iid_map)))
-            ratings.append(float(rating))
+            ratings.append(rating)
             if fmt == "UIRT":
-                if len(row) < 4:
-                    raise ValueError(f"UIRT interaction at index {index} has no timestamp")
-                timestamps.append(int(row[3]))
+                timestamps.append(timestamp)
 
         if duplicate_count:
             warnings.warn(f"{duplicate_count} duplicate user-item interactions were removed")

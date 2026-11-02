@@ -1,22 +1,25 @@
 import ssl
-import os
 from pathlib import Path, PurePosixPath
 from urllib.error import URLError
 from urllib.request import urlopen
 from zipfile import BadZipFile, ZipFile
+
+import certifi
 
 
 REPO_ROOT = Path(__file__).resolve().parent.parent.parent
 
 
 def get_cache_dir(cache_dir=None):
-    return REPO_ROOT / "data"
+    return REPO_ROOT / "data" if cache_dir is None else Path(cache_dir)
 
 
 def _download(url, destination, timeout):
     destination.parent.mkdir(parents=True, exist_ok=True)
     temporary = destination.with_name(destination.name + ".part")
-    ssl_context = ssl._create_unverified_context()
+    # Use certifi because some Python installations (notably the project's
+    # Windows/Python 3.14 environment) do not locate a usable system CA store.
+    ssl_context = ssl.create_default_context(cafile=certifi.where())
     try:
         with urlopen(url, timeout=timeout, context=ssl_context) as response, temporary.open("wb") as output:
             while True:

@@ -48,7 +48,8 @@ def test_remove_seen(client):
 
 @pytest.mark.parametrize("params, expected", [
     ({}, 422), ({"uid": ""}, 422), ({"uid": "u", "k": 0}, 422),
-    ({"uid": "u", "k": -1}, 422), ({"uid": "missing"}, 404),
+    ({"uid": "u", "k": -1}, 422), ({"uid": "u", "k": "two"}, 422),
+    ({"uid": "u", "remove_seen": "maybe"}, 422), ({"uid": "missing"}, 404),
 ])
 def test_recommend_invalid_query(client, params, expected):
     assert client.get("/recommend", params=params).status_code == expected
@@ -118,6 +119,24 @@ def test_unknown_data_does_not_mutate_train_maps(client, exclude_unknowns):
     assert client.get("/recommend", params={"uid": "u"}).status_code == 200
 
 
+@pytest.mark.parametrize("unknown_row", [["missing", "b", 5], ["u", "missing", 5]])
+def test_unknown_user_or_item_is_rejected_when_filtering_is_disabled(client, unknown_row):
+    response = client.post("/evaluate", json={
+        "metrics": ["Recall(k=2)"], "data": [unknown_row], "exclude_unknowns": False,
+    })
+    assert response.status_code == 400
+
+
+def test_unknown_rows_are_filtered_without_losing_known_rows(client):
+    response = client.post("/evaluate", json={
+        "metrics": ["Recall(k=2)"],
+        "data": [["u", "b", 5], ["missing", "b", 5], ["u", "missing", 5]],
+        "exclude_unknowns": True,
+    })
+    assert response.status_code == 200
+    assert response.json()["user_result"]["Recall@2"] == {"u": 1.0}
+
+
 def test_no_feedback(client):
     assert client.post("/evaluate", json={"metrics": ["Recall()"]}).status_code == 400
 
@@ -140,6 +159,14 @@ def test_nonfinite_feedback_is_rejected(client, rating):
     response = client.post("/feedback", params={"uid": "u", "iid": "b", "rating": rating})
     assert response.status_code == 422
     assert not serving._feedback_path().exists()
+
+
+@pytest.mark.parametrize(
+    "params",
+    [{}, {"uid": "u"}, {"iid": "a"}, {"uid": "", "iid": "a"}, {"uid": "u", "iid": ""}],
+)
+def test_feedback_requires_complete_identifiers(client, params):
+    assert client.post("/feedback", params=params).status_code == 422
 
 
 def test_auc_without_negatives_returns_null(client):
@@ -166,6 +193,10 @@ def test_service_unavailable(client, monkeypatch):
 def test_unfitted_model_returns_service_unavailable(client, monkeypatch):
     monkeypatch.setattr(serving.model, "_is_fitted", False)
     assert client.get("/recommend", params={"uid": "u"}).status_code == 503
+    response = client.post("/evaluate", json={
+        "metrics": ["Recall(k=1)"], "data": [["u", "b", 5]],
+    })
+    assert response.status_code == 503
 
 
 def test_missing_model_path(monkeypatch):

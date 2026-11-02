@@ -51,24 +51,36 @@ class BaseRecommender(ABC):
 
     def _to_inner_uid(self, raw_uid: str) -> int:
         if hasattr(self._train_set, "to_inner_uid"):
-            return self._train_set.to_inner_uid(raw_uid)
+            try:
+                return self._train_set.to_inner_uid(raw_uid)
+            except (KeyError, TypeError, ValueError):
+                pass
         if hasattr(self._train_set, "uid_map"):
             uid_map = self._train_set.uid_map
-            if raw_uid in uid_map:
-                return int(uid_map[raw_uid])
-            if str(raw_uid) in uid_map:
-                return int(uid_map[str(raw_uid)])
+            try:
+                if raw_uid in uid_map:
+                    return int(uid_map[raw_uid])
+                if str(raw_uid) in uid_map:
+                    return int(uid_map[str(raw_uid)])
+            except TypeError:
+                pass
         raise UnknownEntityError(f"User ID '{raw_uid}' không tồn tại trong tập huấn luyện.")
 
     def _to_inner_iid(self, raw_iid: str) -> int:
         if hasattr(self._train_set, "to_inner_iid"):
-            return self._train_set.to_inner_iid(raw_iid)
+            try:
+                return self._train_set.to_inner_iid(raw_iid)
+            except (KeyError, TypeError, ValueError):
+                pass
         if hasattr(self._train_set, "iid_map"):
             iid_map = self._train_set.iid_map
-            if raw_iid in iid_map:
-                return int(iid_map[raw_iid])
-            if str(raw_iid) in iid_map:
-                return int(iid_map[str(raw_iid)])
+            try:
+                if raw_iid in iid_map:
+                    return int(iid_map[raw_iid])
+                if str(raw_iid) in iid_map:
+                    return int(iid_map[str(raw_iid)])
+            except TypeError:
+                pass
         raise UnknownEntityError(f"Item ID '{raw_iid}' không tồn tại trong tập huấn luyện.")
 
     def _to_raw_iid(self, inner_iid: int) -> str:
@@ -87,7 +99,10 @@ class BaseRecommender(ABC):
     def fit(self, train_set: Any, val_set: Any = None) -> "BaseRecommender":
         if train_set is None:
             raise DataError("Tập dữ liệu huấn luyện không được phép None.")
-        u_idx, _, _ = self._extract_triplets(train_set)
+        try:
+            u_idx, _, _ = self._extract_triplets(train_set)
+        except (AttributeError, TypeError, ValueError) as error:
+            raise DataError("Invalid training dataset.") from error
         if len(u_idx) == 0:
             raise DataError("Tập dữ liệu huấn luyện không được rỗng.")
 
@@ -106,12 +121,12 @@ class BaseRecommender(ABC):
 
     def score(self, user_idx: int, item_idx: int | None = None) -> np.ndarray | float:
         self._check_fitted()
-        if not isinstance(user_idx, (int, np.integer)) or user_idx < 0 or user_idx >= self._train_set.num_users:
+        if isinstance(user_idx, (bool, np.bool_)) or not isinstance(user_idx, (int, np.integer)) or user_idx < 0 or user_idx >= self._train_set.num_users:
             raise UnknownEntityError(f"user_idx={user_idx} nằm ngoài phạm vi.")
         all_scores = self._score_all_items(int(user_idx))
         if item_idx is None:
             return all_scores
-        if not isinstance(item_idx, (int, np.integer)) or item_idx < 0 or item_idx >= self._train_set.num_items:
+        if isinstance(item_idx, (bool, np.bool_)) or not isinstance(item_idx, (int, np.integer)) or item_idx < 0 or item_idx >= self._train_set.num_items:
             raise UnknownEntityError(f"item_idx={item_idx} nằm ngoài phạm vi.")
         return float(all_scores[int(item_idx)])
 
@@ -145,6 +160,9 @@ class BaseRecommender(ABC):
         self._check_fitted()
         if not isinstance(top_k, int) or isinstance(top_k, bool) or top_k <= 0:
             raise InvalidParameterError(f"Tham số top_k phải là số nguyên dương, nhận được: {top_k}")
+
+        if not isinstance(remove_seen, (bool, np.bool_)):
+            raise InvalidParameterError("remove_seen must be a boolean.")
 
         inner_uid = self._to_inner_uid(raw_uid)
         scores = self._score_all_items(inner_uid).copy()

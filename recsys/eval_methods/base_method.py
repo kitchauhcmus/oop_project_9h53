@@ -204,18 +204,35 @@ class BaseMethod:
             data=train_data, fmt=self.fmt, global_uid_map=uid_map,
             global_iid_map=iid_map, seed=self.seed, exclude_unknowns=False,
         )
+        # Build the complete evaluation namespace separately from train_set.
+        # Copies given to each Dataset keep their internal IDs consistent while
+        # preventing unknown evaluation IDs from mutating the training maps.
+        evaluation_uid_map = train_set.uid_map.copy()
+        evaluation_iid_map = train_set.iid_map.copy()
+        if not self.exclude_unknowns:
+            for rows in (test_data, val_data):
+                if rows is None:
+                    continue
+                for row in rows:
+                    if len(row) < 2:
+                        continue  # Dataset.build() reports the malformed row.
+                    evaluation_uid_map.setdefault(row[0], len(evaluation_uid_map))
+                    evaluation_iid_map.setdefault(row[1], len(evaluation_iid_map))
         test_set = Dataset.build(
-            data=test_data, fmt=self.fmt, global_uid_map=uid_map,
-            global_iid_map=iid_map, seed=self.seed, exclude_unknowns=self.exclude_unknowns,
+            data=test_data, fmt=self.fmt, global_uid_map=evaluation_uid_map.copy(),
+            global_iid_map=evaluation_iid_map.copy(), seed=self.seed,
+            exclude_unknowns=self.exclude_unknowns,
         )
         val_set = None
         if val_data is not None and len(val_data) > 0:
             val_set = Dataset.build(
-                data=val_data, fmt=self.fmt, global_uid_map=uid_map,
-                global_iid_map=iid_map, seed=self.seed, exclude_unknowns=self.exclude_unknowns,
+                data=val_data, fmt=self.fmt, global_uid_map=evaluation_uid_map.copy(),
+                global_iid_map=evaluation_iid_map.copy(), seed=self.seed,
+                exclude_unknowns=self.exclude_unknowns,
             )
         # Chỉ thay trạng thái sau khi tất cả các tập được tạo thành công.
-        self.global_uid_map, self.global_iid_map = uid_map, iid_map
+        self.global_uid_map = evaluation_uid_map.copy()
+        self.global_iid_map = evaluation_iid_map.copy()
         self.train_set, self.test_set, self.val_set = train_set, test_set, val_set
         return self
 

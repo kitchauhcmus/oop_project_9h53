@@ -48,6 +48,10 @@ class TestRatioSplit(unittest.TestCase):
 
     def test_invalid_split_inputs(self):
         rows = [('u', str(i), 5) for i in range(10)]
+        for invalid_data in (None, [], iter(rows), 42):
+            with self.subTest(data=invalid_data):
+                with self.assertRaisesRegex(ValueError, 'non-empty sized collection'):
+                    RatioSplit(invalid_data)
         with self.assertRaisesRegex(ValueError, 'data_size'):
             RatioSplit(rows, data_size=20, exclude_unknowns=False)
         with self.assertRaisesRegex(ValueError, 'Duplicate'):

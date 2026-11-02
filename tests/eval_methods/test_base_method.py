@@ -81,6 +81,26 @@ class TestBaseMethod(unittest.TestCase):
                 result, _ = method.evaluate(PopularityRecommender(), [Recall(2)])
                 self.assertEqual(result.metric_avg_results['Recall@2'], 1.0)
 
+    def test_unknown_evaluation_ids_do_not_mutate_training_maps(self):
+        method = BaseMethod.from_splits(
+            train_data=[('known-user', 'known-item', 5)],
+            test_data=[('test-user', 'test-item', 5)],
+            val_data=[('validation-user', 'validation-item', 5)],
+            exclude_unknowns=False,
+        )
+
+        self.assertEqual(method.train_set.num_users, 1)
+        self.assertEqual(method.train_set.num_items, 1)
+        self.assertEqual(list(method.train_set.uid_map), ['known-user'])
+        self.assertEqual(list(method.train_set.iid_map), ['known-item'])
+        self.assertIsNot(method.train_set.uid_map, method.test_set.uid_map)
+        self.assertIsNot(method.train_set.uid_map, method.val_set.uid_map)
+        for dataset in (method.train_set, method.test_set, method.val_set):
+            self.assertEqual(dataset.num_users, len(dataset.uid_map))
+            self.assertEqual(dataset.num_items, len(dataset.iid_map))
+        self.assertEqual(method.total_users, 3)
+        self.assertEqual(method.total_items, 3)
+
     def test_organize_metrics(self):
         # Kiểm tra tách các giá trị K, bỏ trùng, sắp xếp metric và từ chối loại không hợp lệ.
         ranking_metrics = BaseMethod.organize_metrics([NDCG(), AUC()])

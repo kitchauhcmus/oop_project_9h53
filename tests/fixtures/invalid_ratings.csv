@@ -1,0 +1,11 @@
+case,userId,movieId,rating,timestamp
+valid,u1,m1,5,100
+na_rating,u2,m2,N/A,101
+missing_user,,m3,4,102
+missing_item,u4,,3,103
+na_user,N/A,m5,4,104
+na_item,u6,N/A,4,105
+na_timestamp,u7,m7,4,N/A
+nan_rating,u8,m8,NaN,108
+positive_infinity,u9,m9,Infinity,109
+negative_infinity,u10,m10,-Infinity,110

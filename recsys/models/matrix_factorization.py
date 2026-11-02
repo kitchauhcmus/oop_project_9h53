@@ -1,4 +1,5 @@
 import numpy as np
+from numbers import Integral, Real
 from typing import Any
 from recsys.models.base import BaseRecommender
 from recsys.exceptions import InvalidParameterError
@@ -33,13 +34,13 @@ class MatrixFactorization(BaseRecommender):
 
     @staticmethod
     def _validate_params(k_factors: int, lr: float, reg: float, n_epochs: int) -> None:
-        if not isinstance(k_factors, int) or isinstance(k_factors, bool) or k_factors <= 0:
+        if not isinstance(k_factors, Integral) or isinstance(k_factors, (bool, np.bool_)) or k_factors <= 0:
             raise InvalidParameterError("k_factors phải là số nguyên dương.")
-        if lr <= 0:
+        if not isinstance(lr, Real) or isinstance(lr, (bool, np.bool_)) or not np.isfinite(lr) or lr <= 0:
             raise InvalidParameterError("learning_rate phải lớn hơn 0.")
-        if reg < 0:
+        if not isinstance(reg, Real) or isinstance(reg, (bool, np.bool_)) or not np.isfinite(reg) or reg < 0:
             raise InvalidParameterError("Hệ số điều chuẩn (reg) không được âm.")
-        if not isinstance(n_epochs, int) or isinstance(n_epochs, bool) or n_epochs <= 0:
+        if not isinstance(n_epochs, Integral) or isinstance(n_epochs, (bool, np.bool_)) or n_epochs <= 0:
             raise InvalidParameterError("n_epochs phải là số nguyên dương.")
 
     def _fit_internal(self, train_set: Any) -> None:
