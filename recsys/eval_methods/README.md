@@ -1,54 +1,323 @@
-# Eval Methods
+# Evaluation Methods
 
-## Class RatioSplit
+The evaluation-method layer prepares training, test, and optional validation datasets, fits a project recommender, and measures its ranking quality. It provides random splitting through `RatioSplit` and evaluation of predefined splits through `BaseMethod.from_splits()`.
 
-`__init__()`: nhận dữ liệu và cấu hình chia tập, khởi tạo phần chung qua BaseMethod, tính kích thước rồi gọi `_split()`.
-
-`validate_size()`: nhận tỷ lệ hoặc số lượng tương tác, kiểm tra tính hợp lệ rồi trả `(train_size, val_size, test_size)`.
-
-`_split()`: xáo trộn vị trí các tương tác theo seed, chia thành train, validation và test rồi gọi `build_datasets()`.
-
-## Class BaseMethod
-
-`__init__()`: lưu cấu hình đánh giá, khởi tạo bộ sinh số ngẫu nhiên, các bảng ánh xạ ID và trạng thái Dataset.
-
-`total_users`, `total_items`: trả tổng số user và item trong bảng ánh xạ ID chung; đây là các property.
-
-`build_datasets()`: kiểm tra train/test và từ chối cặp user–item xuất hiện ở nhiều tập, gọi `Dataset.build()` với ánh xạ tạm và chỉ thay trạng thái khi tất cả Dataset được tạo thành công của Data Layer để tạo các Dataset dùng chung ánh xạ ID; trả `self`.
-
-`from_splits()`: nhận dữ liệu đã chia sẵn, tạo đối tượng BaseMethod và gọi `build_datasets()`; trả đối tượng đã có các Dataset.
-
-`_reset()`: đặt lại bộ sinh số ngẫu nhiên và trạng thái test Dataset trước khi đánh giá; không đặt lại trọng số model.
-
-`organize_metrics()`: kiểm tra danh sách metric, mở rộng các giá trị K, bỏ K trùng trong từng metric và sắp xếp theo tên; trả danh sách metric đã chuẩn hóa.
-
-`eval()`: đánh giá model **đã huấn luyện trên một tập dữ liệu**, gọi `ranking_eval()` để tính điểm rồi trả một `Result`.
-
-`evaluate()`: điều phối **huấn luyện → đánh giá test → đánh giá validation nếu yêu cầu → bổ sung thời gian chạy**, rồi trả `(test_result, val_result)`.
+## What this layer contains
 
 ```text
-evaluate()
-├── model.fit(train_set, val_set)
-├── eval(test_set) → test_result
-└── eval(val_set)  → val_result [nếu yêu cầu và có validation]
+recsys/eval_methods/
+├── __init__.py      # Public evaluation-method exports
+├── base_method.py   # Dataset preparation, ranking evaluation, and results
+├── ratio_split.py   # Random interaction splitting and size validation
+└── README.md        # Architecture and usage documentation
 ```
 
-## Các hàm hỗ trợ
+### `BaseMethod`
 
-`ranking_eval()`: xác định positive/negative của từng user, gọi model xếp hạng, tính các metric rồi trả điểm trung bình và điểm chi tiết theo user, thứ tự hai danh sách khớp với thứ tự metrics.
+`BaseMethod` stores the evaluation configuration, random-number generator, ID mappings, and prepared datasets.
 
-`pos_items()`: hàm con trong `ranking_eval()`, nhận ma trận tương tác và ID user, trả các item có rating từ ngưỡng positive trở lên; trả danh sách rỗng nếu tập không có user.
+Its responsibilities are:
 
-`_check_known_ids()`: kiểm tra user/item trong một Dataset có thuộc phạm vi train không; báo lỗi nếu có ID chưa biết. Được gọi khi không bật lọc unknown.
+- build train, test, and optional validation datasets;
+- reject user-item pairs shared by different splits;
+- keep internal IDs consistent without mutating training mappings;
+- validate and normalize ranking metrics;
+- coordinate model fitting, evaluation, and timing;
+- return aggregate and per-user results for one model.
 
-## Quy tắc đầu vào
+`total_users` and `total_items` are properties returning the sizes of the evaluation mappings. With unknown entities retained, these totals can exceed the training dataset's counts.
 
-- `RatioSplit` lấy kích thước từ `len(data)`. Nếu truyền `data_size`, giá trị phải bằng kích thước thực.
-- `test_size`, `val_size` từ 0 đến dưới 1 là tỷ lệ, làm tròn lên; từ 1 trở lên là số lượng nguyên (ví dụ 2 hoặc 2.0). Không nhận 1.5, số âm, NaN, vô cực hoặc boolean.
-- Train phải còn ít nhất một tương tác; test phải có ít nhất một tương tác. Validation có thể bằng 0 hoặc None.
-- `RatioSplit` báo lỗi nếu đầu vào trùng cặp user–item, kể cả khác rating/timestamp. Người gọi cần quyết định giữ bản ghi nào trước khi chia; Evaluation không tự chọn.
-- `build_datasets()` và `from_splits()` báo lỗi nếu train, test hoặc validation chứa chung cặp user–item, trước khi lọc unknown. Trùng trong riêng một tập vẫn do Dataset xử lý.
-- `exclude_unknowns=True` có thể làm số dòng Dataset thực tế ít hơn kích thước chia ban đầu.
-- `metrics` là list, ví dụ `[AUC(), Recall(10), NDCG([5, 10])]`. `organize_metrics()` mở rộng list K trước khi tính điểm.
+### `RatioSplit`
 
-Nếu tạo lại Dataset thất bại, train/test/validation và ánh xạ ID của lần tạo trước được giữ nguyên.
+`RatioSplit` inherits from `BaseMethod`. Its constructor validates the interactions and split sizes, initializes the shared evaluation state through `super().__init__()`, and calls `_split()` to prepare datasets immediately.
+
+Creating a `RatioSplit` prepares data; fitting starts when `evaluate()` is called.
+
+### Ranking helpers
+
+- `ranking_eval()` constructs candidate items, calls the fitted model's `rank()`, and calculates each metric for each eligible user.
+- `pos_items()` is a local helper inside `ranking_eval()`. It selects items whose ratings reach the positive threshold.
+- `_check_known_ids()` rejects evaluation IDs outside the training range when unknown entities have not been filtered out.
+
+Dataset construction belongs to [Data](../data/README.md), scoring belongs to the model layer, and metric formulas belong to [Metrics](../metrics/README.md). [Experiment](../experiment/README.md) coordinates multiple models and exports their results.
+
+## What problem this layer solves
+
+A ranking score depends on more than the model: splitting, ID mappings, the positive threshold, candidate selection, and aggregation must also be consistent.
+
+This layer provides one workflow so that:
+
+- models can be evaluated against the same prepared datasets;
+- a user or item keeps the same internal ID across splits;
+- repeated user-item pairs cannot leak between train and evaluation;
+- positive and negative candidates follow an explicit policy;
+- multiple metric configurations use the same ranking output;
+- test and validation results remain separate;
+- callers receive both average scores and detailed per-user scores.
+
+## How the layer works
+
+```text
+Raw interactions                       Predefined interaction splits
+       │                                             │
+       ▼                                             ▼
+   RatioSplit                           BaseMethod.from_splits()
+       ├── validate sizes and duplicates              │
+       └── shuffle and split                         │
+       │                                             │
+       └──────────────────┬──────────────────────────┘
+                          ▼
+                  build_datasets()
+                          ├── reject overlapping user-item pairs
+                          ├── build training Dataset and ID mappings
+                          └── build test/validation with mapping copies
+                          │
+                          ▼
+                    evaluate(model, metrics)
+                          ├── normalize metrics and reset evaluation state
+                          ├── model.fit(train_set, val_set)
+                          ├── eval(test_set) ──► test Result and timings
+                          └── eval(val_set)  ──► optional validation Result
+```
+
+### Random splitting
+
+`validate_size()` converts fractions or absolute interaction counts into `(train_size, val_size, test_size)`. `_split()` permutes interaction indexes using the configured generator, selects rows with `safe_indexing()`, and passes them to `build_datasets()`.
+
+For 100 interactions, `test_size=0.2` and `val_size=0.1` produce 70 training, 20 test, and 10 validation interactions before unknown filtering. Fractions are rounded up independently. The split is interaction-based: it does not guarantee that every user or item appears in training.
+
+The same integer seed reproduces the split when the input interactions and their order remain unchanged. UIRT timestamps are retained by the data layer; `RatioSplit` still shuffles randomly rather than splitting chronologically.
+
+### Dataset construction and ID mappings
+
+`build_datasets()` checks raw user-item pairs before filtering unknown entities. It builds training mappings first, copies them into an evaluation namespace, and gives each evaluation dataset its own mapping copy. If unknown entities are retained, their IDs are added consistently after the training IDs.
+
+An internal user ID from `0` to `train_set.num_users - 1` identifies a known training user. Larger IDs represent users added outside training. Items follow the same rule. These are internal indexes, not the original user or movie identifiers.
+
+New datasets and mappings are assigned to the evaluation object only after every build succeeds. If rebuilding fails, the previously prepared datasets and mappings remain available. `Dataset.build()` handles duplicate interactions within an individual split; `RatioSplit` requires duplicate user-item pairs to be resolved before random splitting.
+
+### Fitting versus scoring
+
+`evaluate()` fits a model, scores test data, optionally scores validation data, and adds execution times. It returns `(test_result, validation_result)`; the second value is `None` when validation is absent or disabled.
+
+`eval()` is a static method for scoring an already fitted model. One call evaluates one target dataset supplied as `test_set`. The training and optional validation datasets support ID checks and candidate filtering; they are not additional targets in that call.
+
+`_reset()` resets the evaluation generator and test-dataset state. It does not change the prepared split or reset model weights. Each model's `fit()` controls training behavior.
+
+### Candidate selection and aggregation
+
+For each user present in the target dataset:
+
+1. Find target, training, and optional validation items whose ratings are at least `rating_threshold`.
+2. Keep target positives as ground truth and remove training/validation positives from negative candidates.
+3. Restrict to training user/item IDs when `exclude_unknowns=True`.
+4. Rank all remaining candidates with `model.rank()`; no negative sampling is used.
+5. Call each metric's `compute()` and store its score under the internal user ID.
+6. Average user scores separately for each metric.
+
+Low-rated training or validation items can remain negative candidates. An unobserved item used as a computational negative does not necessarily mean that the user dislikes it.
+
+Users without eligible target positives are skipped. With no eligible users, evaluation emits a warning and returns `NaN` averages. An undefined score for an individual user can also propagate to its metric average.
+
+`ranked_items` is ordered by predicted score. `predicted_scores` follows the original `candidate_items` order. AUC requires the latter alignment; Recall and NDCG use the ranked item IDs.
+
+## OOP principles used
+
+### Abstraction
+
+Evaluation calls the model's `fit()` and `rank()` interfaces and each `RankingMetric.compute()` interface without knowing their algorithms. `RankingMetric` is an abstract base class; `BaseMethod` itself is a regular base class.
+
+### Encapsulation
+
+`BaseMethod` groups datasets, mappings, split configuration, and evaluation operations in one object. Callers prepare data through `RatioSplit`, `from_splits()`, or `build_datasets()` and obtain `Result` objects through evaluation. Public attributes remain accessible under Python's normal conventions.
+
+### Inheritance
+
+`RatioSplit` inherits dataset preparation, metric normalization, and scoring from `BaseMethod`. It adds random splitting and size validation instead of duplicating the common evaluation code.
+
+### Polymorphism
+
+The same evaluation loop can fit and rank with different compatible project models. The same metric loop can call AUC, NDCG, Recall, or another `RankingMetric` subclass through `compute()`.
+
+### Composition
+
+An evaluation method holds training, test, and optional validation `Dataset` objects. During execution it coordinates a supplied model, supplied metrics, and newly created `Result` objects.
+
+### Separation of responsibilities
+
+- The data layer parses interactions and builds dataset representations.
+- The evaluation-method layer prepares splits, selects candidates, and aggregates scores.
+- Models learn parameters and produce rankings.
+- Metrics implement mathematical scoring rules.
+- The experiment layer coordinates multi-model comparison and report export.
+
+## Design patterns used
+
+### Facade
+
+`evaluate()` provides a single entry point for fitting, test scoring, optional validation scoring, timing, and result packaging. Callers can use this operation instead of coordinating those steps manually.
+
+### Strategy
+
+Model and metric objects supply interchangeable fitting, ranking, and scoring behavior. Evaluation delegates through their common interfaces while keeping its candidate-selection and aggregation workflow unchanged.
+
+### Dependency Injection
+
+Models and metrics are passed into evaluation rather than constructed as concrete algorithms inside `BaseMethod`. Tests can supply small compatible models to verify evaluation behavior independently.
+
+### Pipeline / Orchestrator
+
+The layer coordinates a sequence of specialized operations: dataset construction, metric normalization, fitting, candidate ranking, metric calculation, and result creation. `RatioSplit` reuses this sequence after preparing its random splits.
+
+## Requirements
+
+Install the runtime dependencies from the repository root:
+
+```powershell
+python -m pip install -r requirements.txt
+```
+
+The layer uses the project's own `Dataset`, models, and metrics. Cornac is not required to run this evaluation workflow.
+
+## Basic usage
+
+```python
+from recsys.datasets import movielens
+from recsys.eval_methods import RatioSplit
+from recsys.metrics import AUC, NDCG, Recall
+from recsys.models import PopularityRecommender
+
+ratings = movielens.load_feedback()
+
+evaluation = RatioSplit(
+    data=ratings,
+    test_size=0.2,
+    val_size=0.1,
+    rating_threshold=4.0,
+    seed=123,
+    exclude_unknowns=True,
+)
+
+test_result, validation_result = evaluation.evaluate(
+    model=PopularityRecommender(),
+    metrics=[AUC(), NDCG(k=10), Recall(k=10)],
+    show_validation=True,
+)
+
+print(test_result)
+if validation_result is not None:
+    print(validation_result)
+```
+
+### Use predefined splits
+
+Pass interaction rows, not already constructed `Dataset` objects:
+
+```python
+from recsys.eval_methods import BaseMethod
+
+train_rows = [
+    ("u1", "i1", 5.0),
+    ("u1", "i2", 2.0),
+    ("u2", "i2", 5.0),
+    ("u2", "i3", 2.0),
+    ("u3", "i3", 5.0),
+    ("u3", "i1", 2.0),
+]
+test_rows = [
+    ("u1", "i3", 5.0),
+    ("u2", "i1", 4.0),
+    ("u3", "i2", 5.0),
+]
+
+evaluation = BaseMethod.from_splits(
+    train_data=train_rows,
+    test_data=test_rows,
+    rating_threshold=4.0,
+    exclude_unknowns=True,
+    seed=123,
+)
+```
+
+Use `val_data=validation_rows` when a separate validation split is available. For multi-model runs and report export, pass the prepared method to [Experiment](../experiment/README.md).
+
+## Configuration
+
+| Argument | Required | Default | Description |
+| --- | --- | --- | --- |
+| `data` | Yes for `RatioSplit` | — | Non-empty sized collection of UIR or UIRT interactions |
+| `test_size` | No | `0.2` | Test fraction below 1, or whole interaction count from 1 upward |
+| `val_size` | No | `0.0` | Validation fraction or count; `None` also means no validation |
+| `rating_threshold` | No | `1.0` | Minimum rating treated as positive |
+| `seed` | No | `None` | Random-state configuration; use a fixed integer for a reproducible split |
+| `exclude_unknowns` | No | `True` | Filter evaluation interactions containing unknown training users/items |
+| `fmt` | No | `"UIR"` | `"UIR"` or `"UIRT"`; forwarded through `RatioSplit` keyword arguments |
+| `show_validation` | No, on `evaluate()` | `True` | Score validation when a validation dataset exists |
+
+`BaseMethod.from_splits()` defaults to `exclude_unknowns=False`, unlike `RatioSplit`. Set it explicitly when using predefined splits with the current models, which score known training entities.
+
+Size rules:
+
+- `0 <= size < 1` is a fraction, converted with `ceil(size * len(data))`.
+- `size >= 1` is an absolute count and must be whole, such as `2` or `2.0`.
+- Negative, non-finite, boolean, and fractional counts such as `1.5` are rejected.
+- Training and test must each retain data; validation may be absent.
+- An optional `data_size` must equal `len(data)`.
+- Unknown filtering may reduce the final dataset sizes or leave no usable evaluation data.
+
+## Accessing results
+
+```python
+print(test_result.model_name)
+print(test_result.metric_avg_results)   # {metric name: average, plus timings}
+print(test_result.metric_user_results)  # {metric name: {internal user ID: score}}
+```
+
+`ranking_eval()` returns `(avg_results, user_results)`. Both lists have one entry per supplied metric, in the same order. Each entry in `user_results` is a dictionary of internal user IDs to scores. `BaseMethod.eval()` converts these lists into name-keyed mappings inside a `Result`.
+
+`organize_metrics()` expands configurations such as `NDCG([5, 10])`, removes repeated K values within that configuration, and sorts the resulting metrics by name. `evaluate()` calls it automatically. A direct `BaseMethod.eval()` call must receive an already normalized `ranking_metrics` list and an already fitted model.
+
+Test results include `Train (s)` and `Test (s)`. Validation results include `Time (s)`. JSON conversion and report files are handled by the experiment layer.
+
+## Validation and error handling
+
+The layer rejects:
+
+- missing or empty interaction collections;
+- invalid split fractions/counts or splits leaving no training/test interactions;
+- duplicate user-item pairs before random splitting;
+- user-item pairs shared between predefined splits, even before unknown filtering;
+- missing prepared datasets when `evaluate()` is called;
+- metric collections that are not lists or contain non-`RankingMetric` objects;
+- unknown evaluation users/items when filtering is disabled and ranking would exceed training IDs.
+
+Dataset parsing/building, model fitting, and metric errors propagate to the caller. Invalid configuration is reported as an error; undefined metric values remain `NaN` rather than being replaced with a successful score of zero.
+
+## Testing
+
+Run the evaluation-method tests from the repository root:
+
+```powershell
+python -m pytest tests/eval_methods -v
+```
+
+The tests verify:
+
+- split-size validation and complete, disjoint random splits;
+- duplicate and overlapping user-item rejection;
+- predefined splits and optional validation datasets;
+- preservation of previous datasets after a failed rebuild;
+- protection of training mappings from unknown evaluation IDs;
+- UIRT timestamps and integration with the project's CSV reader;
+- metric normalization and evaluation results;
+- missing datasets and users without positive target items.
+
+The complete repository suite can be run with:
+
+```powershell
+python -m pytest tests -q
+```
+
+## Cornac comparison scope
+
+Using the same seed in two frameworks does not by itself guarantee the same split. For an external comparison, share the actual interaction splits and verify mappings, positive thresholds, candidate rules, and metric definitions. Reuse the prepared datasets across models and record the protocol in the experimental report.
