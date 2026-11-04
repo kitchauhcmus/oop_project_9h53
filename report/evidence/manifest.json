@@ -53,12 +53,12 @@
     "scipy": "1.18.1",
     "cornac": "3.0.1"
   },
-  "teacher_name": "Not present in supplied inputs; blank supervisors field retained.",
+  "teacher_name": "Trung-Hoang Le",
   "compiled_pdf": {
     "filename": "report.pdf",
     "included_in_source_tree": false,
-    "pages": 37,
-    "sha256": "ad8cdaa3583aded8806c28329a09a74d22043551111be9b4f8bfb585174b3b9c",
+    "pages": 36,
+    "sha256": "9e1079ceaafdc0bbdf25e8b50df8d7399b7d25ab64219325bdaae8bcb829b04e",
     "compiler": "MiKTeX pdfLaTeX and Biber",
     "paper_points": [
       0,
@@ -72,9 +72,10 @@
       "Reduced chapter top whitespace",
       "No overflow or missing characters",
       "No unresolved references",
-      "Only appendix packaging description differs from previously reviewed PDF",
-      "Changed appendix page rendered and visually reviewed"
-    ]
+      "Supervisor name verified against user-provided screenshot",
+      "Acknowledgements page removed; table of contents follows the cover"
+    ],
+    "local_path": "build/report.pdf"
   },
   "language": "English",
   "original_diagram_assets_sha256": {
@@ -89,27 +90,27 @@
     "before_top_pt": 101.7,
     "after": [
       {
-        "page": 12,
+        "page": 11,
         "top_pt": 77.81
       },
       {
-        "page": 15,
+        "page": 14,
         "top_pt": 77.81
       },
       {
-        "page": 20,
+        "page": 19,
         "top_pt": 77.81
       },
       {
-        "page": 26,
+        "page": 25,
         "top_pt": 77.81
       },
       {
-        "page": 29,
+        "page": 28,
         "top_pt": 77.81
       },
       {
-        "page": 33,
+        "page": 32,
         "top_pt": 77.81
       }
     ],
@@ -134,5 +135,7 @@
     "changed_pdf_pages": [
       36
     ]
-  }
+  },
+  "teacher_name_source": "User-provided screenshot identifying Le Trung Hoang, 2026-11-04.",
+  "front_matter_revision": "Acknowledgements page and its source file removed at user request, 2026-11-04."
 }

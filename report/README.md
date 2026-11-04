@@ -8,7 +8,7 @@ The English report contains Part I: Design Document and Part II: Experimental Re
 | --- | --- |
 | `main.tex` | Entry point, cover information, and chapter spacing. |
 | `reportDoCS2025.cls`, `logos/` | Original template and logo assets, preserved unchanged. |
-| `acknowledgements.tex`, `summary.tex`, `symbol_lists.tex` | Front matter. |
+| `summary.tex`, `symbol_lists.tex` | Front matter. |
 | `sample_chapter.tex` | Loads the two report parts, chapters, appendix, and result definitions. |
 | `chapters/` | Architecture, class design, OOP, experiments, results, limitations, and reproduction instructions. |
 | `figures/diagrams/` | Six original vector PDF diagrams embedded in Chapters 1 and 2. |
@@ -48,4 +48,4 @@ See the appendix for reproduction commands and the limitations chapter for the s
 
 ## Cover information
 
-Replace the blank rule in `\supervisors{...}` in `main.tex` with the confirmed supervisor name before submission.
+`Trung-Hoang Le` is listed as supervisor in `main.tex`, as confirmed by the user.
