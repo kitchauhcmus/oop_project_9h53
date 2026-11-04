@@ -9,8 +9,8 @@ The English report contains Part I: Design Document and Part II: Experimental Re
 | `main.tex` | Entry point, cover information, and chapter spacing. |
 | `reportDoCS2025.cls`, `logos/` | Original template and logo assets, preserved unchanged. |
 | `summary.tex`, `symbol_lists.tex` | Front matter. |
-| `sample_chapter.tex` | Loads the two report parts, chapters, appendix, and result definitions. |
-| `chapters/` | Architecture, class design, OOP, experiments, results, limitations, and reproduction instructions. |
+| `sample_chapter.tex` | Loads the two report parts, chapters, and result definitions. |
+| `chapters/` | Architecture, class design, OOP, experiments, results, and limitations. |
 | `figures/diagrams/` | Six original vector PDF diagrams embedded in Chapters 1 and 2. |
 | `biblio.bib` | Bibliography entries. |
 | `evidence/` | Benchmark driver, measured results, logs, and verification manifest. `results.tex` is required to compile the report. |
@@ -44,7 +44,7 @@ On Overleaf, upload the source folders and select `main.tex` and pdfLaTeX. The o
 
 `evidence/benchmark.json` contains measured results for three project models and three Cornac models: an 80/20 split, seed 123, 100 MF epochs, positive threshold 4, and Top-10 evaluation. `benchmark.py` reproduces the comparison; `benchmark.log` records its output. `tests.log` records 227 tests and 50 subtests passed, with one TestClient/httpx deprecation warning. `manifest.json` records input hashes, preserved assets, and PDF checks.
 
-See the appendix for reproduction commands and the limitations chapter for the single-seed and UserKNN-comparison qualifications.
+See the [project README](../README.md) for running the project and tests, and the limitations chapter for the single-seed and UserKNN-comparison qualifications.
 
 ## Cover information
 

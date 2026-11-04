@@ -57,8 +57,8 @@
   "compiled_pdf": {
     "filename": "report.pdf",
     "included_in_source_tree": false,
-    "pages": 36,
-    "sha256": "9e1079ceaafdc0bbdf25e8b50df8d7399b7d25ab64219325bdaae8bcb829b04e",
+    "pages": 33,
+    "sha256": "28b89334630190905520a6606423ab7a018a6650c93339c96b2e97d9f2a94d9b",
     "compiler": "MiKTeX pdfLaTeX and Biber",
     "paper_points": [
       0,
@@ -72,8 +72,11 @@
       "Reduced chapter top whitespace",
       "No overflow or missing characters",
       "No unresolved references",
-      "Supervisor name verified against user-provided screenshot",
-      "Acknowledgements page removed; table of contents follows the cover"
+      "Supervisor name retained",
+      "Acknowledgements removed",
+      "Testing introduction, coverage table and discussion share page 22",
+      "Reproduction appendix removed; usage documentation remains in README files",
+      "All LaTeX input targets exist"
     ],
     "local_path": "build/report.pdf"
   },
@@ -102,15 +105,15 @@
         "top_pt": 77.81
       },
       {
-        "page": 25,
+        "page": 24,
         "top_pt": 77.81
       },
       {
-        "page": 28,
+        "page": 27,
         "top_pt": 77.81
       },
       {
-        "page": 32,
+        "page": 31,
         "top_pt": 77.81
       }
     ],
@@ -137,5 +140,14 @@
     ]
   },
   "teacher_name_source": "User-provided screenshot identifying Le Trung Hoang, 2026-11-04.",
-  "front_matter_revision": "Acknowledgements page and its source file removed at user request, 2026-11-04."
+  "front_matter_revision": "Acknowledgements page and its source file removed at user request, 2026-11-04.",
+  "testing_layout_revision": {
+    "page": 22,
+    "changes": "Condensed introductory text and table entries; small table font matches other report tables.",
+    "test_counts_and_measured_results": "unchanged"
+  },
+  "appendix_revision": {
+    "removed_source": "chapters/07-reproducibility.tex",
+    "reason": "User requested usage instructions remain in README documentation rather than the report."
+  }
 }

@@ -103,22 +103,20 @@ distributed coordination, or downloaded-content checksum verification.
 The legacy data.cache module is a compatibility re-export.
 
 \section{Testing and Failure Handling}
-The complete supplied-source test suite was executed on 4 November 2026:
-\textbf{227 tests and 50 subtests passed} in 6.70 seconds. One deprecation
-warning came from Starlette TestClient/httpx in the test environment.
-This confirms the implemented test cases, not exhaustive coverage of every
-input or production workload.
+On 4 November 2026, \textbf{227 tests and 50 subtests passed} in 6.70 seconds,
+with one Starlette TestClient/httpx deprecation warning. Coverage is limited
+to the implemented test cases.
 
-\begin{table}[H]\centering
+\begin{table}[H]\centering\small
 \caption{Test-suite coverage.}
 \begin{tabularx}{\linewidth}{l >{\raggedright\arraybackslash}X}\toprule
 Area & Covered behaviors and failures\\\midrule
-Data / Datasets & UIR/UIRT, separators, missing IDs, non-finite ratings, cache and loaders\\
-Models & Fit/rank/recommend, unknown IDs, invalid parameters, unfitted use, persistence\\
-Evaluation / Metrics & Disjoint splits, overlap, failed rebuilds, mapping protection, formulas and K\\
-Experiment & Model contracts, validation, new output directories, JSON/TXT, undefined values\\
-Serving & Startup, schema validation, metric allowlist, feedback, HTTP error responses\\
-Utils & Random state, indexing, bounded paths, downloads and mocked archives\\\bottomrule
+Data / Datasets & UIR/UIRT, separators, invalid IDs/ratings, caches and loaders\\
+Models & Fit/rank/recommend, unknown IDs, parameters, unfitted use, persistence\\
+Evaluation / Metrics & Disjoint splits, overlaps, safe rebuilds, ID maps, formulas and K\\
+Experiment & Contracts, validation, output directories, JSON/TXT, undefined scores\\
+Serving & Startup, schemas, metric allowlist, feedback and HTTP errors\\
+Utils & RNG, indexing, bounded paths, downloads and mocked archives\\\bottomrule
 \end{tabularx}
 \end{table}
 
