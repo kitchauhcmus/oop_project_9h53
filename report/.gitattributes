@@ -1,0 +1,4 @@
+# Preserve the original binary assets and template bytes.
+*.pdf binary
+*.png binary
+reportDoCS2025.cls -text

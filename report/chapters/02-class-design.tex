@@ -1,0 +1,143 @@
+\chapter{Class Design and Execution Flow}
+\label{chap:classes}
+
+\section{Data and Ingestion}
+Reader validates interaction fields and returns UIR/UIRT tuples. RatingReader
+inherits from Reader to preserve an earlier API based on a stored file path
+and read options. MovieLensSource is a frozen dataclass describing URLs,
+separators, archive members, and metadata paths. Loader functions combine
+this configuration with cache utilities and an injectable reader.
+
+\begin{figure}[!htbp]\centering
+\includegraphics[width=\linewidth,clip]{figures/diagrams/02-data-and-ingestion.pdf}
+\caption{Data and ingestion classes.}
+\label{fig:data-design}
+\end{figure}
+
+Dataset groups ID mappings, interaction arrays, timestamps, statistics, and
+sparse representations. CSR/CSC properties construct and cache matrices on
+first access. Raw IDs remain available at ingestion and API boundaries, while
+contiguous integer indices support numerical operations. Dataset also
+provides ID conversion, seen-item lookup, batched iteration, reset, and pickle
+persistence. Reader itself does not construct a Dataset: callers connect raw
+rows to Dataset.build().
+
+Training defines the known namespace. Copies used for evaluation preserve
+training indices; adding evaluation-only IDs does not enlarge the training
+maps. Dataset.build keeps the first duplicate pair with a warning, whereas
+RatioSplit rejects duplicate pairs before splitting. The caller must select
+a consistent duplicate policy.
+
+\section{Recommendation Models}
+BaseRecommender is an ABC with abstract training and all-item-scoring hooks.
+Its fit method validates input, stores training data, calls the training hook,
+and marks the model as fitted. Shared score, rank, predict, and recommend
+operations handle fitted checks, ID conversion, sorting, and seen-item
+filtering.
+
+\begin{figure}[!htbp]\centering
+\includegraphics[width=\linewidth,clip]{figures/diagrams/03-recommender-classes.pdf}
+\caption{Recommender class hierarchy. Hollow triangles point to parent classes.}
+\label{fig:recommender-design}
+\end{figure}
+
+Popularity stores normalized interaction counts. UserKNN stores a dense rating
+matrix and user similarities. MF stores latent vectors, biases, and
+hyperparameters. Underscored fields express Python visibility conventions;
+properties expose selected state. The train\_set property checks fitted state
+before returning the training dataset.
+
+The base fit interface accepts val\_set but does not pass it to the training
+hook in the current implementation. Passing validation therefore does not
+implement validation-based early stopping by itself.
+
+\section{Evaluation and Experiment Classes}
+BaseMethod is a concrete base class holding datasets, mappings, and evaluation
+configuration. RatioSplit adds seeded interaction-level random splitting.
+Its constructor calls super, validates sizes, and prepares datasets; fitting
+starts when evaluate() is called.
+
+\begin{figure}[!htbp]\centering
+\includegraphics[width=\linewidth,clip]{figures/diagrams/04-evaluation-and-experiment.pdf}
+\caption{Evaluation and experiment classes. Associations show shared references.}
+\label{fig:evaluation-design}
+\end{figure}
+
+build\_datasets checks cross-split user--item overlap before unknown filtering.
+It builds temporary datasets and publishes them only after all construction
+steps succeed. A failed rebuild preserves the previous valid state.
+from\_splits is an alternative classmethod constructor for predefined splits.
+
+RankingMetric is abstract, with AUC, NDCG, and Recall supplying concrete compute
+methods. organize\_metrics validates the list, expands multiple K values,
+removes repeated K values within each configuration, and sorts by metric name.
+eval is a static scoring operation for a fitted model and one target dataset.
+evaluate uses stored datasets to fit, score test data, optionally score
+validation, and record elapsed times. During validation scoring, validation
+is passed as the target dataset.
+
+Experiment receives its evaluation method, models, and metrics from the
+caller. It validates model names and callable fit/rank behavior, then evaluates
+every model on the same datasets. Result stores one model's aggregate and
+per-user scores. ExperimentResult inherits from list and adds table rendering
+and JSON-compatible record conversion.
+
+run creates an experiment directory inside save\_dir, or under the project's
+default data directory. JSON stores schema version, seed, threshold, and
+aggregate results; non-finite values become null. Text tables show four decimal
+places, while JSON retains floating-point precision. Model saving is an
+explicit caller operation, as demonstrated in main.py.
+
+\section{Experiment Execution Sequence}
+Figure~\ref{fig:experiment-sequence} shows the sequence for one model. RatioSplit
+has already prepared the datasets before Experiment.run() starts. The model
+loop repeats this interaction for every supplied recommender.
+
+\begin{figure}[!htbp]\centering
+\includegraphics[width=\linewidth,clip]{figures/diagrams/05-experiment-sequence.pdf}
+\caption{Experiment execution sequence for one model.}
+\label{fig:experiment-sequence}
+\end{figure}
+
+The evaluator fits the model, iterates over eligible users, requests rankings,
+and invokes each metric. It returns test and optional validation Result
+objects. Experiment appends these results, renders tables, writes JSON/TXT,
+and returns its test ExperimentResult. Serving uses a different entry point:
+it calls BaseMethod.eval() without fitting the loaded model again.
+
+\section{Serving Classes and HTTP Boundary}
+Serving consists of module functions and an EvaluateQuery schema inheriting
+from Pydantic BaseModel. The module box in Figure~\ref{fig:serving-design}
+groups actual functions and state; it does not introduce an additional Python
+service class. The schema requires a non-empty metric list and finite ratings.
+
+\begin{figure}[!htbp]\centering
+\includegraphics[width=\linewidth,clip]{figures/diagrams/06-serving-design.pdf}
+\caption{Serving module, request schema, and domain collaborators.}
+\label{fig:serving-design}
+\end{figure}
+
+\begin{table}[H]\centering
+\caption{Endpoint responsibilities.}
+\begin{tabularx}{\linewidth}{l l >{\raggedright\arraybackslash}X}\toprule
+Method & Endpoint & Behavior\\\midrule
+GET & /recommend & Validate raw user ID, K, and remove\_seen; call recommend\\
+POST & /feedback & Validate rating; append user/item/rating/UTC to CSV\\
+POST & /evaluate & Construct allowlisted metrics and a target Dataset; call eval\\\bottomrule
+\end{tabularx}
+\end{table}
+
+The lifespan loads MODEL\_PATH and obtains the embedded training dataset. State
+is published only after validation succeeds. An optional TRAIN\_SET must have
+matching mappings. Global application state is cleared during shutdown.
+
+Metric construction uses an AST allowlist and literal arguments. Schema
+failures produce HTTP 422; unknown recommendation users produce 404; an
+unavailable model produces 503; unusable evaluation data produces 400.
+The endpoint defaults to remove\_seen=False, while the model method defaults
+to True. Omitted evaluation data uses stored feedback; an explicit empty list
+is rejected.
+
+CSV reads and writes use a process-local lock. Each process holds one active
+model; authentication, online updates, and cross-worker coordination remain
+future work.

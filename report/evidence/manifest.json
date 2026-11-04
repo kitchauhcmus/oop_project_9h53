@@ -1,0 +1,138 @@
+{
+  "date": "2026-11-04",
+  "template": "Technical_Report___Template.zip",
+  "inputs_sha256": {
+    "Technical_Report___Template.zip": "6f3749036373b87d496aed7d85b89ba5928dca5fa05888584c1c7b78a927fbac",
+    "oop_project_9h53-main (2).zip": "8e716b3f43e525ed3cd12179e7f41260f10dbf524105d5690b1647473e3c629b",
+    "overall-design (2).pdf": "82e0d2f5e91fccf51b72ee629c097b474e0194772cd4d762ed86f592dd3973e2",
+    "diagrams (1).zip": "2b86d35e799a9b9713535a08e093b33a4cab752e6419315f93249d21dc9a2923"
+  },
+  "template_class_and_logos_preserved_byte_for_byte": {
+    "reportDoCS2025.cls": "06d66cd195175f1a69e378abc7719cab048d4fdebeb2dc673650b16eb13a69f3",
+    "logos/symbol-hcmus.png": "f727aac99f3321bad9fa5c58c19d63b04b9e5612d78691fe4f6395cd9a76afc8",
+    "logos/motif.png": "2ed1b5f6252298db72cef50e10f3ce91ddfcfc8e747f78162a7f52d297917236",
+    "logos/motif-geometry.png": "19641adc8009d5ed6a9601a50b8fb11eeab3506084dfbcbbf20c3f983558b0c5",
+    "logos/logo.png": "ef20fd6919e539092156056b147a5de273faa0e92e1ae2f3946ebd79416763ae",
+    "logos/logo-hcmus.pdf": "e33ac68d010a4ef563d044ba283e08078350ca9ef2c16965aae1e325552248e4",
+    "logos/logo-hcmus-fit.png": "37fd315a9b97f58c498dda8123b662a92d708dc4a1e01dbd6e529d11f479151d",
+    "logos/logo-hcmus-fit-v1.png": "b325228f438be911500185e772909a20db68f5fc011e34c0bd72afaa13da3944",
+    "logos/blason.png": "25bcd766c701220538b5e225a65794606d5e1b18a5a94eae71c07aef11f0e915",
+    "logos/blason-white.png": "d1e3739bd77fc4da2ec853cfb1f6f962d093e4d4e6a1f942500d87209c3c5c0e"
+  },
+  "main_preamble_preserved": false,
+  "template_changes": "Original class and logos retained; English class option, T1 encoding, requested chapter spacing, and enabled figure/table lists configured in main.tex.",
+  "source_files_verified_unchanged": 67,
+  "tests": "227 passed, 1 warning, 50 subtests passed in 6.70s",
+  "benchmark": {
+    "split_seed": 123,
+    "model_seed": 42,
+    "test_fraction": 0.2,
+    "positive_threshold": 4.0,
+    "cutoff": 10,
+    "exclude_unknowns": true,
+    "negative_sampling": false,
+    "auc_tie_credit": 0.0,
+    "dataset_equality_verified": true,
+    "mf": {
+      "factors": 10,
+      "epochs": 100,
+      "learning_rate": 0.01,
+      "regularization": 0.02,
+      "bias": true
+    },
+    "knn": {
+      "neighbors": 10,
+      "similarity": "cosine",
+      "note": "Prediction formulas differ; the Cornac explicit-rating implementation centers rating values."
+    }
+  },
+  "environment": {
+    "python": "3.12.14",
+    "platform": "Windows-11-10.0.26200-SP0",
+    "numpy": "2.5.4",
+    "scipy": "1.18.1",
+    "cornac": "3.0.1"
+  },
+  "teacher_name": "Not present in supplied inputs; blank supervisors field retained.",
+  "compiled_pdf": {
+    "filename": "report.pdf",
+    "included_in_source_tree": false,
+    "pages": 37,
+    "sha256": "ad8cdaa3583aded8806c28329a09a74d22043551111be9b4f8bfb585174b3b9c",
+    "compiler": "MiKTeX pdfLaTeX and Biber",
+    "paper_points": [
+      0,
+      0,
+      612,
+      792
+    ],
+    "checks": [
+      "English labels and text",
+      "Six original vector diagrams embedded",
+      "Reduced chapter top whitespace",
+      "No overflow or missing characters",
+      "No unresolved references",
+      "Only appendix packaging description differs from previously reviewed PDF",
+      "Changed appendix page rendered and visually reviewed"
+    ]
+  },
+  "language": "English",
+  "original_diagram_assets_sha256": {
+    "01-overall-architecture.pdf": "89a5e89b0a4685a2791699862ec172a9c510b93fc6064ae18edbe35037c626f0",
+    "02-data-and-ingestion.pdf": "4e080a621a554f34988bb9b929db5cb226680b4c58d60911ee0b4d7397a6ae4c",
+    "03-recommender-classes.pdf": "39f7f27e106b43f444aa273ef2274aac2ca0e49d5f344604f742a41104bccadb",
+    "04-evaluation-and-experiment.pdf": "55ea6f5fc943a345480efd32f0946ae1fd9aeb758320ddd9f134dfcd4fcc7195",
+    "05-experiment-sequence.pdf": "a7c7bcad49b3d0346a8173695727845b0630e05a66acfb4545e8ab68f44f8f4f",
+    "06-serving-design.pdf": "56319dc6fc80c75b0738f48fd7ca3297e3ce185852d15ea933c8ebb9ec5e91f7"
+  },
+  "chapter_spacing_revision": {
+    "before_top_pt": 101.7,
+    "after": [
+      {
+        "page": 12,
+        "top_pt": 77.81
+      },
+      {
+        "page": 15,
+        "top_pt": 77.81
+      },
+      {
+        "page": 20,
+        "top_pt": 77.81
+      },
+      {
+        "page": 26,
+        "top_pt": 77.81
+      },
+      {
+        "page": 29,
+        "top_pt": 77.81
+      },
+      {
+        "page": 33,
+        "top_pt": 77.81
+      }
+    ],
+    "command": "\\titlespacing*{\\chapter}{0pt}{-24pt}{1.0em}"
+  },
+  "packaging_cleanup": {
+    "folder": "report",
+    "removed": [
+      "figures/overall-design.pdf",
+      "figures/diagrams/01-overall-architecture.png",
+      "figures/diagrams/02-data-and-ingestion.png",
+      "figures/diagrams/03-recommender-classes.png",
+      "figures/diagrams/04-evaluation-and-experiment.png",
+      "figures/diagrams/05-experiment-sequence.png",
+      "figures/diagrams/06-serving-design.png"
+    ],
+    "reason": "Unused reference-document copy and duplicate PNG diagrams; vector PDFs are embedded.",
+    "readme": "README.md",
+    "template_class_and_all_logos": "unchanged",
+    "compiled_pdf": "report.pdf",
+    "compiled_pdf_included": false,
+    "changed_pdf_pages": [
+      36
+    ]
+  }
+}

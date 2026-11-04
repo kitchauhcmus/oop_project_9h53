@@ -1,0 +1,84 @@
+\chapter{Problem Definition and System Architecture}
+\label{chap:architecture}
+
+\section{Objectives, Scope, and Team Responsibilities}
+The system learns from movie-rating interactions and returns recommendations
+for known users. The main project objective is to build software whose
+responsibilities, interfaces, and extension points can be explained through
+OOP. Algorithmic novelty and production-scale deployment are outside the
+current experimental scope. The implementation includes three recommenders,
+three ranking metrics, and a FastAPI service.
+
+\begin{table}[H]\centering
+\caption{Primary responsibilities recorded in the supplied repository.}
+\begin{tabularx}{\linewidth}{l l >{\raggedright\arraybackslash}X}\toprule
+Member & Student ID & Primary area\\\midrule
+Nguyen Xuan Hoang & 25122021 & Team leadership and recommendation system\\
+Nguyen Chau Tuan Kiet & 25122026 & Evaluation layer\\
+Dang Le Hung Thinh & 25122042 & Data layer\\
+Ngo Pham Hong Thuc & 25122044 & Recommendation models\\\bottomrule
+\end{tabularx}
+\end{table}
+
+The functional requirements include loading UIR/UIRT data, preparing splits,
+training models, calculating AUC/NDCG/Recall, saving and loading models,
+returning Top-K recommendations, recording feedback, and exporting results.
+Invalid data, invalid parameters, unknown identifiers, and use before fitting
+must produce meaningful errors. The implementation and supplied design
+provide the basis for the description; architectural reasons discussed here
+are interpretations of the code rather than claims about every author's
+original intent\cite{project,design}.
+
+\section{Component Architecture}
+Figure~\ref{fig:architecture} is the original architecture diagram supplied
+with this revision. Its dashed arrows describe dependencies or calls, not
+inheritance. Experiment coordinates offline comparison, while Serving adapts
+a fitted model for HTTP clients.
+
+\begin{figure}[!htbp]\centering
+\includegraphics[width=\linewidth,clip]{figures/diagrams/01-overall-architecture.pdf}
+\caption{Overall system architecture.}
+\label{fig:architecture}
+\end{figure}
+
+The data packages manage interactions and identifiers. Models implement
+learning and scoring. Evaluation specifies the scoring protocol and
+aggregation. Experiment compares multiple models, while Serving translates
+requests and responses at the HTTP boundary. Shared utilities provide random
+state, indexing, cache, and verified HTTPS downloads; the exception module
+defines domain errors.
+
+This is a modular library rather than a strictly acyclic layered system:
+BaseMethod imports Result from the experiment package, while Experiment calls
+evaluation methods. Moving shared result types into a neutral module could
+reduce this coupling.
+
+\section{Offline and Online Workflows}
+In the offline workflow, an entry script loads MovieLens, constructs
+RatioSplit, supplies models and metrics, and calls Experiment.run(). Every
+model uses the same prepared datasets. Results are printed and exported as
+JSON/TXT. The caller explicitly invokes model.save() afterward.
+
+In the online workflow, FastAPI's lifespan loads a saved model and its training
+dataset. GET /recommend delegates to recommend(); POST /feedback appends CSV
+rows; POST /evaluate builds a target dataset and calls BaseMethod.eval().
+Feedback does not trigger retraining, and the evaluation endpoint scores the
+already fitted model.
+
+\begin{table}[H]\centering
+\caption{Principal interface contracts.}
+\begin{tabularx}{\linewidth}{l >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X}\toprule
+Interface & Input & Output or condition\\\midrule
+Reader.read & File, format, separator & Raw interaction tuples\\
+Dataset.build & Interactions and mappings & Dataset with internal indices\\
+Model.fit & Training and optional validation & Fitted model; returns self\\
+Model.rank & Internal user and candidates & Ranked items; candidate-aligned scores\\
+Metric.compute & Ground truth and predictions & One score for one user\\
+BaseMethod.evaluate & Model and metric list & Test/validation Result tuple\\
+Experiment.run & Stored experiment configuration & Results, tables, JSON/TXT\\\bottomrule
+\end{tabularx}
+\end{table}
+
+The score array returned by rank follows candidate order, not sorted ranking
+order. AUC uses scores aligned with candidate IDs; NDCG and Recall use ranked
+item IDs. New models must preserve this distinction.

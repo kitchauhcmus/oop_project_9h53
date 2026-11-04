@@ -1,0 +1,20 @@
+# LaTeX build artifacts in the report root.
+/*.aux
+/*.bbl
+/*.bcf
+/*.blg
+/*.fdb_latexmk
+/*.fls
+/*.lof
+/*.log
+/*.lol
+/*.lot
+/*.out
+/*.run.xml
+/*.synctex.gz
+/*.toc
+/main.pdf
+/report.pdf
+/_minted*/
+/build/
+__pycache__/
