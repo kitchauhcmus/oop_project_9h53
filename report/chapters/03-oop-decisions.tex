@@ -17,12 +17,12 @@ Responsibility separation & Readers parse, models learn, metrics score, and endp
 \textbf{Template Method:} BaseRecommender supplies the fitting skeleton. It
 validates data, attaches training state, calls a training hook, and marks the
 model as fitted. Subclasses implement training and all-item-scoring hooks;
-common prediction operations reuse them~\cite{gof1994}.
+common prediction operations reuse them.
 
 \textbf{Strategy:} metric objects provide interchangeable compute algorithms.
 Models likewise provide interchangeable fitting and ranking behavior.
 \textbf{Dependency Injection:} callers supply these collaborators to
-constructors or methods, allowing tests to use small compatible objects~\cite{fowler2004}.
+constructors or methods, allowing tests to use small compatible objects.
 
 \textbf{Facade and Adapter:} Experiment.run coordinates the comparison through
 one entry point, while HTTP handlers adapt request types and domain errors.

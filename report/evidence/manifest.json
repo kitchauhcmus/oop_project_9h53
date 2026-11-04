@@ -58,7 +58,7 @@
     "filename": "report.pdf",
     "included_in_source_tree": false,
     "pages": 33,
-    "sha256": "29da0122c68d49d400a812f9a14fdd10da44b02b678fd4c62a761911c4e75b99",
+    "sha256": "8d3716b57ee21939cf3b2449e1c02082285cd98031479eaf88f5ef439126ccf9",
     "compiler": "MiKTeX pdfLaTeX and Biber",
     "paper_points": [
       0,
@@ -72,7 +72,7 @@
       "Original template class and logos unchanged",
       "No overflow or missing characters",
       "No unresolved references or Biber warnings",
-      "Ten external sources cited in context",
+      "Only MovieLens and Cornac cited",
       "No group repository or internal-design bibliography entries",
       "No visited-on access dates",
       "Testing introduction, coverage table and discussion share page 22",
@@ -151,21 +151,14 @@
     "reason": "User requested usage instructions remain in README documentation rather than the report."
   },
   "bibliography_revision": {
-    "cited_reference_count": 10,
+    "cited_reference_count": 2,
     "citation_keys": [
       "cornac",
-      "fawcett2006",
-      "fowler2004",
-      "gof1994",
-      "harper2015",
-      "herlocker1999",
-      "jarvelin2002",
-      "koren2009",
-      "manning2008",
       "movielens"
     ],
     "internal_project_sources_removed": true,
     "access_dates_removed": true,
-    "metadata_verified_against": "Publisher, author, and institutional sources"
+    "metadata_verified_against": "Official MovieLens dataset page and Cornac repository",
+    "selection": "Only the original MovieLens 100K and Cornac entries retained at user request."
   }
 }
