@@ -1,4 +1,7 @@
-# LaTeX build artifacts in the report root.
+# Generated output; keep evidence logs, diagrams, and template assets in Git.
+/build/
+
+# Also ignore output from manual builds in the report root.
 /*.aux
 /*.bbl
 /*.bcf
@@ -16,5 +19,4 @@
 /main.pdf
 /report.pdf
 /_minted*/
-/build/
 __pycache__/
