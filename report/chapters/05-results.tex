@@ -10,7 +10,7 @@ better for all three measures.
 \begin{equation}
 \operatorname{Recall@K}(u)=\frac{|P_u\cap L_u^K|}{|P_u|}.
 \end{equation}
-Recall measures the fraction of positives retrieved. For the ranking
+Recall measures the fraction of positives retrieved~\cite{manning2008}. For the ranking
 A,B,C,D,E, positives A,C,E, and K=3, two positives occur in Top-3, giving
 Recall@3 of $2/3\approx0.6667$.
 
@@ -24,10 +24,10 @@ $rel_{u,j}$ at position $j$:
 \end{align}
 IDCG places positives first. In the example, DCG@3 is 1.5, IDCG@3 is about
 2.1309, and NDCG@3 is about 0.7039. The measure rewards relevant items near the
-top of the ranking.
+top of the ranking~\cite{jarvelin2002}.
 
 \subsection{AUC and Tied Scores}
-For prediction score $s(u,i)$, the implemented pairwise measure is:
+With scores $s(u,i)$, the code evaluates pairwise AUC~\cite{fawcett2006}:
 \begin{equation}
 \operatorname{AUC}(u)=\frac{1}{|P_u||N_u|}
 \sum_{i\in P_u}\sum_{j\in N_u}\mathbb{I}[s(u,i)>s(u,j)].
@@ -50,7 +50,7 @@ Table~\ref{tab:benchmark} is generated from the JSON output of the run on
 4 November 2026. Each framework independently trains and evaluates its own
 models after dataset equality checks. The external benchmark does not modify
 project logic. Cornac is installed separately and is not part of the project
-runtime pipeline\cite{cornac}.
+runtime pipeline~\cite{cornac}.
 
 \begin{table}[H]\centering\small
 \caption{Test results: one seed, 80/20 split, K=10, and 100 MF epochs.}

@@ -24,10 +24,8 @@ The functional requirements include loading UIR/UIRT data, preparing splits,
 training models, calculating AUC/NDCG/Recall, saving and loading models,
 returning Top-K recommendations, recording feedback, and exporting results.
 Invalid data, invalid parameters, unknown identifiers, and use before fitting
-must produce meaningful errors. The implementation and supplied design
-provide the basis for the description; architectural reasons discussed here
-are interpretations of the code rather than claims about every author's
-original intent\cite{project,design}.
+must produce meaningful errors. The following architecture and class
+descriptions document the group's implementation and design decisions.
 
 \section{Component Architecture}
 Figure~\ref{fig:architecture} is the original architecture diagram supplied

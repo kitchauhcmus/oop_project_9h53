@@ -17,12 +17,12 @@ Responsibility separation & Readers parse, models learn, metrics score, and endp
 \textbf{Template Method:} BaseRecommender supplies the fitting skeleton. It
 validates data, attaches training state, calls a training hook, and marks the
 model as fitted. Subclasses implement training and all-item-scoring hooks;
-common prediction operations reuse them.
+common prediction operations reuse them~\cite{gof1994}.
 
 \textbf{Strategy:} metric objects provide interchangeable compute algorithms.
 Models likewise provide interchangeable fitting and ranking behavior.
 \textbf{Dependency Injection:} callers supply these collaborators to
-constructors or methods, allowing tests to use small compatible objects.
+constructors or methods, allowing tests to use small compatible objects~\cite{fowler2004}.
 
 \textbf{Facade and Adapter:} Experiment.run coordinates the comparison through
 one entry point, while HTTP handlers adapt request types and domain errors.
@@ -32,8 +32,8 @@ are named construction methods; their names alone do not establish GoF
 Builder or Factory Method implementations.
 
 \section{Design Decisions and Trade-offs}
-Decisions D1--D12 follow the supplied overall design and are checked against
-the implementation\cite{design}.
+Decisions D1--D12 describe the group's design and are checked against
+the implementation.
 
 \subsection{Organization and Lifecycle}
 \textbf{D1: Separate packages by responsibility.} The library can run without

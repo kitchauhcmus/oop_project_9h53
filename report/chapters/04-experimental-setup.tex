@@ -2,7 +2,7 @@
 \label{chap:setup}
 
 \section{MovieLens 100K and Preprocessing}
-The experiment uses the MovieLens 100K u.data file\cite{movielens}. Direct
+The experiment uses the MovieLens 100K u.data file~\cite{movielens,harper2015}. Direct
 counting yields 100,000 interactions, 943 users, and 1,682 movies, with integer
 ratings from 1 to 5. Reader loads tab-separated UIRT rows. Timestamps are
 retained but not used for chronological splitting. No demographics, genres,
@@ -61,7 +61,8 @@ Scores do not depend on the user. This inexpensive baseline checks the
 pipeline and exposes the influence of item popularity.
 
 \subsection{User-based KNN}
-A rating matrix $R$ is constructed and rows are compared using cosine:
+Following user-neighbour collaborative filtering~\cite{herlocker1999}, the
+project compares rows of the rating matrix $R$ using cosine:
 \begin{equation}
 s_{uv}=\frac{R_u\cdot R_v}{\|R_u\|\|R_v\|},\qquad s_{uu}=0.
 \end{equation}
@@ -78,7 +79,7 @@ The experiment therefore compares implementations rather than testing
 numerical equivalence of identical formulas.
 
 \subsection{Matrix Factorization}
-The model predicts ratings with latent vectors and optional biases:
+The predictor combines latent factors with user and item biases~\cite{koren2009}:
 \begin{equation}
 \hat r_{ui}=\mu+b_u+b_i+p_u^\top q_i.
 \end{equation}
