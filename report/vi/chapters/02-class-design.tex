@@ -1,0 +1,167 @@
+\chapter{Thiết kế lớp và luồng thực thi}
+\label{chap:classes}
+
+\section{Dữ liệu và quá trình nạp dữ liệu}
+Class Reader đọc dữ liệu từ tệp dưới định dạng và ký tự phân cách do người dùng cung cấp
+và trả về từng tương tác đánh giá dưới dạng danh sách các tuple
+UIR/UIRT. Class RatingReader kế thừa Reader, trong đó
+đường dẫn tệp và tùy chọn đọc được lưu sẵn trong đối tượng. 
+
+Class MovieLensSource là một dataclass không cho phép thay đổi giá trị sau khi khởi tạo, chứa URL,
+ký tự phân cách, tên tệp cần đọc trong tệp nén và đường dẫn siêu dữ liệu.
+Các hàm nạp dữ liệu sử dụng cấu hình này cùng tiện ích lưu đệm; bộ đọc có
+thể được truyền vào từ bên ngoài.
+
+\begin{figure}[!htbp]\centering
+\includegraphics[width=\linewidth,clip]{figures/diagrams/02-data-and-ingestion.pdf}
+\caption{Các lớp quản lý và nạp dữ liệu.}
+\label{fig:data-design}
+\end{figure}
+
+Class Dataset quản lý mapping ID, mảng tương tác, dấu thời gian, các thống kê và ma
+trận thưa. Ma trận CSR/CSC chỉ được tạo ở lần truy cập đầu tiên, sau đó được
+lưu đệm để dùng lại. Hệ thống giữ ID gốc khi đọc dữ liệu và giao tiếp qua API,
+đồng thời dùng các chỉ số nguyên liên tiếp cho tính toán nội bộ. Dataset còn
+hỗ trợ chuyển đổi ID, tra cứu sản phẩm đã tương tác, duyệt dữ liệu theo batch,
+đặt lại trạng thái và lưu bằng pickle. Reader chỉ đọc dữ liệu; chương trình
+sử dụng thư viện cần gọi Dataset.build() để tạo Dataset từ các tương tác đó.
+
+Các ID xuất hiện trong tập huấn luyện được xem là ID đã biết. Ánh xạ dùng cho
+đánh giá được sao chép từ tập huấn luyện và giữ nguyên các chỉ số đã có.
+Việc thêm ID mới vào bản sao không làm thay đổi ánh xạ của tập huấn luyện.
+Dataset.build giữ tương tác xuất hiện đầu tiên khi gặp cặp người dùng--sản
+phẩm trùng lặp và phát cảnh báo; RatioSplit lại từ chối dữ liệu trùng lặp
+trước khi chia tập. Vì vậy, chương trình sử dụng thư viện cần thống nhất
+cách xử lý trường hợp này.
+
+\section{Các mô hình gợi ý}
+BaseRecommender là lớp cơ sở trừu tượng (ABC), quy định các phương thức mà
+lớp con phải cài đặt để huấn luyện và tính điểm cho toàn bộ sản phẩm.
+Các phương thức này đóng vai trò là điểm mở rộng (hook) của lớp cơ sở.
+Phương thức fit kiểm tra đầu vào, lưu tập huấn luyện, gọi phần huấn luyện
+do lớp con cài đặt rồi đánh dấu mô hình đã huấn luyện. Các phương thức dùng
+chung score, rank, predict và recommend đảm nhiệm việc kiểm tra trạng thái,
+chuyển đổi ID, sắp xếp và lọc sản phẩm đã tương tác.
+
+\begin{figure}[!htbp]\centering
+\includegraphics[width=\linewidth,clip]{figures/diagrams/03-recommender-classes.pdf}
+\caption{Hệ phân cấp các lớp gợi ý. Tam giác rỗng hướng về lớp cha.}
+\label{fig:recommender-design}
+\end{figure}
+
+Popularity lưu số tương tác đã chuẩn hóa của từng sản phẩm. UserKNN lưu ma
+trận điểm đánh giá dạng đặc và ma trận tương đồng giữa người dùng. MF lưu
+các véc-tơ nhân tố tiềm ẩn, độ lệch và siêu tham số. Theo quy ước Python,
+các trường bắt đầu bằng dấu gạch dưới được dùng trong nội bộ lớp. Một số
+trạng thái được truy cập thông qua thuộc tính; chẳng hạn, train\_set kiểm
+tra mô hình đã huấn luyện hay chưa trước khi trả về tập huấn luyện.
+
+Phương thức fit nhận tham số val\_set nhưng hiện chưa chuyển tập dữ liệu này
+cho phần huấn luyện của lớp con. Do đó, việc truyền tập xác thực vào fit
+chưa đủ để sử dụng cơ chế dừng sớm dựa trên kết quả xác thực.
+
+\section{Các lớp đánh giá và thực nghiệm}
+BaseMethod là lớp cơ sở có thể khởi tạo trực tiếp, dùng để lưu các tập dữ
+liệu, ánh xạ ID và cấu hình đánh giá. RatioSplit kế thừa lớp này, bổ sung
+cách chia ngẫu nhiên từng tương tác với giá trị khởi tạo bộ sinh số ngẫu
+nhiên (seed) được chỉ định. Hàm khởi tạo RatioSplit gọi super, kiểm tra kích
+thước và chuẩn bị các tập dữ liệu. Mô hình chỉ bắt đầu huấn luyện khi gọi
+evaluate().
+
+\begin{figure}[!htbp]\centering
+\includegraphics[width=\linewidth,clip]{figures/diagrams/04-evaluation-and-experiment.pdf}
+\caption{Các lớp đánh giá và thực nghiệm. Các liên kết biểu diễn tham chiếu dùng chung.}
+\label{fig:evaluation-design}
+\end{figure}
+
+build\_datasets kiểm tra các cặp người dùng--sản phẩm trùng nhau giữa các tập
+trước khi lọc ID chưa biết. Phương thức tạo các tập dữ liệu tạm và chỉ thay
+thế trạng thái đang dùng khi toàn bộ quá trình thành công. Nếu việc tạo lại
+dữ liệu thất bại, trạng thái hợp lệ trước đó vẫn được giữ nguyên. Với dữ
+liệu đã chia sẵn, có thể dùng phương thức lớp from\_splits để tạo đối tượng.
+
+RankingMetric là lớp trừu tượng; AUC, NDCG và Recall cài đặt phương thức
+compute theo công thức riêng. organize\_metrics kiểm tra danh sách độ đo,
+tạo cấu hình cho từng giá trị K, loại K trùng trong mỗi cấu hình và sắp xếp
+theo tên độ đo. Phương thức tĩnh eval đánh giá một mô hình đã huấn luyện
+trên tập dữ liệu được truyền vào. Trong khi đó, evaluate thực hiện cả quy
+trình: huấn luyện trên các tập đã lưu, đánh giá tập kiểm thử, đánh giá tập
+xác thực nếu có và ghi nhận thời gian. Khi đánh giá tập xác thực, chính
+tập này được dùng làm tập đích.
+
+Experiment nhận đối tượng đánh giá, danh sách mô hình và độ đo từ chương
+trình gọi. Sau khi kiểm tra tên mô hình và các phương thức fit/rank, lớp
+này tổ chức đánh giá tất cả mô hình trên cùng các tập dữ liệu. Result lưu
+điểm tổng hợp và điểm của từng người dùng cho một mô hình. ExperimentResult
+kế thừa list, bổ sung chức năng hiển thị bảng và chuyển kết quả sang dạng
+bản ghi có thể xuất ra JSON.
+
+Phương thức run tạo thư mục experiment trong save\_dir hoặc trong thư mục
+dữ liệu mặc định của đồ án. Tệp JSON ghi phiên bản cấu trúc dữ liệu, seed,
+ngưỡng đánh giá và kết quả tổng hợp; các giá trị không hữu hạn được đổi
+thành null. Bảng văn bản làm tròn đến bốn chữ số thập phân, còn JSON giữ
+đầy đủ độ chính xác của số thực. Mô hình được lưu riêng bằng lời gọi trong
+chương trình sử dụng thư viện, như minh họa ở main.py.
+
+\section{Trình tự thực thi thực nghiệm}
+Hình~\ref{fig:experiment-sequence} mô tả trình tự đánh giá một mô hình.
+RatioSplit chuẩn bị các tập dữ liệu trước khi Experiment.run() bắt đầu.
+Experiment lần lượt thực hiện cùng quy trình này cho từng mô hình trong
+danh sách đầu vào.
+
+\begin{figure}[!htbp]\centering
+\includegraphics[width=\linewidth,clip]{figures/diagrams/05-experiment-sequence.pdf}
+\caption{Trình tự thực thi thực nghiệm cho một mô hình.}
+\label{fig:experiment-sequence}
+\end{figure}
+
+Bộ đánh giá huấn luyện mô hình, sau đó duyệt từng người dùng đủ điều kiện,
+lấy danh sách xếp hạng và tính các độ đo. Kết quả được trả về dưới dạng
+Result cho tập kiểm thử và tập xác thực, nếu có. Experiment thu thập các
+kết quả, hiển thị bảng, ghi JSON/TXT rồi trả về ExperimentResult của tập
+kiểm thử. Riêng Serving gọi BaseMethod.eval() để đánh giá trực tiếp mô
+hình đã nạp, bỏ qua bước huấn luyện.
+
+\section{Dịch vụ và giao tiếp qua HTTP}
+Serving gồm các hàm được định nghĩa trực tiếp trong mô-đun và lớp
+EvaluateQuery kế thừa BaseModel của Pydantic để kiểm tra dữ liệu yêu cầu.
+Khung mô-đun trong Hình~\ref{fig:serving-design} chỉ nhóm các hàm và trạng
+thái liên quan, không biểu diễn một lớp dịch vụ Python riêng. EvaluateQuery
+yêu cầu danh sách độ đo có ít nhất một phần tử và các điểm đánh giá phải
+là số hữu hạn.
+
+\begin{figure}[!htbp]\centering
+\includegraphics[width=\linewidth,clip]{figures/diagrams/06-serving-design.pdf}
+\caption{Mô-đun dịch vụ, cấu trúc yêu cầu và các thành phần phối hợp xử lý.}
+\label{fig:serving-design}
+\end{figure}
+
+\begin{table}[H]\centering
+\caption{Chức năng của các API.}
+\begin{tabularx}{\linewidth}{l l >{\raggedright\arraybackslash}X}\toprule
+Phương thức & Đường dẫn & Xử lý\\\midrule
+GET & /recommend & Kiểm tra ID người dùng gốc, K và remove\_seen; gọi recommend\\
+POST & /feedback & Kiểm tra điểm đánh giá; ghi thêm ID người dùng, ID sản phẩm, điểm và thời gian UTC vào CSV\\
+POST & /evaluate & Tạo các độ đo được cho phép và Dataset cần đánh giá; gọi eval\\\bottomrule
+\end{tabularx}
+\end{table}
+
+Khi khởi động, cơ chế lifespan nạp mô hình từ MODEL\_PATH và lấy tập huấn
+luyện đã lưu cùng mô hình. Dịch vụ chỉ sử dụng trạng thái mới sau khi kiểm
+tra thành công. Nếu cung cấp thêm TRAIN\_SET, tập này phải có ánh xạ ID
+trùng với ánh xạ của mô hình. Khi dịch vụ dừng, trạng thái toàn cục của
+ứng dụng được xóa.
+
+Dịch vụ phân tích cây cú pháp trừu tượng (AST) và chỉ tạo độ đo nằm trong
+danh sách cho phép, với đối số được ghi trực tiếp dưới dạng giá trị (literal).
+Yêu cầu sai cấu trúc
+nhận mã HTTP 422; ID người dùng chưa biết khi xin gợi ý nhận mã 404; mô
+hình chưa sẵn sàng nhận mã 503; dữ liệu không thể dùng để đánh giá nhận mã
+400. API gợi ý đặt remove\_seen=False theo mặc định, trong khi phương thức
+của mô hình mặc định là True. Nếu yêu cầu không kèm dữ liệu đánh giá,
+dịch vụ dùng phản hồi đã lưu; nếu gửi một danh sách rỗng, yêu cầu bị từ chối.
+
+Việc đọc và ghi CSV được bảo vệ bằng khóa chỉ có hiệu lực trong cùng tiến
+trình. Mỗi tiến trình giữ một mô hình đang hoạt động. Cơ chế xác thực truy
+cập, cập nhật mô hình trực tuyến và đồng bộ giữa các tiến trình phục vụ
+(worker) sẽ cần được bổ sung khi mở rộng hệ thống.

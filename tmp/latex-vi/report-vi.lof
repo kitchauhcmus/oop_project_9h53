@@ -1,0 +1,13 @@
+\addvspace {10\p@ }
+\contentsline {figure}{\numberline {1.1}{\ignorespaces Kiến trúc tổng thể của hệ thống.}}{10}{figure.caption.11}%
+\addvspace {10\p@ }
+\contentsline {figure}{\numberline {2.1}{\ignorespaces Các lớp quản lý và nạp dữ liệu.}}{12}{figure.caption.13}%
+\contentsline {figure}{\numberline {2.2}{\ignorespaces Hệ phân cấp các lớp gợi ý. Tam giác rỗng hướng về lớp cha.}}{13}{figure.caption.14}%
+\contentsline {figure}{\numberline {2.3}{\ignorespaces Các lớp đánh giá và thực nghiệm. Các liên kết biểu diễn tham chiếu dùng chung.}}{14}{figure.caption.15}%
+\contentsline {figure}{\numberline {2.4}{\ignorespaces Trình tự thực thi thực nghiệm cho một mô hình.}}{15}{figure.caption.16}%
+\contentsline {figure}{\numberline {2.5}{\ignorespaces Mô-đun dịch vụ, cấu trúc yêu cầu và các thành phần phối hợp xử lý.}}{16}{figure.caption.17}%
+\addvspace {10\p@ }
+\addvspace {10\p@ }
+\addvspace {10\p@ }
+\contentsline {figure}{\numberline {5.1}{\ignorespaces NDCG@10 với cấu hình thực nghiệm đã nêu, lấy trực tiếp từ JSON. Khi so sánh UserKNN, cần xét sự khác nhau trong cách tính điểm dự đoán.}}{31}{figure.caption.25}%
+\addvspace {10\p@ }

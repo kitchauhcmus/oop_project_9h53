@@ -1,0 +1,2 @@
+# Optional CPU acceleration for MF; compatible with the pinned NumPy 2.5.x.
+numba==0.68.1

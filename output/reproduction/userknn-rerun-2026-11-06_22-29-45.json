@@ -1,0 +1,94 @@
+{
+  "timestamp": "2026-11-06T22:29:45.402230+07:00",
+  "source_sha256": "9e5514a1f9c8da0cfd4c15c6eac1bccda9c0ae0706a0d41bb0c081c041bec799",
+  "production_source_unchanged": true,
+  "dataset_equality_verified": true,
+  "protocol": {
+    "k": 10,
+    "rating_threshold": 4,
+    "cutoff": 10,
+    "split_seed": 123,
+    "test_fraction": 0.2,
+    "exclude_unknowns": true
+  },
+  "results": [
+    {
+      "system": "RecSys",
+      "metrics": {
+        "AUC": 0.8481703007842492,
+        "NDCG@10": 0.226367388441592,
+        "Recall@10": 0.18677357528233637,
+        "Train (s)": 0.020368099212646484,
+        "Test (s)": 0.2922017574310303
+      },
+      "eligible_users": {
+        "AUC": 918,
+        "NDCG@10": 918,
+        "Recall@10": 918
+      }
+    },
+    {
+      "system": "Cornac",
+      "metrics": {
+        "AUC": 0.6959876334021305,
+        "NDCG@10": 0.0005089759307703967,
+        "Recall@10": 0.0008757824117301241,
+        "Train (s)": 0.0693044662475586,
+        "Test (s)": 4.428487300872803
+      },
+      "eligible_users": {
+        "AUC": 918,
+        "NDCG@10": 918,
+        "Recall@10": 918
+      }
+    },
+    {
+      "system": "Selection prototype",
+      "metrics": {
+        "AUC": 0.8481703007842492,
+        "NDCG@10": 0.226367388441592,
+        "Recall@10": 0.18677357528233637,
+        "Train (s)": 0.046274423599243164,
+        "Test (s)": 0.8008580207824707
+      },
+      "eligible_users": {
+        "AUC": 918,
+        "NDCG@10": 918,
+        "Recall@10": 918
+      }
+    }
+  ],
+  "max_score_difference_original_vs_prototype": 0.0,
+  "scoring_benchmark": {
+    "original": {
+      "all_users_seconds": [
+        0.09180179983377457,
+        0.0652649998664856,
+        0.04385789996013045,
+        0.07146340003237128,
+        0.08033089991658926
+      ],
+      "median_seconds": 0.07146340003237128
+    },
+    "prototype": {
+      "all_users_seconds": [
+        0.046032699989154935,
+        0.04780349996872246,
+        0.05559709994122386,
+        0.05101469997316599,
+        0.023205199977383018
+      ],
+      "median_seconds": 0.04780349996872246
+    }
+  },
+  "negative_similarity_edge_case": {
+    "original_selected_neighbor": 0,
+    "query_user": 0,
+    "original_scores": [
+      0.0
+    ],
+    "self_excluded_scores": [
+      5.0
+    ]
+  }
+}

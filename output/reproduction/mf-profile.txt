@@ -1,0 +1,33 @@
+         80081 function calls (80079 primitive calls) in 1.558 seconds
+
+   Ordered by: cumulative time
+   List reduced from 54 to 25 due to restriction <25>
+
+   ncalls  tottime  percall  cumtime  percall filename:lineno(function)
+        1    0.000    0.000    1.556    1.556 threading.py:651(wait)
+        1    0.000    0.000    1.556    1.556 base.py:99(fit)
+        1    1.542    1.542    1.556    1.556 matrix_factorization.py:46(_fit_internal)
+    80000    0.014    0.000    0.014    0.000 multiarray.py:751(dot)
+        2    0.000    0.000    0.001    0.000 base.py:37(_extract_triplets)
+        6    0.001    0.000    0.001    0.000 {built-in method numpy.asarray}
+        1    0.000    0.000    0.000    0.000 {built-in method numpy.arange}
+        1    0.000    0.000    0.000    0.000 _ufunc_config.py:496(inner)
+        1    0.000    0.000    0.000    0.000 {method 'disable' of '_lsprof.Profiler' objects}
+        2    0.000    0.000    0.000    0.000 {method 'astype' of 'numpy.ndarray' objects}
+        2    0.000    0.000    0.000    0.000 _monitor.py:56(get_instances)
+        1    0.000    0.000    0.000    0.000 <frozen abc>:117(__instancecheck__)
+        2    0.000    0.000    0.000    0.000 _weakrefset.py:51(copy)
+        1    0.000    0.000    0.000    0.000 {built-in method _abc._abc_instancecheck}
+        2    0.000    0.000    0.000    0.000 _weakrefset.py:12(__init__)
+      2/1    0.000    0.000    0.000    0.000 <frozen abc>:121(__subclasscheck__)
+      2/1    0.000    0.000    0.000    0.000 {built-in method _abc._abc_subclasscheck}
+        1    0.000    0.000    0.000    0.000 std.py:108(__enter__)
+        2    0.000    0.000    0.000    0.000 _weakrefset.py:70(update)
+        1    0.000    0.000    0.000    0.000 std.py:111(__exit__)
+        1    0.000    0.000    0.000    0.000 std.py:100(acquire)
+        1    0.000    0.000    0.000    0.000 threading.py:325(_acquire_restore)
+        1    0.000    0.000    0.000    0.000 std.py:104(release)
+        4    0.000    0.000    0.000    0.000 _weakrefset.py:24(__iter__)
+        6    0.000    0.000    0.000    0.000 {built-in method builtins.hasattr}
+
+

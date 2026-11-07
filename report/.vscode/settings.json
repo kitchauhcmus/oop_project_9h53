@@ -1,5 +1,5 @@
 {
-    "latex-workshop.latex.jobname": "report",
+    "latex-workshop.latex.jobname": "",
     "latex-workshop.latex.outDir": "%DIR%/build",
     "latex-workshop.view.pdf.viewer": "tab",
     "latex-workshop.latex.recipe.default": "first",
@@ -7,35 +7,35 @@
         {
             "name": "pdfLaTeX -> Biber -> pdfLaTeX (x2)",
             "tools": [
-                "pdflatex-report",
-                "biber-report",
-                "pdflatex-report",
-                "pdflatex-report"
+                "pdflatex-project",
+                "biber-project",
+                "pdflatex-project",
+                "pdflatex-project"
             ]
         }
     ],
     "latex-workshop.latex.tools": [
         {
-            "name": "pdflatex-report",
-            "command": "pdflatex",
+            "name": "pdflatex-project",
+            "command": "C:/Users/PC/AppData/Local/Programs/MiKTeX/miktex/bin/x64/pdflatex.exe",
+            "cwd": "%DIR%",
             "args": [
                 "-synctex=1",
                 "-interaction=nonstopmode",
                 "-file-line-error",
                 "-halt-on-error",
-                "-shell-escape",
-                "-jobname=report",
                 "-output-directory=%OUTDIR%",
                 "%DOC%"
             ]
         },
         {
-            "name": "biber-report",
-            "command": "biber",
+            "name": "biber-project",
+            "command": "C:/Users/PC/AppData/Local/Programs/MiKTeX/miktex/bin/x64/biber.exe",
+            "cwd": "%DIR%",
             "args": [
                 "--input-directory=%OUTDIR%",
                 "--output-directory=%OUTDIR%",
-                "report"
+                "%DOCFILE%"
             ]
         }
     ]

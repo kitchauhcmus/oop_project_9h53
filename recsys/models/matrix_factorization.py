@@ -68,7 +68,7 @@ class MatrixFactorization(BaseRecommender):
                 i = i_indices[idx]
                 r = ratings[idx]
 
-                pu = P[u]
+                pu = P[u].copy()
                 qi = Q[i]
                 pred = mu + u_b[u] + i_b[i] + np.dot(pu, qi)
                 err = r - pred

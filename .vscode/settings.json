@@ -1,0 +1,37 @@
+{
+    "latex-workshop.latex.jobname": "",
+    "latex-workshop.latex.outDir": "%DIR%/build",
+    "latex-workshop.view.pdf.viewer": "tab",
+    "latex-workshop.latex.recipe.default": "first",
+    "latex-workshop.latex.recipes": [
+        {
+            "name": "pdfLaTeX -> Biber -> pdfLaTeX (x2)",
+            "tools": ["pdflatex-project", "biber-project", "pdflatex-project", "pdflatex-project"]
+        }
+    ],
+    "latex-workshop.latex.tools": [
+        {
+            "name": "pdflatex-project",
+            "command": "C:/Users/PC/AppData/Local/Programs/MiKTeX/miktex/bin/x64/pdflatex.exe",
+            "cwd": "%DIR%",
+            "args": [
+                "-synctex=1",
+                "-interaction=nonstopmode",
+                "-file-line-error",
+                "-halt-on-error",
+                "-output-directory=%OUTDIR%",
+                "%DOC%"
+            ]
+        },
+        {
+            "name": "biber-project",
+            "command": "C:/Users/PC/AppData/Local/Programs/MiKTeX/miktex/bin/x64/biber.exe",
+            "cwd": "%DIR%",
+            "args": [
+                "--input-directory=%OUTDIR%",
+                "--output-directory=%OUTDIR%",
+                "%DOCFILE%"
+            ]
+        }
+    ]
+}

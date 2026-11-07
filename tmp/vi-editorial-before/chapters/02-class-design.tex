@@ -1,0 +1,149 @@
+\chapter{Thiết kế lớp và luồng thực thi}
+\label{chap:classes}
+
+\section{Dữ liệu và quá trình nạp dữ liệu}
+Reader kiểm tra các trường tương tác và trả về các bộ UIR/UIRT. RatingReader
+kế thừa Reader để duy trì API trước đây dựa trên đường dẫn tệp và các tùy chọn
+đọc được lưu sẵn. MovieLensSource là một dataclass bất biến, mô tả URL, ký tự
+phân cách, thành phần trong tệp nén và đường dẫn siêu dữ liệu. Các hàm nạp dữ
+liệu kết hợp cấu hình này với các tiện ích bộ nhớ đệm và một bộ đọc có thể
+được truyền từ bên ngoài.
+
+\begin{figure}[!htbp]\centering
+\includegraphics[width=\linewidth,clip]{figures/diagrams/02-data-and-ingestion.pdf}
+\caption{Các lớp dữ liệu và nạp dữ liệu.}
+\label{fig:data-design}
+\end{figure}
+
+Dataset tập hợp ánh xạ ID, mảng tương tác, dấu thời gian, thống kê và các dạng
+biểu diễn thưa. Các thuộc tính CSR/CSC tạo và lưu đệm ma trận ở lần truy cập đầu
+tiên. ID gốc vẫn được sử dụng tại khâu nạp dữ liệu và ranh giới API, còn các chỉ
+số nguyên liên tiếp phục vụ tính toán số học. Dataset cũng cung cấp chuyển đổi
+ID, tra cứu sản phẩm đã tương tác, duyệt theo lô, đặt lại trạng thái và lưu trữ
+bằng pickle. Bản thân Reader không tạo Dataset: bên gọi kết nối các hàng dữ
+liệu thô với Dataset.build().
+
+Tập huấn luyện xác định không gian định danh đã biết. Các bản sao dùng cho đánh
+giá giữ nguyên chỉ số huấn luyện; việc thêm ID chỉ xuất hiện khi đánh giá không
+làm mở rộng các ánh xạ huấn luyện. Dataset.build giữ lần xuất hiện đầu tiên của
+mỗi cặp trùng lặp và phát cảnh báo, còn RatioSplit từ chối các cặp trùng lặp
+trước khi chia tập. Bên gọi phải lựa chọn một chính sách xử lý trùng lặp nhất quán.
+
+\section{Các mô hình gợi ý}
+BaseRecommender là một lớp cơ sở trừu tượng (ABC) với các phương thức móc trừu
+tượng cho huấn luyện và tính điểm toàn bộ sản phẩm. Phương thức fit kiểm tra
+đầu vào, lưu tập huấn luyện, gọi phương thức móc huấn luyện và đánh dấu mô hình
+đã được huấn luyện. Các thao tác dùng chung score, rank, predict và recommend
+xử lý việc kiểm tra trạng thái huấn luyện, chuyển đổi ID, sắp xếp và lọc sản
+phẩm đã tương tác.
+
+\begin{figure}[!htbp]\centering
+\includegraphics[width=\linewidth,clip]{figures/diagrams/03-recommender-classes.pdf}
+\caption{Hệ phân cấp các lớp gợi ý. Tam giác rỗng hướng về lớp cha.}
+\label{fig:recommender-design}
+\end{figure}
+
+Popularity lưu số lượng tương tác đã chuẩn hóa. UserKNN lưu ma trận điểm đánh
+giá dạng đặc và độ tương đồng giữa người dùng. MF lưu các véc-tơ tiềm ẩn,
+độ lệch và siêu tham số. Các trường bắt đầu bằng dấu gạch dưới thể hiện quy
+ước về phạm vi truy cập trong Python; các thuộc tính cung cấp quyền truy cập
+vào một số trạng thái được chọn. Thuộc tính train\_set kiểm tra trạng thái huấn
+luyện trước khi trả về tập huấn luyện.
+
+Giao diện fit của lớp cơ sở chấp nhận val\_set nhưng trong cài đặt hiện tại
+không truyền nó vào phương thức móc huấn luyện. Vì vậy, chỉ truyền tập xác thực
+không tự động thực hiện dừng sớm dựa trên xác thực.
+
+\section{Các lớp đánh giá và thực nghiệm}
+BaseMethod là lớp cơ sở cụ thể lưu các tập dữ liệu, ánh xạ và cấu hình đánh giá.
+RatioSplit bổ sung cách chia ngẫu nhiên ở mức tương tác có seed. Hàm khởi tạo
+của nó gọi super, kiểm tra kích thước và chuẩn bị các tập dữ liệu; quá trình
+huấn luyện bắt đầu khi evaluate() được gọi.
+
+\begin{figure}[!htbp]\centering
+\includegraphics[width=\linewidth,clip]{figures/diagrams/04-evaluation-and-experiment.pdf}
+\caption{Các lớp đánh giá và thực nghiệm. Các liên kết biểu diễn tham chiếu dùng chung.}
+\label{fig:evaluation-design}
+\end{figure}
+
+build\_datasets kiểm tra sự trùng lặp cặp người dùng--sản phẩm giữa các tập trước
+khi lọc định danh chưa biết. Phương thức xây dựng các tập dữ liệu tạm và chỉ cập
+nhật trạng thái sử dụng sau khi mọi bước xây dựng đều thành công. Nếu xây dựng
+lại thất bại, trạng thái hợp lệ trước đó được giữ nguyên. from\_splits là một
+phương thức lớp dùng làm hàm tạo thay thế cho các tập đã chia sẵn.
+
+RankingMetric là lớp trừu tượng; AUC, NDCG và Recall cung cấp các phương thức
+compute cụ thể. organize\_metrics kiểm tra danh sách, mở rộng nhiều giá trị K,
+loại bỏ K lặp lại trong từng cấu hình và sắp xếp theo tên độ đo. eval là thao
+tác tính điểm tĩnh cho một mô hình đã huấn luyện và một tập dữ liệu đích.
+evaluate sử dụng các tập dữ liệu đã lưu để huấn luyện, chấm điểm tập kiểm thử,
+tùy chọn chấm điểm tập xác thực và ghi thời gian thực hiện. Khi chấm điểm xác
+thực, tập xác thực được truyền làm tập dữ liệu đích.
+
+Experiment nhận phương thức đánh giá, các mô hình và độ đo từ bên gọi. Lớp
+kiểm tra tên mô hình và khả năng gọi fit/rank, sau đó đánh giá mọi mô hình trên
+cùng các tập dữ liệu. Result lưu điểm tổng hợp và điểm theo từng người dùng
+của một mô hình. ExperimentResult kế thừa list và bổ sung khả năng hiển thị
+bảng cùng chuyển đổi thành các bản ghi tương thích JSON.
+
+run tạo thư mục experiment bên trong save\_dir hoặc trong thư mục dữ liệu mặc
+định của đồ án. JSON lưu phiên bản lược đồ, seed, ngưỡng và kết quả tổng hợp;
+các giá trị không hữu hạn được chuyển thành null. Bảng văn bản hiển thị bốn
+chữ số thập phân, còn JSON giữ độ chính xác của số dấu phẩy động. Việc lưu mô
+hình là thao tác được bên gọi chủ động thực hiện, như minh họa trong main.py.
+
+\section{Trình tự thực thi thực nghiệm}
+Hình~\ref{fig:experiment-sequence} thể hiện trình tự cho một mô hình. RatioSplit
+đã chuẩn bị các tập dữ liệu trước khi Experiment.run() bắt đầu. Vòng lặp mô
+hình lặp lại quá trình tương tác này cho từng mô hình gợi ý được cung cấp.
+
+\begin{figure}[!htbp]\centering
+\includegraphics[width=\linewidth,clip]{figures/diagrams/05-experiment-sequence.pdf}
+\caption{Trình tự thực thi thực nghiệm cho một mô hình.}
+\label{fig:experiment-sequence}
+\end{figure}
+
+Bộ đánh giá huấn luyện mô hình, duyệt qua những người dùng đủ điều kiện,
+yêu cầu danh sách xếp hạng và gọi từng độ đo. Nó trả về các đối tượng Result
+của tập kiểm thử và tập xác thực tùy chọn. Experiment thêm các kết quả này,
+hiển thị bảng, ghi JSON/TXT và trả về ExperimentResult của tập kiểm thử.
+Serving sử dụng một điểm vào khác: gọi BaseMethod.eval() mà không huấn luyện
+lại mô hình đã nạp.
+
+\section{Thành phần phục vụ và ranh giới HTTP}
+Serving gồm các hàm cấp mô-đun và một lược đồ EvaluateQuery kế thừa BaseModel
+của Pydantic. Khung mô-đun trong Hình~\ref{fig:serving-design} nhóm các hàm và
+trạng thái thực tế; nó không tạo thêm một lớp dịch vụ Python. Lược đồ yêu cầu
+danh sách độ đo không rỗng và điểm đánh giá hữu hạn.
+
+\begin{figure}[!htbp]\centering
+\includegraphics[width=\linewidth,clip]{figures/diagrams/06-serving-design.pdf}
+\caption{Mô-đun phục vụ, lược đồ yêu cầu và các thành phần miền nghiệp vụ cộng tác.}
+\label{fig:serving-design}
+\end{figure}
+
+\begin{table}[H]\centering
+\caption{Trách nhiệm của các điểm cuối.}
+\begin{tabularx}{\linewidth}{l l >{\raggedright\arraybackslash}X}\toprule
+Phương thức & Điểm cuối & Hành vi\\\midrule
+GET & /recommend & Kiểm tra ID người dùng gốc, K và remove\_seen; gọi recommend\\
+POST & /feedback & Kiểm tra điểm đánh giá; nối thêm người dùng/sản phẩm/điểm/UTC vào CSV\\
+POST & /evaluate & Tạo độ đo theo danh sách cho phép và Dataset đích; gọi eval\\\bottomrule
+\end{tabularx}
+\end{table}
+
+Cơ chế lifespan nạp MODEL\_PATH và lấy tập huấn luyện được nhúng trong mô hình.
+Trạng thái chỉ được cập nhật để sử dụng sau khi kiểm tra thành công.
+TRAIN\_SET tùy chọn phải có các ánh xạ trùng khớp. Trạng thái toàn cục của ứng
+dụng được xóa khi tắt dịch vụ.
+
+Việc tạo độ đo sử dụng danh sách cho phép dựa trên AST và các đối số literal.
+Lỗi lược đồ trả về HTTP 422; người dùng gợi ý chưa biết trả về 404; mô hình
+không sẵn sàng trả về 503; dữ liệu đánh giá không sử dụng được trả về 400.
+Điểm cuối mặc định remove\_seen=False, trong khi phương thức mô hình mặc định
+là True. Nếu không truyền dữ liệu đánh giá, dịch vụ dùng phản hồi đã lưu;
+một danh sách rỗng được truyền tường minh sẽ bị từ chối.
+
+Các thao tác đọc và ghi CSV sử dụng khóa cục bộ trong tiến trình. Mỗi tiến
+trình giữ một mô hình đang hoạt động; xác thực, cập nhật trực tuyến và phối
+hợp giữa các worker vẫn là hướng phát triển trong tương lai.

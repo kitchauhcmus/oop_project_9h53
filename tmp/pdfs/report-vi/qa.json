@@ -1,0 +1,279 @@
+{
+  "pages": 37,
+  "chapter_checks": [
+    {
+      "file": "01-architecture.tex",
+      "structure_matches": true,
+      "equations_match": true,
+      "counts": {
+        "chapter": 1,
+        "section": 3,
+        "subsection": 0,
+        "caption": 3,
+        "label": 2,
+        "includegraphics": 1,
+        "cite": 0
+      }
+    },
+    {
+      "file": "02-class-design.tex",
+      "structure_matches": true,
+      "equations_match": true,
+      "counts": {
+        "chapter": 1,
+        "section": 5,
+        "subsection": 0,
+        "caption": 6,
+        "label": 6,
+        "includegraphics": 5,
+        "cite": 0
+      }
+    },
+    {
+      "file": "03-oop-decisions.tex",
+      "structure_matches": true,
+      "equations_match": true,
+      "counts": {
+        "chapter": 1,
+        "section": 4,
+        "subsection": 4,
+        "caption": 2,
+        "label": 1,
+        "includegraphics": 0,
+        "cite": 0
+      }
+    },
+    {
+      "file": "04-experimental-setup.tex",
+      "structure_matches": true,
+      "equations_match": true,
+      "counts": {
+        "chapter": 1,
+        "section": 4,
+        "subsection": 3,
+        "caption": 3,
+        "label": 2,
+        "includegraphics": 0,
+        "cite": 1
+      }
+    },
+    {
+      "file": "05-results.tex",
+      "structure_matches": true,
+      "equations_match": true,
+      "counts": {
+        "chapter": 1,
+        "section": 3,
+        "subsection": 7,
+        "caption": 3,
+        "label": 2,
+        "includegraphics": 0,
+        "cite": 1
+      }
+    },
+    {
+      "file": "06-limitations.tex",
+      "structure_matches": true,
+      "equations_match": true,
+      "counts": {
+        "chapter": 1,
+        "section": 4,
+        "subsection": 0,
+        "caption": 0,
+        "label": 0,
+        "includegraphics": 0,
+        "cite": 0
+      }
+    }
+  ],
+  "page_boundary_issues": [],
+  "page_text_lengths": [
+    370,
+    1661,
+    2061,
+    959,
+    795,
+    646,
+    619,
+    1405,
+    27,
+    1518,
+    1964,
+    1333,
+    2219,
+    2415,
+    2487,
+    1680,
+    2093,
+    1413,
+    1643,
+    2064,
+    2049,
+    1344,
+    1292,
+    31,
+    1588,
+    1365,
+    1443,
+    635,
+    1177,
+    1562,
+    1094,
+    1377,
+    1196,
+    1500,
+    2038,
+    721,
+    310
+  ],
+  "sections_by_page": [
+    {
+      "page": 1,
+      "text": "ĐẠI HỌC QUỐC GIA THÀNH PHỐHỒCHÍ MINH\nTRƯỜNG ĐẠI HỌC KHOA HỌC TỰNHIÊN\nKHOA CÔNG NGHỆTHÔNG TIN\nRecommendation System\nBáo cáo đồán môn học\nCS10003 - Phương pháp lậ"
+    },
+    {
+      "page": 2,
+      "text": "MỤC LỤC\nMỤC LỤC\n1\nDANH MỤC CÁC BẢNG\n3\nDANH MỤC CÁC HÌNH VẼ, ĐỒTHỊ\n4\nI\nTài liệu thiết kế\n8\n1\nPhát biểu bài toán và kiến trúc hệthống\n9\n1.1\nMục tiêu, phạm vi và p"
+    },
+    {
+      "page": 3,
+      "text": "II\nBáo cáo thực nghiệm\n23\n4\nBộdữliệu, thuật toán và thiết lập thực nghiệm\n24\n4.1\nMovieLens 100K và tiền xửlý . . . . . . . . . . . . . . . . . . . . . . . . . ."
+    },
+    {
+      "page": 4,
+      "text": "DANH MỤC CÁC BẢNG\nBảng 1.1\nPhân công thành viên theo thông tin trong kho mã nguồn. . . . . . . . . .\n9\nBảng 1.2\nĐầu vào, đầu ra và quy ước của các giao diện chí"
+    },
+    {
+      "page": 5,
+      "text": "DANH MỤC CÁC HÌNH VẼ, ĐỒTHỊ\nHình 1.1\nKiến trúc tổng thểcủa hệthống.\n. . . . . . . . . . . . . . . . . . . . . . .\n10\nHình 2.1\nCác lớp quản lý và nạp dữliệu. . ."
+    },
+    {
+      "page": 6,
+      "text": "DANH MỤC TỪVIẾT TẮT\nThuật ngữ\nDiễn giải\nOOP\nLập trình hướng đối tượng\nUIR / UIRT\nBộdữliệu gồm ID người dùng, ID sản phẩm và điểm đánh giá; UIRT\ncó thêm dấu thời"
+    },
+    {
+      "page": 7,
+      "text": "KÝ HIỆU TOÁN HỌC\nKý hiệu\nÝ nghĩa\nu, i\nChỉsốnội bộcủa người dùng và sản phẩm\nrui, ˆrui\nĐiểm đánh giá quan sát được và điểm dựđoán\nU, I, Ω\nSốngười dùng, sốsản phẩ"
+    },
+    {
+      "page": 8,
+      "text": "TÓM TẮT\nĐồán xây dựng hệthống gợi ý phim bằng Python, vận dụng lập trình hướng đối tượng đểtổ\nchức mã nguồn thành các mô-đun. Hệthống gồm các thành phần xửlý dữ"
+    },
+    {
+      "page": 9,
+      "text": "Phần I\nTài liệu thiết kế\n8\n"
+    },
+    {
+      "page": 10,
+      "text": "CHƯƠNG 1\nPhát biểu bài toán và kiến trúc hệthống\n1.1. Mục tiêu, phạm vi và phân công nhóm\nHệthống sửdụng dữliệu đánh giá phim đểhọc sởthích và đưa ra gợi ý cho "
+    },
+    {
+      "page": 11,
+      "text": "của mô hình đã huấn luyện thông qua HTTP.\nEntry points\nmain.py, examples/\nConfigure data, models, metrics and\nexperiments.\nrecsys.experiment\nExperiment, Result,"
+    },
+    {
+      "page": 12,
+      "text": "Khi dịch vụtrực tuyến khởi động, cơ chếlifespan của FastAPI nạp mô hình đã lưu cùng tập\nhuấn luyện đi kèm. GET /recommend gọi recommend(); POST /feedback ghi th"
+    },
+    {
+      "page": 13,
+      "text": "CHƯƠNG 2\nThiết kếlớp và luồng thực thi\n2.1. Dữliệu và quá trình nạp dữliệu\nReader kiểm tra các trường dữliệu và trảvềtừng tương tác dưới dạng bộUIR/UIRT.\nRating"
+    },
+    {
+      "page": 14,
+      "text": "không làm thay đổi ánh xạcủa tập huấn luyện. Dataset.build giữtương tác xuất hiện đầu tiên\nkhi gặp cặp người dùng–sản phẩm trùng lặp và phát cảnh báo; RatioSpli"
+    },
+    {
+      "page": 15,
+      "text": "sớm dựa trên kết quảxác thực.\n2.3. Các lớp đánh giá và thực nghiệm\nBaseMethod là lớp cơ sởcó thểkhởi tạo trực tiếp, dùng đểlưu các tập dữliệu, ánh xạID và\ncấu h"
+    },
+    {
+      "page": 16,
+      "text": "Experiment nhận đối tượng đánh giá, danh sách mô hình và độđo từchương trình gọi. Sau\nkhi kiểm tra tên mô hình và các phương thức fit/rank, lớp này tổchức đánh "
+    },
+    {
+      "page": 17,
+      "text": "xác thực, nếu có. Experiment thu thập các kết quả, hiển thịbảng, ghi JSON/TXT rồi trảvề\nExperimentResult của tập kiểm thử. Riêng Serving gọi BaseMethod.eval() đ"
+    },
+    {
+      "page": 18,
+      "text": "Bảng 2.1: Chức năng của các API.\nPhương thức\nĐường dẫn\nXửlý\nGET\n/recommend\nKiểm tra ID người dùng gốc, K và remove_seen; gọi\nrecommend\nPOST\n/feedback\nKiểm tra đ"
+    },
+    {
+      "page": 19,
+      "text": "CHƯƠNG 3\nNguyên lý OOP, quyết định thiết kếvà kiểm thử\n3.1. Các nguyên lý OOP được áp dụng\nBảng 3.1: Cách áp dụng các nguyên lý OOP trong đồán.\nNguyên lý\nCách á"
+    },
+    {
+      "page": 20,
+      "text": "Strategy (chiến lược): mỗi độđo cài đặt một cách tính compute riêng nhưng cùng tuân\ntheo một giao diện. Nhờđó, có thểthay độđo mà không đổi quy trình đánh giá. "
+    },
+    {
+      "page": 21,
+      "text": "3.3.2. Dữliệu và thuật toán\nD4: Quản lý ánh xạvà mảng trong Dataset. Chỉsốnội bộphục vụtính toán, còn ID\ngốc dùng khi giao tiếp với bên ngoài. Nếu chương trình "
+    },
+    {
+      "page": 22,
+      "text": "điểm chi tiết của từng người dùng. Chương trình so sánh riêng bổsung thông tin vềthực nghiệm\nđểthuận tiện cho việc tái lập.\n3.3.4. Lưu trữvà cung cấp dịch vụ\nD1"
+    },
+    {
+      "page": 23,
+      "text": "3.4. Kiểm thửvà xửlý lỗi\nNgày 4 tháng 11 năm 2026, 227 ca kiểm thửvà 50 kiểm thửcon đều đạt trong 6.70\ngiây, kèm một cảnh báo ngừng hỗtrợcủa Starlette TestClien"
+    },
+    {
+      "page": 24,
+      "text": "Phần II\nBáo cáo thực nghiệm\n23\n"
+    },
+    {
+      "page": 25,
+      "text": "CHƯƠNG 4\nBộdữliệu, thuật toán và thiết lập thực nghiệm\n4.1. MovieLens 100K và tiền xửlý\nThực nghiệm dùng tệp u.data của MovieLens 100K [1]. Kiểm đếm trực tiếp c"
+    },
+    {
+      "page": 26,
+      "text": "Bảng 4.2: Sốtương tác trước và sau khi lọc định danh chưa biết.\nTập dữliệu\nTrước khi lọc\nSau khi lọc\nHuấn luyện\n80000\n80000\nKiểm thử\n20000\n19971\nXác thực\n0\n0\nTậ"
+    },
+    {
+      "page": 27,
+      "text": "4.3.2. KNN dựa trên người dùng\nUserKNN dựđoán dựa trên đánh giá của những người dùng tương tự. Độtương đồng được\ntính bằng cosine giữa các hàng của ma trận điểm"
+    },
+    {
+      "page": 28,
+      "text": "4.4. Cấu hình và môi trường\nBảng 4.3: Cấu hình mô hình, đánh giá và môi trường sửdụng trong thực nghiệm.\nThành phần\nCấu hình\nMF (cảhai)\n10 nhân tố; 100 epoch/vò"
+    },
+    {
+      "page": 29,
+      "text": "CHƯƠNG 5\nĐộđo đánh giá, kết quảvà so sánh với Cornac\n5.1. Định nghĩa độđo và cách tổng hợp\nVới người dùng u, gọi Pu là tập sản phẩm được xem là mẫu dương trong "
+    },
+    {
+      "page": 30,
+      "text": "5.1.3. AUC và cách xửlý điểm bằng nhau\nVới điểm dựđoán s(u, i), AUC trong mã nguồn được tính bằng cách so sánh từng cặp sản\nphẩm dương–âm:\nAUC(u) =\n1\n|Pu||Nu|\nX"
+    },
+    {
+      "page": 31,
+      "text": "Bảng 5.1: Kết quảtrên tập kiểm thửvới một seed, tỷlệchia 80/20, K=10 và MF huấn luyện\n100 epoch.\nHệthống\nMô hình\nAUC\nNDCG@10\nRecall@10\nRecSys\nPopularity\n0.86811"
+    },
+    {
+      "page": 32,
+      "text": "Popularity\nUserKNN\nMF\n0\n0.1\n0.2\nNDCG@10\nRecSys\nCornac\nHình 5.1: NDCG@10 với cấu hình thực nghiệm đã nêu, lấy trực tiếp từJSON. Khi so sánh\nUserKNN, cần xét sựkh"
+    },
+    {
+      "page": 33,
+      "text": "của đồán tốt hơn nói chung.\nĐiểm Top-K rất thấp của Cornac chỉphản ánh cấu hình được đo trong lần chạy này. Muốn\nđưa ra kết luận rộng hơn, cần thửnhiều seed và "
+    },
+    {
+      "page": 34,
+      "text": "CHƯƠNG 6\nHạn chế, hướng phát triển và kết luận\n6.1. Hạn chếcủa thực nghiệm\n• Thực nghiệm chỉdùng một bộdữliệu và một seed chia tập. Chưa có kết quảtrung bình qu"
+    },
+    {
+      "page": 35,
+      "text": "Với MF, nên đối chiếu một vài bước cập nhật với kết quảtính tay, đặc biệt là việc dùng tham\nchiếu hay bản sao của véc-tơ khi cập nhật. Cơ chếdừng sớm dựa trên t"
+    },
+    {
+      "page": 36,
+      "text": "6.4. Kết luận\nĐồán xây dựng quy trình gợi ý gồm xửlý dữliệu, huấn luyện mô hình, tính độđo, tổchức\nđánh giá, xuất báo cáo và cung cấp dịch vụHTTP. Trách nhiệm đ"
+    },
+    {
+      "page": 37,
+      "text": "TÀI LIỆU THAM KHẢO\n[1]\nGroupLens Research. MovieLens 100K Dataset. url: https://grouplens.org/datasets/\nmovielens/100k/.\n[2]\nPreferred.AI. Cornac: A Comparative"
+    }
+  ]
+}

@@ -6,12 +6,20 @@ LaTeX source for the Design Document and Experimental Report.
 
 Requires pdfLaTeX and Biber (MiKTeX or TeX Live), plus LaTeX Workshop in VS Code.
 
-1. Open this `report` folder in VS Code.
-2. Open `main.tex` and press **Ctrl+Alt+B** to compile.
+1. Open the project root or this `report` folder in VS Code with LaTeX Workshop enabled.
+2. Open `main.tex` (English) or `main-vi.tex` (Vietnamese) and press **Ctrl+Alt+B** to compile.
 3. Press **Ctrl+Alt+V** to view the PDF.
 
-The PDF is saved at **`build/report.pdf`**. Copy this file to submit or share it.
+The PDFs are saved at **`build/main.pdf`** and **`build/main-vi.pdf`**, respectively.
+Copy the desired file to submit or share it. Each language has separate auxiliary files.
 After cloning, compile once before viewing. Generated files in `build/` are excluded from Git.
+
+The workspace settings use the MiKTeX executables installed on this Windows computer.
+If you move the project to another computer, adjust `latex-workshop.latex.tools`
+in the active `.vscode/settings.json` to match that computer's TeX installation.
+
+For the Vietnamese command-line build and `output/pdf/report-vi.pdf`, see
+[vi/README.md](vi/README.md).
 
 ## Source files
 

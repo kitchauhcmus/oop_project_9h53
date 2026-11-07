@@ -1,0 +1,81 @@
+\chapter{Phát biểu bài toán và kiến trúc hệ thống}
+\label{chap:architecture}
+
+\section{Mục tiêu, phạm vi và phân công nhóm}
+Hệ thống học từ các tương tác đánh giá phim và trả về gợi ý cho những người dùng
+đã biết. Mục tiêu chính của đồ án là xây dựng phần mềm có thể giải thích rõ
+trách nhiệm, giao diện và điểm mở rộng thông qua OOP. Tính mới về thuật toán và
+triển khai ở quy mô sản xuất nằm ngoài phạm vi thực nghiệm hiện tại. Phần cài đặt
+bao gồm ba mô hình gợi ý, ba độ đo xếp hạng và một dịch vụ FastAPI.
+
+\begin{table}[H]\centering
+\caption{Trách nhiệm chính được ghi nhận trong kho mã nguồn được cung cấp.}
+\begin{tabularx}{\linewidth}{l l >{\raggedright\arraybackslash}X}\toprule
+Thành viên & MSSV & Lĩnh vực phụ trách chính\\\midrule
+Nguyễn Xuân Hoàng & 25122021 & Trưởng nhóm và hệ thống gợi ý\\
+Nguyễn Châu Tuấn Kiệt & 25122026 & Tầng đánh giá\\
+Đặng Lê Hưng Thịnh & 25122042 & Tầng dữ liệu\\
+Ngô Phạm Hồng Thức & 25122044 & Các mô hình gợi ý\\\bottomrule
+\end{tabularx}
+\end{table}
+
+Các yêu cầu chức năng gồm nạp dữ liệu UIR/UIRT, chuẩn bị các tập dữ liệu,
+huấn luyện mô hình, tính AUC/NDCG/Recall, lưu và nạp mô hình, trả về gợi ý Top-K,
+ghi nhận phản hồi và xuất kết quả. Dữ liệu không hợp lệ, tham số không hợp lệ,
+định danh chưa biết và việc sử dụng mô hình trước khi huấn luyện phải tạo ra
+thông báo lỗi có ý nghĩa. Phần kiến trúc và mô tả lớp dưới đây trình bày cách
+cài đặt cùng các quyết định thiết kế của nhóm.
+
+\section{Kiến trúc thành phần}
+Hình~\ref{fig:architecture} là sơ đồ kiến trúc gốc được cung cấp trong lần chỉnh
+sửa này. Các mũi tên nét đứt biểu diễn quan hệ phụ thuộc hoặc lời gọi, không phải
+quan hệ kế thừa. Experiment điều phối việc so sánh ngoại tuyến, còn Serving
+điều chỉnh giao diện của mô hình đã huấn luyện để phục vụ các máy khách HTTP.
+
+\begin{figure}[!htbp]\centering
+\includegraphics[width=\linewidth,clip]{figures/diagrams/01-overall-architecture.pdf}
+\caption{Kiến trúc tổng thể của hệ thống.}
+\label{fig:architecture}
+\end{figure}
+
+Các gói dữ liệu quản lý tương tác và định danh. Các mô hình thực hiện việc học
+và tính điểm. Thành phần Evaluation quy định giao thức tính điểm và cách tổng
+hợp kết quả. Experiment so sánh nhiều mô hình, còn Serving chuyển đổi yêu cầu
+và phản hồi tại ranh giới HTTP. Các tiện ích dùng chung cung cấp trạng thái ngẫu
+nhiên, thao tác lập chỉ mục, bộ nhớ đệm và tải dữ liệu qua HTTPS có xác minh;
+mô-đun ngoại lệ định nghĩa các lỗi thuộc miền nghiệp vụ.
+
+Đây là một thư viện mô-đun, không phải hệ thống phân tầng hoàn toàn không có
+chu trình phụ thuộc: BaseMethod nhập Result từ gói experiment, trong khi
+Experiment gọi các phương thức đánh giá. Chuyển các kiểu kết quả dùng chung
+sang một mô-đun trung lập có thể giảm mức độ phụ thuộc này.
+
+\section{Quy trình ngoại tuyến và trực tuyến}
+Trong quy trình ngoại tuyến, mã khởi chạy nạp MovieLens, tạo RatioSplit,
+cung cấp các mô hình cùng độ đo và gọi Experiment.run(). Mọi mô hình đều sử
+dụng cùng các tập dữ liệu đã chuẩn bị. Kết quả được in ra và xuất thành
+JSON/TXT. Sau đó, bên gọi chủ động gọi model.save().
+
+Trong quy trình trực tuyến, cơ chế lifespan của FastAPI nạp mô hình đã lưu
+cùng tập huấn luyện của nó. GET /recommend chuyển tiếp đến recommend();
+POST /feedback nối thêm các hàng CSV; POST /evaluate xây dựng tập dữ liệu
+đích và gọi BaseMethod.eval(). Phản hồi không kích hoạt việc huấn luyện lại,
+và điểm cuối đánh giá chấm điểm mô hình đã được huấn luyện.
+
+\begin{table}[H]\centering
+\caption{Các hợp đồng giao diện chính.}
+\begin{tabularx}{\linewidth}{l >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X}\toprule
+Giao diện & Đầu vào & Đầu ra hoặc điều kiện\\\midrule
+Reader.read & Tệp, định dạng, ký tự phân cách & Các bộ tương tác thô\\
+Dataset.build & Tương tác và ánh xạ & Dataset với chỉ số nội bộ\\
+Model.fit & Tập huấn luyện và tập xác thực tùy chọn & Mô hình đã huấn luyện; trả về self\\
+Model.rank & Người dùng nội bộ và các ứng viên & Sản phẩm đã xếp hạng; điểm theo thứ tự ứng viên\\
+Metric.compute & Nhãn thực tế và dự đoán & Một điểm cho một người dùng\\
+BaseMethod.evaluate & Mô hình và danh sách độ đo & Bộ Result của tập kiểm thử/xác thực\\
+Experiment.run & Cấu hình thực nghiệm đã lưu & Kết quả, bảng, JSON/TXT\\\bottomrule
+\end{tabularx}
+\end{table}
+
+Mảng điểm do rank trả về tuân theo thứ tự ứng viên, không phải thứ tự xếp hạng
+đã sắp xếp. AUC sử dụng điểm được căn chỉnh với ID ứng viên; NDCG và Recall sử
+dụng các ID sản phẩm đã xếp hạng. Các mô hình mới phải giữ đúng sự phân biệt này.

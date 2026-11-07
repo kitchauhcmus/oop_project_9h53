@@ -1,0 +1,81 @@
+\chapter{Hạn chế, hướng phát triển và kết luận}
+
+\section{Hạn chế của thực nghiệm}
+\begin{itemize}
+\item Thực nghiệm chỉ dùng một bộ dữ liệu và một seed chia tập. Chưa có
+kết quả trung bình qua nhiều lần chạy, độ lệch chuẩn hay kiểm định ý nghĩa
+thống kê.
+\item Cấu hình lấy từ main.py và chưa được điều chỉnh trên tập xác thực.
+Vì vậy, chưa thể xem đây là cấu hình tối ưu của hệ thống nào trong hai
+hệ thống được so sánh.
+\item Hai cách cài đặt UserKNN tính điểm dự đoán khác nhau. Cần thay đổi
+và kiểm tra riêng từng thành phần trước khi xác định chênh lệch đến từ
+một lựa chọn thiết kế cụ thể.
+\item Lọc ID chưa biết làm giảm số trường hợp được kiểm thử. Các giá trị
+trung bình không bao gồm người dùng không có mẫu dương trong tập đích.
+\item Chia ngẫu nhiên từng tương tác chưa mô phỏng tình huống dùng dữ
+liệu quá khứ để dự đoán tương lai. Dấu thời gian được lưu lại nhưng không
+dùng để bảo đảm thứ tự thời gian giữa các tập.
+\item Các mẫu âm được xác định theo quy ước đánh giá. Thực nghiệm chưa
+đo độ đa dạng, tính mới, độ bao phủ, tính công bằng giữa các nhóm người
+dùng hay hiệu quả khi người dùng sử dụng dịch vụ trực tuyến.
+\end{itemize}
+
+\section{Hạn chế kỹ thuật và các ưu tiên}
+UserKNN sử dụng ma trận đặc; AUC tạo trực tiếp các cặp điểm dương--âm;
+quá trình xếp hạng tính điểm rồi sắp xếp toàn bộ danh sách sản phẩm.
+Các cách làm này đáp ứng được quy mô thử nghiệm nhỏ, nhưng chưa đủ cơ
+sở để khẳng định hệ thống có thể phục vụ hàng triệu người dùng. Những
+hướng cải thiện gồm tính láng giềng trên cấu trúc dữ liệu thưa, tối ưu
+cách tính AUC và đo bộ nhớ, độ trễ khi tăng kích thước dữ liệu.
+
+Với MF, nên đối chiếu một vài bước cập nhật với kết quả tính tay, đặc
+biệt là việc dùng tham chiếu hay bản sao của véc-tơ khi cập nhật. Cơ chế
+dừng sớm dựa trên tập xác thực cũng cần được bổ sung. Mọi thay đổi thuật
+toán đều cần kiểm thử và chạy lại thực nghiệm; số liệu trong báo cáo
+được đo trên phiên bản dùng cho lần chạy đã nêu.
+
+Với các ánh xạ và mảng công khai của Dataset, cần quy định rõ việc không
+được sửa sau khi tạo, hoặc xóa bộ đệm cũ khi dữ liệu thay đổi. Có thể
+thống nhất hệ phân cấp ngoại lệ và đưa các kiểu Result dùng chung vào
+một mô-đun riêng. Bộ nạp tệp cục bộ cũng cần quy định rõ cách xử lý tương
+tác trùng lặp, ký tự phân cách và dòng tiêu đề.
+
+Để triển khai rộng hơn, Serving cần có xác thực truy cập, quản lý phiên
+bản mô hình và đồng bộ dữ liệu phản hồi giữa các worker. Khóa trong một
+tiến trình không thay thế được giao dịch cơ sở dữ liệu hay ngăn các tiến
+trình khác truy cập đồng thời. Tệp pickle phải đến từ nguồn đáng tin cậy.
+API đánh giá sử dụng phản hồi được gửi kèm yêu cầu hoặc đã lưu trong quá
+trình vận hành. Chương trình gọi phải bảo đảm dữ liệu này độc lập với tập
+huấn luyện; gọi API đánh giá chưa đồng nghĩa với việc có một thực nghiệm
+ngoại tuyến trên tập kiểm thử được tách riêng.
+
+\section{Hướng phát triển và cách đánh giá}
+Các thực nghiệm tiếp theo nên xác định trước phạm vi tìm kiếm siêu tham
+số, lựa chọn cấu hình trên tập xác thực và báo cáo kết quả với nhiều seed.
+Cần bổ sung cách chia theo thời gian để đánh giá sát hơn tình huống sử
+dụng thực tế. Bên cạnh điểm trung bình theo người dùng, nên báo cáo độ
+bao phủ người dùng, sản phẩm và số trường hợp bị lọc bỏ. Khi so sánh KNN,
+cần kiểm tra riêng cách tính độ tương đồng, chọn láng giềng, trừ trung
+bình và chuẩn hóa điểm; tên thuật toán giống nhau chưa bảo đảm cách
+tính giống nhau.
+
+Về kiến trúc, có thể cho phép truyền mô hình và đối tượng lưu trữ phản
+hồi vào dịch vụ, xuất đầy đủ thông tin cấu hình thực nghiệm và quy định
+đối tượng nào được phép sửa Dataset. Khi mở rộng, cần giữ nhất quán cách
+dùng ID gốc, chỉ số nội bộ và quy ước trả về mảng điểm theo thứ tự ứng
+viên đầu vào.
+
+\section{Kết luận}
+Đồ án xây dựng quy trình gợi ý gồm xử lý dữ liệu, huấn luyện mô hình,
+tính độ đo, tổ chức đánh giá, xuất báo cáo và cung cấp dịch vụ HTTP.
+Trách nhiệm được phân chia rõ giữa các thành phần. Giao diện trừu tượng,
+kế thừa và đa hình giúp nhiều thuật toán sử dụng chung quy trình, trong
+khi cách phối hợp các đối tượng cho phép cấu hình linh hoạt và kiểm thử
+từng thành phần độc lập.
+
+Kết quả kiểm thử và phép so sánh độc lập với Cornac trên cùng dữ liệu
+là cơ sở kiểm chứng cho phiên bản được báo cáo. Kết quả của mô hình cơ
+sở, KNN và MF cần được nhìn nhận theo từng độ đo. Báo cáo giới hạn kết
+luận trong phạm vi một seed và chỉ rõ những khác biệt giữa các cách
+cài đặt, tránh khái quát vượt quá dữ liệu thực nghiệm hiện có.

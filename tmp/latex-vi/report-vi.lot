@@ -1,0 +1,16 @@
+\addvspace {10\p@ }
+\contentsline {table}{\numberline {1.1}{\ignorespaces Phân công thành viên theo thông tin trong kho mã nguồn.}}{9}{table.caption.10}%
+\contentsline {table}{\numberline {1.2}{\ignorespaces Đầu vào, đầu ra và quy ước của các giao diện chính.}}{11}{table.caption.12}%
+\addvspace {10\p@ }
+\contentsline {table}{\numberline {2.1}{\ignorespaces Chức năng của các API.}}{17}{table.caption.18}%
+\addvspace {10\p@ }
+\contentsline {table}{\numberline {3.1}{\ignorespaces Cách áp dụng các nguyên lý OOP trong đồ án.}}{18}{table.3.1}%
+\contentsline {table}{\numberline {3.2}{\ignorespaces Các nội dung được kiểm tra trong bộ kiểm thử.}}{22}{table.caption.19}%
+\addvspace {10\p@ }
+\contentsline {table}{\numberline {4.1}{\ignorespaces Số lượt đánh giá ở từng mức điểm trong tệp đầu vào.}}{24}{table.caption.20}%
+\contentsline {table}{\numberline {4.2}{\ignorespaces Số tương tác trước và sau khi lọc định danh chưa biết.}}{25}{table.caption.21}%
+\contentsline {table}{\numberline {4.3}{\ignorespaces Cấu hình mô hình, đánh giá và môi trường sử dụng trong thực nghiệm.}}{27}{table.caption.22}%
+\addvspace {10\p@ }
+\contentsline {table}{\numberline {5.1}{\ignorespaces Kết quả trên tập kiểm thử với một seed, tỷ lệ chia 80/20, K=10 và MF huấn luyện 100 epoch.}}{30}{table.caption.23}%
+\contentsline {table}{\numberline {5.2}{\ignorespaces Thời gian huấn luyện và đánh giá do từng hệ thống ghi nhận, đơn vị giây.}}{30}{table.caption.24}%
+\addvspace {10\p@ }

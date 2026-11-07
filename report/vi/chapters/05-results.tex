@@ -1,0 +1,150 @@
+\chapter{Độ đo đánh giá, kết quả và so sánh với Cornac}
+\label{chap:results}
+
+\section{Định nghĩa độ đo và cách tổng hợp}
+Với người dùng $u$, gọi $P_u$ là tập sản phẩm được xem là mẫu dương trong
+tập cần đánh giá, $N_u$ là tập sản phẩm được dùng làm mẫu âm theo quy tắc
+đánh giá và $L_u^K$ là danh sách K sản phẩm có điểm dự đoán cao nhất.
+Ở cả ba độ đo, giá trị hợp lệ càng cao thì kết quả càng tốt.
+
+\subsection{Recall@K}
+\begin{equation}
+\operatorname{Recall@K}(u)=\frac{|P_u\cap L_u^K|}{|P_u|}.
+\end{equation}
+Recall đo tỷ lệ sản phẩm dương xuất hiện trong danh sách gợi ý của người
+dùng. Ví dụ, mô hình xếp các sản phẩm theo thứ tự A,B,C,D,E,
+trong đó A,C,E là mẫu dương. Với K=3, danh sách Top-3 chứa hai mẫu dương
+là A và C, nên Recall@3 bằng $2/3\approx0.6667$.
+
+\subsection{NDCG@K}
+Thực nghiệm dùng mức độ liên quan nhị phân: mẫu dương có giá trị 1, các
+sản phẩm còn lại có giá trị 0. Gọi $rel_{u,j}$ là mức độ liên quan của
+sản phẩm ở vị trí $j$, ta có:
+\begin{align}
+\operatorname{DCG@K}(u)&=\sum_{j=1}^{\min(K,|L_u|)}
+\frac{2^{rel_{u,j}}-1}{\log_2(j+1)},\\
+\operatorname{NDCG@K}(u)&=\frac{\operatorname{DCG@K}(u)}{\operatorname{IDCG@K}(u)}.
+\end{align}
+IDCG là DCG của danh sách lý tưởng, trong đó các mẫu dương đứng đầu.
+Ở ví dụ trên, DCG@3 bằng 1.5, IDCG@3 xấp xỉ 2.1309 và NDCG@3 xấp xỉ
+0.7039. Do điểm đóng góp giảm theo vị trí, NDCG đánh giá cao danh sách
+đưa các sản phẩm liên quan lên những vị trí đầu.
+
+\subsection{AUC và cách xử lý điểm bằng nhau}
+Với điểm dự đoán $s(u,i)$, AUC trong mã nguồn được tính bằng cách so sánh
+từng cặp sản phẩm dương--âm:
+\begin{equation}
+\operatorname{AUC}(u)=\frac{1}{|P_u||N_u|}
+\sum_{i\in P_u}\sum_{j\in N_u}\mathbb{I}[s(u,i)>s(u,j)].
+\end{equation}
+Một cặp được cộng điểm khi sản phẩm dương có điểm dự đoán cao hơn sản
+phẩm âm. Trong các cách cài đặt dùng ở lần chạy này, hai sản phẩm bằng
+điểm đóng góp 0, thay vì 0.5. Tiếp tục ví dụ trên, giả sử điểm giảm dần
+theo A,B,C,D,E và không có điểm bằng nhau; các mẫu âm là B,D. Có ba trong
+sáu cặp thỏa điều kiện, nên AUC bằng 0.5. AUC xét toàn bộ ứng viên đủ
+điều kiện, không chỉ các sản phẩm trong Top-K.
+
+\subsection{Trung bình theo người dùng và giá trị không xác định}
+ranking\_eval tính từng độ đo cho mỗi người dùng đủ điều kiện, sau đó lấy
+trung bình với trọng số bằng nhau. Như vậy, mỗi người dùng đóng góp như
+nhau vào kết quả, thay vì gộp tất cả tương tác để tính một lần. Người dùng
+không có mẫu dương hợp lệ trong tập đích được bỏ qua. AUC có thể nhận NaN
+khi thiếu mẫu dương hoặc mẫu âm để so sánh; nếu một giá trị được tính là
+NaN, trung bình cũng có thể nhận NaN. Khi xuất JSON, giá trị không xác
+định được ghi thành null, không đổi thành số không. Trong thực nghiệm
+này, cả ba độ đo đều được tính trên cùng 918 người dùng.
+
+\section{Kết quả đo được}
+Bảng~\ref{tab:benchmark} lấy số liệu từ tệp JSON của lần chạy ngày 4 tháng 11
+năm 2026. Sau khi xác nhận hai bên dùng cùng dữ liệu, mỗi thư viện tự huấn
+luyện và đánh giá các mô hình của mình. Chương trình so sánh được viết riêng,
+không thay đổi logic của đồ án. Cornac được cài riêng để đối chiếu, không
+phải thành phần trong quy trình chạy của đồ án~\cite{cornac}.
+
+\begin{table}[H]\centering\small
+\caption{Kết quả trên tập kiểm thử với một seed, tỷ lệ chia 80/20, K=10 và MF huấn luyện 100 epoch.}
+\label{tab:benchmark}
+\begin{tabular}{llrrr}\toprule
+Hệ thống & Mô hình & AUC & NDCG@10 & Recall@10\\\midrule
+\BenchmarkScoreRows
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[H]\centering\small
+\caption{Thời gian huấn luyện và đánh giá do từng hệ thống ghi nhận, đơn vị giây.}
+\begin{tabular}{llrr}\toprule
+Hệ thống & Mô hình & Huấn luyện & Kiểm thử\\\midrule
+\BenchmarkTimeRows
+\bottomrule
+\end{tabular}
+\end{table}
+
+Các giá trị độ đo trong bảng được làm tròn đến sáu chữ số thập phân; tệp
+JSON đi kèm giữ đầy đủ độ chính xác. Hệ thống của đồ án dùng time.time()
+để ghi thời gian huấn luyện và đánh giá; chương trình so sánh còn dùng
+perf\_counter để đo tổng thời gian của lời gọi. Thời gian chạy phụ thuộc
+vào phần cứng và tải hệ thống, nên một lần đo chưa đủ để kết luận về độ
+ổn định hay so sánh hiệu năng trên các nền tảng khác nhau.
+
+\begin{figure}[H]\centering
+\begin{tikzpicture}
+\begin{axis}[
+ ybar,bar width=13pt,width=0.95\linewidth,height=6.2cm,
+ ymin=0,ymax=0.27,ylabel={NDCG@10},
+ symbolic x coords={Popularity,UserKNN,MF},xtick=data,
+ enlarge x limits=0.25,legend style={at={(0.5,1.02)},anchor=south,legend columns=2,column sep=8pt},
+ ymajorgrids=true,grid style={gray!20}]
+\addplot[fill=central_blue,draw=central_blue] coordinates {\NativeNdcgCoordinates};
+\addplot[fill=docs_gray,draw=docs_gray] coordinates {\CornacNdcgCoordinates};
+\legend{RecSys,Cornac}
+\end{axis}
+\end{tikzpicture}
+\caption{NDCG@10 với cấu hình thực nghiệm đã nêu, lấy trực tiếp từ JSON.
+Khi so sánh UserKNN, cần xét sự khác nhau trong cách tính điểm dự đoán.}
+\end{figure}
+
+\section{Thảo luận}
+\subsection{Đối chiếu mô hình cơ sở và quy trình đánh giá}
+Popularity của đồ án và MostPop của Cornac cho kết quả trùng khớp trên cả
+ba độ đo trong ngưỡng sai số kiểm tra $10^{-12}$. Kết quả này là cơ sở để
+nhận định rằng cách chia tập, ánh xạ ID, xếp hạng của mô hình cơ sở và
+cách tính độ đo nhất quán trong lần chạy này. Tuy nhiên, chưa thể từ đó
+kết luận hai hệ thống tương đương với mọi thuật toán và mọi dữ liệu đầu vào.
+
+Popularity đạt AUC cao hơn UserKNN của đồ án, nhưng UserKNN lại đạt
+NDCG@10 và Recall@10 cao hơn. Kết quả này phù hợp với đặc điểm của các
+độ đo: AUC xét mọi cặp dương--âm, còn các độ đo Top-K tập trung vào phần
+đầu danh sách. Vì vậy, mô hình được đánh giá tốt hơn có thể thay đổi
+tùy tiêu chí sử dụng.
+
+\subsection{Hai cách cài đặt UserKNN}
+UserKNN của đồ án đạt NDCG@10 xấp xỉ 0.2264 và Recall@10 xấp xỉ 0.1868,
+cao hơn Cornac UserKNN trong cấu hình đã nêu. Tuy nhiên, hai bên không
+dùng cùng công thức dự đoán, dù cùng k và cùng lựa chọn cosine. Phần
+dự đoán từ điểm đánh giá của Cornac có trừ trung bình và áp dụng cách
+tính điểm riêng; đồ án lấy trung bình có trọng số của điểm gốc trên một
+tập láng giềng cố định cho mỗi người dùng. Vì vậy, kết quả này chưa đủ
+để kết luận cách cài đặt của đồ án tốt hơn nói chung.
+
+Điểm Top-K rất thấp của Cornac chỉ phản ánh cấu hình được đo trong lần
+chạy này. Muốn đưa ra kết luận rộng hơn, cần thử nhiều seed và các cách
+chuẩn hóa, chọn láng giềng khác nhau. Trong thực nghiệm được báo cáo,
+nhóm giữ nguyên siêu tham số sau khi xem kết quả kiểm thử, không điều
+chỉnh để tăng điểm trong bảng so sánh.
+
+\subsection{Hai cách cài đặt phân rã ma trận}
+MF của đồ án đạt AUC khoảng 0.7128, thấp hơn mức khoảng 0.7183 của Cornac MF;
+NDCG@10 và Recall@10 cũng thấp hơn một chút. Sau 100 epoch, cả hai cách
+cài đặt MF đều chưa vượt Popularity trên ba độ đo trong lần chạy này.
+MF được huấn luyện để dự đoán điểm đánh giá, nên mục tiêu học không trực
+tiếp tối ưu danh sách Top-K. Tăng số epoch cũng không bảo đảm cải thiện
+chất lượng xếp hạng.
+
+Cách khởi tạo, bộ sinh số ngẫu nhiên, độ chính xác số học và thứ tự cập
+nhật đều có thể góp phần tạo ra chênh lệch. Báo cáo chưa có thực nghiệm
+thay đổi riêng từng yếu tố để xác định nguyên nhân chính. Về thời gian,
+MF của đồ án huấn luyện lâu hơn Cornac trong lần chạy này. Vòng lặp Python
+và phần tính toán số đã tối ưu có chi phí thực thi khác nhau đáng kể;
+tuy nhiên, thời gian chạy không cho biết thuật toán đã được cài đặt
+đúng hay chưa.

@@ -1,0 +1,71 @@
+\chapter{Phát biểu bài toán và kiến trúc hệ thống}
+\label{chap:architecture}
+
+\section{Mục tiêu, phạm vi và phân công nhóm}
+Hệ thống sử dụng dữ liệu đánh giá phim để học sở thích và đưa ra gợi ý cho
+những người dùng đã có trong tập huấn luyện. Đồ án tập trung vào việc vận dụng
+phương pháp lập trình hướng đối tượng (OOP) để phân chia trách nhiệm giữa các thành phần,
+xác định giao diện chung và tạo điều kiện mở rộng hệ thống. Phạm vi đồ án gồm
+ba mô hình gợi ý, ba độ đo xếp hạng và triển khai hệ thống qua FastAPI.
+
+\begin{table}[H]\centering
+\caption{Phân công thành viên theo thông tin trong kho mã nguồn.}
+\begin{tabularx}{\linewidth}{l l >{\raggedright\arraybackslash}X}\toprule
+Thành viên & MSSV & Lĩnh vực phụ trách chính\\\midrule
+Nguyễn Xuân Hoàng & 25122021 & Trưởng nhóm và triển khai hệ thống\\
+Nguyễn Châu Tuấn Kiệt & 25122026 & Tầng đánh giá\\
+Đặng Lê Hưng Thịnh & 25122042 & Tầng dữ liệu\\
+Ngô Phạm Hồng Thức & 25122044 & Các mô hình gợi ý\\\bottomrule
+\end{tabularx}
+\end{table}
+
+Hệ thống cần hỗ trợ đọc dữ liệu UIR/UIRT, chuẩn bị các tập dữ liệu, huấn luyện,
+tính AUC/NDCG/Recall, lưu và nạp mô hình, đề xuất Top-K sản phẩm, ghi nhận phản
+hồi và xuất kết quả. Khi dữ liệu hoặc tham số không hợp lệ, ID chưa được ghi
+nhận, hoặc mô hình chưa được huấn luyện, hệ thống phải báo lỗi rõ ràng.
+Các phần tiếp theo trình bày kiến trúc, thiết kế lớp và những lựa chọn của nhóm
+để đáp ứng các yêu cầu này.
+
+\section{Kiến trúc hệ thống}
+Hình~\ref{fig:architecture} trình bày kiến trúc tổng thể mà nhóm thiết kế. 
+Mũi tên nét đứt thể hiện quan hệ phụ thuộc hoặc lời gọi giữa các
+thành phần. Experiment điều phối việc so sánh mô hình trên dữ liệu có
+sẵn; Serving cung cấp các chức năng của mô hình đã huấn luyện thông qua HTTP.
+
+\begin{figure}[!htbp]\centering
+\includegraphics[width=\linewidth,clip]{figures/diagrams/01-overall-architecture.pdf}
+\caption{Kiến trúc tổng thể của hệ thống.}
+\label{fig:architecture}
+\end{figure}
+
+Data cung cấp hàm phục vụ cho việc xử lý dữ liệu, Datasets chuẩn bị nguồn dữ liệu,
+thông tin để đọc và xử lý dữ liệu được tải xuống. Models là các mô hình học từ dữ liệu và
+tính điểm đánh giá dự đoán (cách tính ở Metrics). Evaluation Method quy định cách đánh giá và tổng hợp kết quả,
+còn Experiment tổ chức việc so sánh nhiều mô hình. Serving tiếp nhận yêu cầu
+HTTP, gọi chức năng tương ứng rồi định dạng phản hồi.  Ngoài ra còn Utils cung cấp hàm 
+sinh số ngẫu nhiên, lập chỉ mục, lưu bộ nhớ đệm và giúp tải dữ liệu.
+Các loại lỗi riêng được định nghĩa trong Exceptions.
+
+\section{Quy trình xây dựng, đánh giá mô hình và triển khai hệ thống}
+Ở quá trình xây dựng và đánh giá mô hình, chương trình nạp MovieLens, tạo RatioSplit, truyền
+danh sách mô hình và độ đo rồi gọi Experiment.run(). Các mô hình được đánh
+giá trên cùng các tập dữ liệu. Kết quả được hiển thị và xuất ra JSON/TXT;
+việc lưu mô hình được thực hiện riêng bằng lời gọi model.save().
+
+Khi đến quá trình triển khai hệ thống, cơ chế lifespan của FastAPI nạp mô hình đã
+lưu cùng tập huấn luyện đi kèm. GET /recommend gọi recommend(); POST /feedback
+ghi thêm phản hồi vào tệp CSV; POST /evaluate tạo tập dữ liệu cần đánh giá rồi
+gọi BaseMethod.eval().
+\begin{table}[H]\centering
+\caption{Đầu vào, đầu ra và quy ước của các phương thức chính.}
+\begin{tabularx}{\linewidth}{l >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X}\toprule
+Phương thức & Đầu vào & Đầu ra\\\midrule
+Reader.read & Tệp, định dạng, ký tự phân cách & Danh sách các thông tin UIR/UIRT định dạng tuple\\
+Dataset.build & Danh sách thông tin dưới định dạng UIR/UIRT & Dataset object với cài đặt phục vụ xử lý thông tin riêng\\
+Model.fit & Tập training và tập xác thực & Mô hình đã huấn luyện\\
+Model.rank & Chỉ số người dùng và các sản phẩm ứng viên & Danh sách đã xếp hạng; điểm theo thứ tự ứng viên đầu vào\\
+Metric.compute & Giá trị thực tế và dự đoán & Giá trị độ đo cho một người dùng\\
+BaseMethod.evaluate & Mô hình và danh sách độ đo & Các đối tượng Result cho tập test/validation\\
+Experiment.run & Dữ liệu, cách đánh giá, danh sách mô hình và độ đo thực hiện & ExperimentResult và hiển thị kết quả đánh giá dưới dạng bảng và được lưu bằng file JSON/TXT\\\bottomrule
+\end{tabularx}
+\end{table}

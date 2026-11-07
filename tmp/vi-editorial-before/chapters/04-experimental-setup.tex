@@ -1,0 +1,110 @@
+\chapter{Bộ dữ liệu, thuật toán và thiết lập thực nghiệm}
+\label{chap:setup}
+
+\section{MovieLens 100K và tiền xử lý}
+Thực nghiệm sử dụng tệp u.data của MovieLens 100K~\cite{movielens}. Đếm trực
+tiếp cho kết quả 100,000 tương tác, 943 người dùng và 1,682 phim, với điểm đánh
+giá nguyên từ 1 đến 5. Reader nạp các hàng UIRT phân cách bằng tab. Dấu thời
+gian được giữ lại nhưng không dùng để chia tập theo trình tự thời gian.
+Không sử dụng thông tin nhân khẩu học, thể loại hoặc đặc trưng nội dung.
+Các mã băm SHA256 của bộ dữ liệu và các tập đã chia được cung cấp cùng phép đo.
+
+\begin{table}[H]\centering
+\caption{Tần suất điểm đánh giá đo từ tệp đầu vào.}
+\begin{tabular}{rrrrr}\toprule
+Điểm 1 & Điểm 2 & Điểm 3 & Điểm 4 & Điểm 5\\\midrule
+6110 & 11370 & 27145 & 34174 & 21201\\\bottomrule
+\end{tabular}
+\end{table}
+
+Điểm đánh giá không được nhị phân hóa trước khi huấn luyện. Ngưỡng 4 chỉ xác
+định các mẫu dương khi đánh giá. RatioSplit kiểm tra cặp người dùng--sản phẩm
+trùng lặp trước khi chia tập, và dữ liệu đầu vào vượt qua bước kiểm tra này.
+Tập huấn luyện thiết lập các ánh xạ; các tập dữ liệu tạo ra bởi hai framework
+được kiểm tra để bảo đảm giống nhau.
+
+\section{Giao thức chia tập và tính công bằng khi so sánh}
+Cấu hình tuân theo main.py: chia huấn luyện/kiểm thử 80/20, seed chia tập 123,
+ngưỡng dương 4, ngưỡng cắt 10, lọc định danh chưa biết và không có tập xác thực
+trong chương trình so sánh này. Một phép hoán vị dữ liệu thô xác định các hàng
+được cung cấp cho cả hai hệ thống. Mã thực nghiệm dừng nếu ánh xạ, tương tác
+hoặc dấu thời gian khác nhau.
+
+\begin{table}[H]\centering
+\caption{Số tương tác trước và sau khi lọc định danh chưa biết.}\label{tab:split}
+\begin{tabular}{lrr}\toprule
+Tập dữ liệu & Trước khi lọc & Sau khi lọc\\\midrule
+Huấn luyện & 80000 & 80000\\
+Kiểm thử & 20000 & 19971\\
+Xác thực & 0 & 0\\\bottomrule
+\end{tabular}
+\end{table}
+
+Tập huấn luyện có 943 người dùng và 1,656 sản phẩm. Việc lọc loại bỏ 29 tương
+tác kiểm thử nằm ngoài không gian định danh huấn luyện. Trong 943 người dùng,
+918 người có sản phẩm dương hợp lệ ở tập kiểm thử và đóng góp vào từng độ đo.
+25 người dùng còn lại không đóng góp vào giá trị trung bình. Vì vậy, các điểm
+số mô tả những trường hợp thực thể đã biết đủ điều kiện, thay vì hiệu quả
+trong tình huống khởi đầu lạnh.
+
+Mọi sản phẩm đủ điều kiện đều được xét, không lấy mẫu âm. Các mẫu dương ở tập
+đích được giữ lại, còn mẫu dương huấn luyện bị loại khỏi các ứng viên âm.
+Sản phẩm được đánh giá thấp trong tập huấn luyện vẫn có thể là mẫu âm.
+Siêu tham số không được điều chỉnh dựa trên điểm kiểm thử. Do lần chạy không
+có tập xác thực, báo cáo không khẳng định đã tối ưu siêu tham số dựa trên
+tập xác thực.
+
+\section{Các phương pháp gợi ý}
+\subsection{Popularity}
+Gọi $n_i$ là số tương tác huấn luyện của sản phẩm $i$. Đồ án chuẩn hóa số đếm
+như sau:
+\begin{equation}
+s(i)=\frac{n_i}{\max(1,\max_j n_j)}.
+\end{equation}
+Điểm không phụ thuộc vào người dùng. Mô hình cơ sở ít tốn kém này giúp kiểm
+tra quy trình xử lý và thể hiện ảnh hưởng của độ phổ biến sản phẩm.
+
+\subsection{KNN dựa trên người dùng}
+Theo phương pháp lọc cộng tác dựa trên láng giềng người dùng, đồ án so sánh
+các hàng của ma trận điểm đánh giá $R$ bằng độ tương đồng cosine:
+\begin{equation}
+s_{uv}=\frac{R_u\cdot R_v}{\|R_u\|\|R_v\|},\qquad s_{uu}=0.
+\end{equation}
+Với $k$ láng giềng có độ tương đồng cao nhất, đồ án dự đoán:
+\begin{equation}
+\hat r_{ui}=\frac{\sum_{v\in N_k(u)}s_{uv}R_{vi}}
+{\sum_{v\in N_k(u)}|s_{uv}|+10^{-8}}.
+\end{equation}
+Các láng giềng đã chọn được dùng lại cho mọi sản phẩm, và các ô chưa quan sát
+được có giá trị bằng không. Mô hình của đồ án không trừ trung bình khỏi điểm
+đánh giá. Cornac UserKNN sử dụng cùng k và cấu hình cosine, nhưng phần dự đoán
+điểm đánh giá tường minh của nó có trừ trung bình và dùng cách chuẩn hóa điểm
+khác. Vì vậy, thực nghiệm so sánh các cách cài đặt, thay vì kiểm tra tính tương
+đương số học của những công thức giống hệt nhau.
+
+\subsection{Phân rã ma trận}
+Bộ dự đoán kết hợp các nhân tố tiềm ẩn với độ lệch người dùng và sản phẩm:
+\begin{equation}
+\hat r_{ui}=\mu+b_u+b_i+p_u^\top q_i.
+\end{equation}
+Với $e_{ui}=r_{ui}-\hat r_{ui}$, SGD có điều chuẩn cập nhật các độ lệch và
+véc-tơ từ sai số dự đoán. Thứ tự tương tác được xáo trộn ở mỗi epoch.
+Đồ án sử dụng véc-tơ float32. P được cập nhật trước Q, và pu tham chiếu đến
+một hàng của P; vì vậy cần xét thứ tự cập nhật thực tế khi so sánh các cách
+cài đặt. Cùng một seed không làm cho default\_rng của đồ án và cơ chế khởi
+tạo của Cornac sinh ra các giá trị giống hệt nhau.
+
+\section{Cấu hình và môi trường}
+\begin{table}[H]\centering\small
+\caption{Cấu hình mô hình, đánh giá và môi trường chạy đã công bố.}
+\begin{tabularx}{\linewidth}{l >{\raggedright\arraybackslash}X}\toprule
+Thành phần & Cấu hình\\\midrule
+MF (cả hai) & 10 nhân tố; 100 epoch/vòng lặp; tốc độ học 0.01; điều chuẩn 0.02; bật độ lệch; seed 42\\
+KNN của đồ án & 10 láng giềng; cosine; điểm đánh giá không trừ trung bình\\
+KNN của Cornac & k=10; cosine; mean\_centered=False; weighting=None; seed 42\\
+Mô hình cơ sở & Tần suất tương tác trong tập huấn luyện\\
+Đánh giá & AUC, NDCG@10, Recall@10; ngưỡng 4; seed chia tập 123\\
+Môi trường chạy & Python 3.12.14; NumPy 2.5.4; SciPy 1.18.1; Cornac 3.0.1; Windows 11\\
+Luồng & Một luồng Cornac; OPENBLAS, OMP và MKL được giới hạn ở một luồng\\\bottomrule
+\end{tabularx}
+\end{table}
