@@ -85,22 +85,25 @@ The predictor combines latent factors with user and item biases:
 \end{equation}
 For $e_{ui}=r_{ui}-\hat r_{ui}$, regularized SGD updates biases and vectors
 from the prediction error. Interaction order is shuffled each epoch.
-The project uses float32 vectors. P is updated before Q, and pu references a
-row of P; actual update order must therefore be considered when comparing
-implementations. The same seed does not make the project's default\_rng and
-Cornac's initialization generate identical values.
+The project uses float32 vectors and pu=P[u].copy(), so both factor updates
+use the factor values before the update. Initialization differs: the project
+uses default\_rng with standard deviation 0.1, while Cornac uses RandomState
+with standard deviation 0.01. The project shuffles each epoch; Cornac's CPU
+loop traverses the supplied interaction order. Equal seeds do not make these
+training procedures identical.
 
 \section{Configuration and Environment}
 \begin{table}[H]\centering\small
 \caption{Declared model, evaluation, and runtime configuration.}
 \begin{tabularx}{\linewidth}{l >{\raggedright\arraybackslash}X}\toprule
 Component & Configuration\\\midrule
-MF (both) & 10 factors; 100 epochs/iterations; learning rate 0.01; regularization 0.02; bias enabled; seed 42\\
+MF (both) & 10 factors; 100 epochs/iterations; learning rate 0.01; regularization 0.02; bias enabled; seed 42; early stopping disabled\\
 Project KNN & 10 neighbours; cosine; uncentered ratings\\
 Cornac KNN & k=10; cosine; mean\_centered=False; weighting=None; seed 42\\
 Baselines & Training interaction frequencies\\
 Evaluation & AUC, NDCG@10, Recall@10; threshold 4; split seed 123\\
-Runtime & Python 3.12.14; NumPy 2.5.4; SciPy 1.18.1; Cornac 3.0.1; Windows 11\\
-Threads & One Cornac thread; OPENBLAS, OMP, and MKL limited to one thread\\\bottomrule
+Runtime & Python \BenchmarkPython{}; NumPy \BenchmarkNumpy{}; SciPy \BenchmarkScipy{}; Cornac \BenchmarkCornac{}; Windows 11\\
+Hardware and threads & Not fully recorded in the archived 4 November benchmark\\
+Repetitions & One recorded result per model\\\bottomrule
 \end{tabularx}
 \end{table}

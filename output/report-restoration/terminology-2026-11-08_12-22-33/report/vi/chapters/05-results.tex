@@ -1,0 +1,173 @@
+\chapter{Độ đo đánh giá, kết quả và so sánh với Cornac}
+\label{chap:results}
+
+\section{Định nghĩa độ đo và cách tổng hợp}
+Với người dùng $u$, gọi $P_u$ là tập sản phẩm được xem là mẫu dương trong
+tập cần đánh giá, $N_u$ là tập sản phẩm được dùng làm mẫu âm theo quy tắc
+đánh giá và $L_u^K$ là danh sách K sản phẩm có điểm dự đoán cao nhất.
+Ở cả ba độ đo, giá trị hợp lệ càng cao thì kết quả càng tốt.
+
+\subsection{Recall@K}
+\begin{equation}
+\operatorname{Recall@K}(u)=\frac{|P_u\cap L_u^K|}{|P_u|}.
+\end{equation}
+Recall đo tỷ lệ sản phẩm dương xuất hiện trong danh sách gợi ý của người
+dùng. Ví dụ, mô hình xếp các sản phẩm theo thứ tự A,B,C,D,E,
+trong đó A,C,E là mẫu dương. Với K=3, danh sách Top-3 chứa hai mẫu dương
+là A và C, nên Recall@3 bằng $2/3\approx0.6667$.
+
+\subsection{NDCG@K}
+Thực nghiệm dùng mức độ liên quan nhị phân: mẫu dương có giá trị 1, các
+sản phẩm còn lại có giá trị 0. Gọi $rel_{u,j}$ là mức độ liên quan của
+sản phẩm ở vị trí $j$, ta có:
+\begin{align}
+\operatorname{DCG@K}(u)&=\sum_{j=1}^{\min(K,|L_u|)}
+\frac{2^{rel_{u,j}}-1}{\log_2(j+1)},\\
+\operatorname{NDCG@K}(u)&=\frac{\operatorname{DCG@K}(u)}{\operatorname{IDCG@K}(u)}.
+\end{align}
+IDCG là DCG của danh sách lý tưởng, trong đó các mẫu dương đứng đầu.
+Ở ví dụ trên, DCG@3 bằng 1.5, IDCG@3 xấp xỉ 2.1309 và NDCG@3 xấp xỉ
+0.7039. Do điểm đóng góp giảm theo vị trí, NDCG đánh giá cao danh sách
+đưa các sản phẩm liên quan lên những vị trí đầu.
+
+\subsection{AUC và cách xử lý điểm bằng nhau}
+Với điểm dự đoán $s(u,i)$, AUC trong mã nguồn được tính bằng cách so sánh
+từng cặp sản phẩm dương--âm:
+\begin{equation}
+\operatorname{AUC}(u)=\frac{1}{|P_u||N_u|}
+\sum_{i\in P_u}\sum_{j\in N_u}\mathbb{I}[s(u,i)>s(u,j)].
+\end{equation}
+Một cặp được cộng điểm khi sản phẩm dương có điểm dự đoán cao hơn sản
+phẩm âm. Trong các cách cài đặt dùng ở lần chạy này, hai sản phẩm bằng
+điểm đóng góp 0, thay vì 0.5. Tiếp tục ví dụ trên, giả sử điểm giảm dần
+theo A,B,C,D,E và không có điểm bằng nhau; các mẫu âm là B,D. Có ba trong
+sáu cặp thỏa điều kiện, nên AUC bằng 0.5. AUC xét toàn bộ ứng viên đủ
+điều kiện, không chỉ các sản phẩm trong Top-K.
+
+\subsection{Trung bình theo người dùng và giá trị không xác định}
+ranking\_eval tính từng độ đo cho mỗi người dùng đủ điều kiện, sau đó lấy
+trung bình với trọng số bằng nhau. Như vậy, mỗi người dùng đóng góp như
+nhau vào kết quả, thay vì gộp tất cả tương tác để tính một lần. Người dùng
+không có mẫu dương hợp lệ trong tập đích được bỏ qua. AUC có thể nhận NaN
+khi thiếu mẫu dương hoặc mẫu âm để so sánh; nếu một giá trị được tính là
+NaN, trung bình cũng có thể nhận NaN. Khi xuất JSON, giá trị không xác
+định được ghi thành null, không đổi thành số không. Trong thực nghiệm
+này, cả ba độ đo đều được tính trên cùng \BenchmarkEligibleUsers{} người dùng.
+
+\section{Kết quả đo được}
+Bảng~\ref{tab:benchmark} lấy số liệu từ tệp JSON của lần chạy \BenchmarkDateVi{}.
+Sau khi xác nhận hai bên dùng cùng dữ liệu, mỗi thư viện tự huấn
+luyện và đánh giá các mô hình của mình. Chương trình so sánh được viết riêng,
+không thay đổi logic của đồ án. Cornac được cài riêng để đối chiếu, không
+phải thành phần trong quy trình chạy của đồ án~\cite{cornac}.
+\begin{table}[H]\centering\small
+\caption{Kết quả với cấu hình trong Bảng~\ref{tab:configuration}.}
+\label{tab:benchmark}
+\begin{tabular}{llrrr}\toprule
+Hệ thống & Mô hình & AUC & NDCG@10 & Recall@10\\\midrule
+\BenchmarkScoreRows
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[H]\centering\small
+\caption{Thời gian huấn luyện và đánh giá do từng hệ thống ghi nhận, đơn vị giây.}
+\begin{tabular}{llrr}\toprule
+Hệ thống & Mô hình & Huấn luyện & Kiểm thử\\\midrule
+\BenchmarkTimeRows
+\bottomrule
+\end{tabular}
+\end{table}
+
+Các giá trị độ đo trong bảng được làm tròn đến sáu chữ số thập phân; tệp
+JSON đi kèm giữ đầy đủ độ chính xác. Hệ thống của đồ án dùng time.time()
+để ghi thời gian huấn luyện và đánh giá; chương trình so sánh còn dùng
+perf\_counter để đo tổng thời gian của lời gọi evaluate(). Thời gian này
+không bao gồm import thư viện, chuẩn bị dữ liệu và kiểm tra chéo sau huấn luyện.
+Thời gian chạy phụ thuộc
+vào phần cứng và tải hệ thống, nên một lần đo chưa đủ để kết luận về độ
+ổn định hay so sánh hiệu năng trên các nền tảng khác nhau.
+
+\begin{figure}[H]\centering
+\begin{tikzpicture}
+\begin{axis}[
+ ybar,bar width=11pt,width=0.94\linewidth,height=6cm,
+ ymin=0,ymax=1,ylabel={Giá trị độ đo},
+ symbolic x coords={AUC,NDCG,Recall},xtick=data,
+ xticklabels={AUC,NDCG@10,Recall@10},enlarge x limits=0.22,
+ legend style={at={(0.5,1.04)},anchor=south,legend columns=2,font=\small},
+ ymajorgrids=true,grid style={gray!20}]
+\addplot[fill=central_blue,draw=black] coordinates {\ComparisonNativeKNNMetrics};
+\addplot[fill=central_blue!25,draw=black] coordinates {\ComparisonCornacKNNMetrics};
+\addplot[fill=orange!80,draw=black] coordinates {\ComparisonNativeMFMetrics};
+\addplot[fill=orange!25,draw=black] coordinates {\ComparisonCornacMFMetrics};
+\legend{RecSys UserKNN,Cornac UserKNN,RecSys MF,Cornac MF}
+\end{axis}
+\end{tikzpicture}
+\caption{So sánh AUC, NDCG@10 và Recall@10 của UserKNN và MF.}
+\label{fig:knn-mf-metrics}
+\end{figure}
+
+\begin{figure}[H]\centering
+\begin{tikzpicture}
+\begin{axis}[
+ ybar,bar width=15pt,width=0.94\linewidth,height=6cm,
+ ymode=log,log origin y=infty,ymin=0.01,ymax=1000,
+ ylabel={Thời gian (giây, thang log)},
+ symbolic x coords={Train,Test},xtick=data,
+ xticklabels={Huấn luyện,Kiểm thử},enlarge x limits=0.5,
+ legend style={at={(0.5,1.04)},anchor=south,legend columns=2,font=\small},
+ ymajorgrids=true,grid style={gray!20}]
+\addplot[fill=central_blue,draw=black] coordinates {\ComparisonNativeKNNTime};
+\addplot[fill=central_blue!25,draw=black] coordinates {\ComparisonCornacKNNTime};
+\addplot[fill=orange!80,draw=black] coordinates {\ComparisonNativeMFTime};
+\addplot[fill=orange!25,draw=black] coordinates {\ComparisonCornacMFTime};
+\legend{RecSys UserKNN,Cornac UserKNN,RecSys MF,Cornac MF}
+\end{axis}
+\end{tikzpicture}
+\caption{So sánh thời gian huấn luyện và kiểm thử của UserKNN và MF. \\ Trục thời gian dùng thang log vì chênh lệch lớn.}
+\label{fig:knn-mf-time}
+\end{figure}
+
+\section{Thảo luận}
+
+Popularity của đồ án và MostPop của Cornac cho kết quả trùng khớp trên cả
+ba độ đo. Hai mô hình cơ sở có thời gian huấn luyện thấp, nhưng thời gian
+kiểm thử vẫn cần được xét riêng. Phần dưới tập trung phân tích chất lượng
+xếp hạng và thời gian chạy của UserKNN và MF.
+
+\subsection{Hai cách cài đặt UserKNN}
+UserKNN của đồ án đạt NDCG@10 bằng \BenchmarkNativeKNNNdcg{} và Recall@10
+bằng \BenchmarkNativeKNNRecall{}, cao hơn Cornac trong cấu hình đã nêu.
+Hai bên khác cách tính cosine, chọn láng giềng và chuẩn hóa điểm như
+trình bày ở Mục~\ref{sec:userknn-setup}; các khác biệt này có thể góp phần
+tạo ra chênh lệch kết quả.
+Kết quả này phù hợp với đặc điểm tính điểm của UserKNN mà nhóm triển khai, khi mà
+mô hình dùng cùng một nhóm láng giềng cho mọi sản phẩm và cùng một mẫu
+số chuẩn hóa đối với mỗi người dùng. Vì vậy, thứ tự gợi ý phụ thuộc
+vào tổng điểm đánh giá có trọng số mà các sản phẩm nhận được từ nhóm
+láng giềng. Những phim được nhiều người trong nhóm đánh giá cao có xu
+hướng đứng đầu danh sách. Recall@10 đo tỷ lệ phim liên quan được tìm
+thấy trong 10 vị trí đầu, còn NDCG@10 đánh giá thêm vị trí xuất hiện của
+các phim đó. Do đó, nếu những phim được nhóm láng giềng cùng đánh giá
+cao cũng là các phim liên quan trong tập kiểm thử, cách tính này có thể
+mang lại kết quả Top-10 tốt. Mẫu số chung không tự làm tăng độ đo;
+cần thay đổi riêng từng thành phần để xác định mức ảnh hưởng đến chênh lệch với Cornac.
+\subsection{Hai cách cài đặt phân rã ma trận}
+MF của đồ án đạt AUC \BenchmarkNativeMFAuc{}, NDCG@10 \BenchmarkNativeMFNdcg{}
+và Recall@10 \BenchmarkNativeMFRecall{}. Cornac lần lượt đạt
+\BenchmarkCornacMFAuc{}, \BenchmarkCornacMFNdcg{} và \BenchmarkCornacMFRecall{}.
+Cả ba độ đo của đồ án đều thấp hơn Cornac trong
+lần chạy này. Sự khác nhau này có thể là vì khác biệt về bộ sinh số ngẫu nhiên,
+độ lệch chuẩn khởi tạo và thứ tự cập nhật biến của cả hai cách triển khai.
+
+Thời gian huấn luyện của đồ án là \BenchmarkNativeMFTrain{} giây, so với
+\BenchmarkCornacMFTrain{} giây của Cornac, chênh khoảng
+\BenchmarkMFTrainingRatio{} lần trong phép đo hiện tại. Cả hai dùng CPU
+và cùng số epoch. Đồ án thực hiện 8 triệu cập nhật tương tác trong vòng
+lặp Python, với nhiều phép tính NumPy nhỏ; Cornac thực hiện cập nhật trong
+vòng lặp Cython đã biên dịch. Khác biệt về cách thực thi là một yếu tố
+giải thích chênh lệch thời gian, nhưng phép đo tổng thời gian chưa tách
+riêng chi phí của từng thao tác. Để cải thiện, có thể giảm cấp phát mảng
+tạm và xem xét biên dịch vòng SGD, sau đó đo lại với cùng số epoch,
+cấu hình và dữ liệu.

@@ -160,5 +160,48 @@
     "access_dates_removed": true,
     "metadata_verified_against": "Official MovieLens dataset page and Cornac repository",
     "selection": "Only the original MovieLens 100K and Cornac entries retained at user request."
+  },
+  "historical_manifest_note": "Original report provenance is retained in the original fields. Use latest_benchmark for the replacement benchmark.",
+  "latest_benchmark": {
+    "run_timestamp": "2026-11-08T01:32:23.447938+07:00",
+    "artifact_directory": "output/benchmarks/2026-11-08_01-32-07",
+    "dataset_sha256": "06416e597f82b7342361e41163890c81036900f418ad91315590814211dca490",
+    "environment": {
+      "python": "3.14.5",
+      "platform": "Windows-11-10.0.26200-SP0",
+      "numpy": "2.5.4",
+      "scipy": "1.18.1",
+      "cornac": "3.0.1"
+    },
+    "checks": {
+      "dataset_equality": true,
+      "popularity_metrics_equal": true,
+      "all_models_same_score_evaluators_equal": true,
+      "absolute_tolerance": 1e-12
+    },
+    "source_unchanged_during_run": true
+  },
+  "current_vietnamese_pdf": {
+    "path": "output/pdf/report-vi.pdf",
+    "selected_benchmark": "2026-11-04",
+    "score_values_checked": 18,
+    "timing_values_checked": 12,
+    "pages": 43,
+    "undefined_references": false,
+    "layout_warnings": false,
+    "benchmark_result_pages": [
+      37
+    ],
+    "pdf_sha256": "696c5475deb4586225ed0bfd643e3aa1ab038201881bb9f7b0acd136a53928d0",
+    "latest_benchmark_preserved": "2026-11-08",
+    "appendix_in_pdf": false,
+    "appendix_note": "The appendix is disabled in main-vi.tex and retained as a separate source file.",
+    "chart_values_checked": 20,
+    "comparison_table_values_checked": 20
+  },
+  "report_selected_benchmark": {
+    "date": "2026-11-04",
+    "json": "report/evidence/benchmark-legacy.json",
+    "latest_benchmark_not_overwritten": true
   }
 }

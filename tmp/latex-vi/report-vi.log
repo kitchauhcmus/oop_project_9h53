@@ -1,4 +1,4 @@
-This is pdfTeX, Version 3.141592653-2.6-1.40.28 (MiKTeX 25.12) (preloaded format=pdflatex 2026.10.30)  7 NOV 2026 10:29
+This is pdfTeX, Version 3.141592653-2.6-1.40.28 (MiKTeX 25.12) (preloaded format=pdflatex 2026.10.30)  8 NOV 2026 13:04
 entering extended mode
  restricted \write18 enabled.
  file:line:error style messages enabled.
@@ -1734,8 +1734,8 @@ Package: needspace 2025/03/13 v1.3e reserve vertical space
 Package csquotes Info: Checking for multilingual support...
 Package csquotes Info: ... none found.
 Package translations Info: No language package found. I am going to use `englis
-h' as default language. on input line 22.
-LaTeX Font Info:    Trying to load font information for T5+lmr on input line 22
+h' as default language. on input line 23.
+LaTeX Font Info:    Trying to load font information for T5+lmr on input line 23
 .
  (C:\Users\PC\AppData\Local\Programs\MiKTeX\tex/latex/lm\t5lmr.fd
 File: t5lmr.fd 2015/05/01 v1.6.1 Font defs for Latin Modern
@@ -1743,26 +1743,26 @@ File: t5lmr.fd 2015/05/01 v1.6.1 Font defs for Latin Modern
 (C:\Users\PC\PycharmProjects\oop_project_9h53\tmp\latex-vi\report-vi.aux)
 \openout1 = `report-vi.aux'.
 
-LaTeX Font Info:    Checking defaults for OML/cmm/m/it on input line 22.
-LaTeX Font Info:    ... okay on input line 22.
-LaTeX Font Info:    Checking defaults for OMS/cmsy/m/n on input line 22.
-LaTeX Font Info:    ... okay on input line 22.
-LaTeX Font Info:    Checking defaults for OT1/cmr/m/n on input line 22.
-LaTeX Font Info:    ... okay on input line 22.
-LaTeX Font Info:    Checking defaults for T1/cmr/m/n on input line 22.
-LaTeX Font Info:    ... okay on input line 22.
-LaTeX Font Info:    Checking defaults for TS1/cmr/m/n on input line 22.
-LaTeX Font Info:    ... okay on input line 22.
-LaTeX Font Info:    Checking defaults for OMX/cmex/m/n on input line 22.
-LaTeX Font Info:    ... okay on input line 22.
-LaTeX Font Info:    Checking defaults for U/cmr/m/n on input line 22.
-LaTeX Font Info:    ... okay on input line 22.
-LaTeX Font Info:    Checking defaults for T5/cmr/m/n on input line 22.
-LaTeX Font Info:    ... okay on input line 22.
-LaTeX Font Info:    Checking defaults for PD1/pdf/m/n on input line 22.
-LaTeX Font Info:    ... okay on input line 22.
-LaTeX Font Info:    Checking defaults for PU/pdf/m/n on input line 22.
-LaTeX Font Info:    ... okay on input line 22.
+LaTeX Font Info:    Checking defaults for OML/cmm/m/it on input line 23.
+LaTeX Font Info:    ... okay on input line 23.
+LaTeX Font Info:    Checking defaults for OMS/cmsy/m/n on input line 23.
+LaTeX Font Info:    ... okay on input line 23.
+LaTeX Font Info:    Checking defaults for OT1/cmr/m/n on input line 23.
+LaTeX Font Info:    ... okay on input line 23.
+LaTeX Font Info:    Checking defaults for T1/cmr/m/n on input line 23.
+LaTeX Font Info:    ... okay on input line 23.
+LaTeX Font Info:    Checking defaults for TS1/cmr/m/n on input line 23.
+LaTeX Font Info:    ... okay on input line 23.
+LaTeX Font Info:    Checking defaults for OMX/cmex/m/n on input line 23.
+LaTeX Font Info:    ... okay on input line 23.
+LaTeX Font Info:    Checking defaults for U/cmr/m/n on input line 23.
+LaTeX Font Info:    ... okay on input line 23.
+LaTeX Font Info:    Checking defaults for T5/cmr/m/n on input line 23.
+LaTeX Font Info:    ... okay on input line 23.
+LaTeX Font Info:    Checking defaults for PD1/pdf/m/n on input line 23.
+LaTeX Font Info:    ... okay on input line 23.
+LaTeX Font Info:    Checking defaults for PU/pdf/m/n on input line 23.
+LaTeX Font Info:    ... okay on input line 23.
 
 (C:\Users\PC\AppData\Local\Programs\MiKTeX\tex/context/base/mkii\supp-pdf.mkii
 [Loading MPS to PDF converter (version 2006.09.02).]
@@ -1821,13 +1821,13 @@ File: epstopdf-sys.cfg 2021/03/18 v2.0 Configuration of epstopdf for MiKTeX
 * \@reversemarginfalse
 * (1in=72.27pt=25.4mm, 1cm=28.453pt)
 
-LaTeX Info: Redefining \microtypecontext on input line 22.
-Package microtype Info: Applying patch `item' on input line 22.
-Package microtype Info: Applying patch `toc' on input line 22.
-Package microtype Info: Applying patch `eqnum' on input line 22.
-Package microtype Info: Applying patch `footnote' on input line 22.
-Package microtype Info: Applying patch `verbatim' on input line 22.
-LaTeX Info: Redefining \microtypesetup on input line 22.
+LaTeX Info: Redefining \microtypecontext on input line 23.
+Package microtype Info: Applying patch `item' on input line 23.
+Package microtype Info: Applying patch `toc' on input line 23.
+Package microtype Info: Applying patch `eqnum' on input line 23.
+Package microtype Info: Applying patch `footnote' on input line 23.
+Package microtype Info: Applying patch `verbatim' on input line 23.
+LaTeX Info: Redefining \microtypesetup on input line 23.
 Package microtype Info: Generating PDF output.
 Package microtype Info: Character protrusion enabled (level 2).
 Package microtype Info: Using default protrusion set `alltext'.
@@ -1863,11 +1863,11 @@ Package csquotes Warning: No space factor codes for 'T5' encoding.
 
 
 Package csquotes Warning: No space factor codes for 'T5' encoding.
-(csquotes)                Punctuation tracker may fail on input line 74.
+(csquotes)                Punctuation tracker may fail on input line 73.
 
 )
-Package biblatex Info: Reference section=0 on input line 22.
-Package biblatex Info: Reference segment=0 on input line 22.
+Package biblatex Info: Reference section=0 on input line 23.
+Package biblatex Info: Reference segment=0 on input line 23.
 
 (C:\Users\PC\AppData\Local\Programs\MiKTeX\tex/latex/translations/dicts\transla
 tions-basic-dictionary-english.trsl
@@ -1875,7 +1875,7 @@ File: translations-basic-dictionary-english.trsl (english translation file `tra
 nslations-basic-dictionary')
 )
 Package translations Info: loading dictionary `translations-basic-dictionary' f
-or `english'. on input line 22.
+or `english'. on input line 23.
 Package caption Info: Begin \AtBeginDocument code.
 Package caption Info: hyperref package is loaded.
 Package caption Info: listings package is loaded.
@@ -1885,43 +1885,48 @@ Package pgfplots notification 'compat/show suggested version=true': document ha
 s been generated with the most recent feature set (\pgfplotsset{compat=1.18}).
 
 \c@lstlisting=\count573
-Package hyperref Info: Link coloring ON on input line 22.
+Package hyperref Info: Link coloring ON on input line 23.
 (C:\Users\PC\PycharmProjects\oop_project_9h53\tmp\latex-vi\report-vi.out)
 (C:\Users\PC\PycharmProjects\oop_project_9h53\tmp\latex-vi\report-vi.out)
 \@outlinefile=\write6
 \openout6 = `report-vi.out'.
 
+<logos/hcmus.png, id=194, 64.07271pt x 51.392pt>
+File: logos/hcmus.png Graphic file (type png)
+<use logos/hcmus.png>
+Package pdftex.def Info: logos/hcmus.png  used on input line 24.
+(pdftex.def)             Requested size: 170.71652pt x 136.95108pt.
 LaTeX Font Info:    Trying to load font information for OT1+lmr on input line 2
-3.
+4.
 
 (C:\Users\PC\AppData\Local\Programs\MiKTeX\tex/latex/lm\ot1lmr.fd
 File: ot1lmr.fd 2015/05/01 v1.6.1 Font defs for Latin Modern
 )
 LaTeX Font Info:    Trying to load font information for OML+lmm on input line 2
-3.
+4.
 
 (C:\Users\PC\AppData\Local\Programs\MiKTeX\tex/latex/lm\omllmm.fd
 File: omllmm.fd 2015/05/01 v1.6.1 Font defs for Latin Modern
 )
 LaTeX Font Info:    Trying to load font information for OMS+lmsy on input line 
-23.
+24.
 
 (C:\Users\PC\AppData\Local\Programs\MiKTeX\tex/latex/lm\omslmsy.fd
 File: omslmsy.fd 2015/05/01 v1.6.1 Font defs for Latin Modern
 )
 LaTeX Font Info:    Trying to load font information for OMX+lmex on input line 
-23.
+24.
 
 (C:\Users\PC\AppData\Local\Programs\MiKTeX\tex/latex/lm\omxlmex.fd
 File: omxlmex.fd 2015/05/01 v1.6.1 Font defs for Latin Modern
 )
 LaTeX Font Info:    External font `lmex10' loaded for size
-(Font)              <12> on input line 23.
+(Font)              <12> on input line 24.
 LaTeX Font Info:    External font `lmex10' loaded for size
-(Font)              <8> on input line 23.
+(Font)              <8> on input line 24.
 LaTeX Font Info:    External font `lmex10' loaded for size
-(Font)              <6> on input line 23.
-LaTeX Font Info:    Trying to load font information for U+msa on input line 23.
+(Font)              <6> on input line 24.
+LaTeX Font Info:    Trying to load font information for U+msa on input line 24.
 
 
 (C:\Users\PC\AppData\Local\Programs\MiKTeX\tex/latex/amsfonts\umsa.fd
@@ -1930,7 +1935,7 @@ File: umsa.fd 2013/01/14 v3.01 AMS symbols A
 (C:\Users\PC\AppData\Local\Programs\MiKTeX\tex/latex/microtype\mt-msa.cfg
 File: mt-msa.cfg 2006/02/04 v1.1 microtype config. file: AMS symbols (a) (RS)
 )
-LaTeX Font Info:    Trying to load font information for U+msb on input line 23.
+LaTeX Font Info:    Trying to load font information for U+msb on input line 24.
 
 
 (C:\Users\PC\AppData\Local\Programs\MiKTeX\tex/latex/amsfonts\umsb.fd
@@ -1939,7 +1944,7 @@ File: umsb.fd 2013/01/14 v3.01 AMS symbols B
 (C:\Users\PC\AppData\Local\Programs\MiKTeX\tex/latex/microtype\mt-msb.cfg
 File: mt-msb.cfg 2005/06/01 v1.0 microtype config. file: AMS symbols (b) (RS)
 )
-LaTeX Font Info:    Trying to load font information for U+rsfs on input line 23
+LaTeX Font Info:    Trying to load font information for U+rsfs on input line 24
 .
 
 (C:\Users\PC\AppData\Local\Programs\MiKTeX\tex/latex/jknappen\ursfs.fd
@@ -1948,13 +1953,16 @@ File: ursfs.fd 1998/03/24 rsfs font definition file (jk)
 [1
 
 {C:/Users/PC/AppData/Local/MiKTeX/fonts/map/pdftex/pdftex.map}{C:/Users/PC/AppD
-ata/Local/Programs/MiKTeX/fonts/enc/dvips/lm/lm-t5.enc}]
-(C:\Users\PC\PycharmProjects\oop_project_9h53\tmp\latex-vi\report-vi.toc
+ata/Local/Programs/MiKTeX/fonts/enc/dvips/lm/lm-t5.enc} <./logos/hcmus.png
+
+pdfTeX warning: pdflatex.exe (file ./logos/hcmus.png): large interlaced PNG mig
+ht cause out of memory (use non-interlaced PNG to fix this)
+>] (C:\Users\PC\PycharmProjects\oop_project_9h53\tmp\latex-vi\report-vi.toc
 pdfTeX warning (ext4): destination with the same identifier (name{page.1}) has 
 been already used, duplicate ignored
 <to be read again> 
                    \relax 
-l.25 ...ết lập thực nghiệm}{24}{chapter.4}
+l.25 ...ết lập thực nghiệm}{30}{chapter.4}
                                                   % [1
 
 
@@ -2002,39 +2010,39 @@ File: pgflibraryarrows.meta.code.tex 2025-08-29 v3.1.11a (3.1.11a)
 (C:\Users\PC\AppData\Local\Programs\MiKTeX\tex/generic/pgf/frontendlayer/tikz/l
 ibraries\tikzlibrarypositioning.code.tex
 File: tikzlibrarypositioning.code.tex 2025-08-29 v3.1.11a (3.1.11a)
-) (evidence/results.tex) [7
+) (evidence/results.tex
+(evidence/benchmark-info.tex)) [7
 
 ] [8
 
-]
-(vi/chapters/01-architecture.tex
+] (vi/chapters/01-architecture.tex
 Ch\uhorn \ohorn ng 1.
+[9
 
+]
 
 pdfTeX warning: pdflatex.exe (file ./figures/diagrams/01-overall-architecture.p
 df): PDF inclusion: found PDF version <1.7>, but at most version <1.5> allowed
-<figures/diagrams/01-overall-architecture.pdf, id=339, 651.50763pt x 280.9733pt
+<figures/diagrams/01-overall-architecture.pdf, id=334, 651.50763pt x 280.9733pt
 >
 File: figures/diagrams/01-overall-architecture.pdf Graphic file (type pdf)
 <use figures/diagrams/01-overall-architecture.pdf>
 Package pdftex.def Info: figures/diagrams/01-overall-architecture.pdf  used on 
-input line 38.
+input line 43.
 (pdftex.def)             Requested size: 486.25761pt x 209.70477pt.
-[9
-
-] [10 <./figures/diagrams/01-overall-architecture.pdf>])
+[10 <./figures/diagrams/01-overall-architecture.pdf>])
 (vi/chapters/02-class-design.tex [11]
 Ch\uhorn \ohorn ng 2.
 
 
 pdfTeX warning: pdflatex.exe (file ./figures/diagrams/02-data-and-ingestion.pdf
 ): PDF inclusion: found PDF version <1.7>, but at most version <1.5> allowed
-<figures/diagrams/02-data-and-ingestion.pdf, id=405, 671.84747pt x 212.72905pt>
+<figures/diagrams/02-data-and-ingestion.pdf, id=400, 671.84747pt x 212.72905pt>
 
 File: figures/diagrams/02-data-and-ingestion.pdf Graphic file (type pdf)
 <use figures/diagrams/02-data-and-ingestion.pdf>
 Package pdftex.def Info: figures/diagrams/02-data-and-ingestion.pdf  used on in
-put line 14.
+put line 19.
 (pdftex.def)             Requested size: 486.25761pt x 153.96329pt.
 [12
 
@@ -2042,53 +2050,66 @@ put line 14.
 
 pdfTeX warning: pdflatex.exe (file ./figures/diagrams/03-recommender-classes.pd
 f): PDF inclusion: found PDF version <1.7>, but at most version <1.5> allowed
-<figures/diagrams/03-recommender-classes.pdf, id=474, 675.11543pt x 249.65862pt
+<figures/diagrams/03-recommender-classes.pdf, id=470, 675.11543pt x 249.65862pt
 >
 File: figures/diagrams/03-recommender-classes.pdf Graphic file (type pdf)
 <use figures/diagrams/03-recommender-classes.pdf>
 Package pdftex.def Info: figures/diagrams/03-recommender-classes.pdf  used on i
-nput line 45.
+nput line 61.
 (pdftex.def)             Requested size: 486.25761pt x 179.82262pt.
+LaTeX Font Info:    Trying to load font information for T5+lmtt on input line 6
+9.
+(C:\Users\PC\AppData\Local\Programs\MiKTeX\tex/latex/lm\t5lmtt.fd
+File: t5lmtt.fd 2015/05/01 v1.6.1 Font defs for Latin Modern
+)
+LaTeX Font Info:    Font shape `T5/lmtt/bx/n' in size <12> not available
+(Font)              Font shape `T5/lmtt/b/n' tried instead on input line 69.
+
+
+Package microtype Warning: I cannot find a protrusion list for font
+(microtype)                `T5/lmtt/b/n/12'. Switching off
+(microtype)                protrusion for this font on input line 69.
+
 [13 <./figures/diagrams/03-recommender-classes.pdf>]
 
 pdfTeX warning: pdflatex.exe (file ./figures/diagrams/04-evaluation-and-experim
 ent.pdf): PDF inclusion: found PDF version <1.7>, but at most version <1.5> all
 owed
-<figures/diagrams/04-evaluation-and-experiment.pdf, id=537, 670.84741pt x 284.1
+<figures/diagrams/04-evaluation-and-experiment.pdf, id=535, 670.84741pt x 284.1
 9499pt>
 File: figures/diagrams/04-evaluation-and-experiment.pdf Graphic file (type pdf)
 
 <use figures/diagrams/04-evaluation-and-experiment.pdf>
 Package pdftex.def Info: figures/diagrams/04-evaluation-and-experiment.pdf  use
-d on input line 70.
+d on input line 102.
 (pdftex.def)             Requested size: 486.25761pt x 205.99489pt.
-[14 <./figures/diagrams/04-evaluation-and-experiment.pdf>]
+[14] [15 <./figures/diagrams/04-evaluation-and-experiment.pdf>] [16] [17]
 
 pdfTeX warning: pdflatex.exe (file ./figures/diagrams/05-experiment-sequence.pd
 f): PDF inclusion: found PDF version <1.7>, but at most version <1.5> allowed
-<figures/diagrams/05-experiment-sequence.pdf, id=601, 658.73428pt x 295.9741pt>
+<figures/diagrams/05-experiment-sequence.pdf, id=611, 658.73428pt x 295.9741pt>
 
 File: figures/diagrams/05-experiment-sequence.pdf Graphic file (type pdf)
 <use figures/diagrams/05-experiment-sequence.pdf>
 Package pdftex.def Info: figures/diagrams/05-experiment-sequence.pdf  used on i
-nput line 111.
+nput line 205.
 (pdftex.def)             Requested size: 486.25761pt x 218.47997pt.
-[15 <./figures/diagrams/05-experiment-sequence.pdf>]
+[18]
 
 pdfTeX warning: pdflatex.exe (file ./figures/diagrams/06-serving-design.pdf): P
 DF inclusion: found PDF version <1.7>, but at most version <1.5> allowed
-<figures/diagrams/06-serving-design.pdf, id=655, 670.42487pt x 312.4977pt>
+<figures/diagrams/06-serving-design.pdf, id=625, 670.42487pt x 312.4977pt>
 File: figures/diagrams/06-serving-design.pdf Graphic file (type pdf)
 <use figures/diagrams/06-serving-design.pdf>
 Package pdftex.def Info: figures/diagrams/06-serving-design.pdf  used on input 
-line 132.
+line 217.
 (pdftex.def)             Requested size: 486.25761pt x 226.65755pt.
-[16 <./figures/diagrams/06-serving-design.pdf>])
-(vi/chapters/03-oop-decisions.tex [17]
+[19 <./figures/diagrams/05-experiment-sequence.pdf>] [20 <./figures/diagrams/06
+-serving-design.pdf>]) (vi/chapters/03-oop-decisions.tex [21]
 Ch\uhorn \ohorn ng 3.
-[18
+[22
 
-] [19] [20] [21]) [22] [23
+] [23] [24] [25] [26] [27]) [28] [29
 
 ] (vi/chapters/04-experimental-setup.tex
 Ch\uhorn \ohorn ng 4.
@@ -2096,52 +2117,53 @@ Ch\uhorn \ohorn ng 4.
 Package csquotes Warning: No space factor codes for 'T5' encoding.
 (csquotes)                Punctuation tracker may fail on input line 5.
 
-[24
+[30
 
-] [25]) (vi/chapters/05-results.tex [26{C:/Users/PC/AppData/Local/Programs/MiKT
+] [31]) (vi/chapters/05-results.tex [32{C:/Users/PC/AppData/Local/Programs/MiKT
 eX/fonts/enc/dvips/lm/lm-mathsy.enc}{C:/Users/PC/AppData/Local/Programs/MiKTeX/
-fonts/enc/dvips/lm/lm-mathex.enc}] [27]
+fonts/enc/dvips/lm/lm-mathex.enc}] [33]
 Ch\uhorn \ohorn ng 5.
-[28
+[34
 
 ]
 
 Package csquotes Warning: No space factor codes for 'T5' encoding.
-(csquotes)                Punctuation tracker may fail on input line 63.
+(csquotes)                Punctuation tracker may fail on input line 62.
 
-[29]
-Package pgfplots info on input line 98: Using 'lua backend=false' for axis: x c
-oord trafo unsupported.
- [30] [31]) (vi/chapters/06-limitations.tex [32]
-Ch\uhorn \ohorn ng 6.
-LaTeX Font Info:    Trying to load font information for TS1+lmr on input line 5
-.
-(C:\Users\PC\AppData\Local\Programs\MiKTeX\tex/latex/lm\ts1lmr.fd
-File: ts1lmr.fd 2015/05/01 v1.6.1 Font defs for Latin Modern
-) [33
-
-{C:/Users/PC/AppData/Local/Programs/MiKTeX/fonts/enc/dvips/lm/lm-ts1.enc}] [34]
-))
 [35]
+Package pgfplots info on input line 99: Using 'lua backend=false' for axis: x c
+oord trafo unsupported.
+ [36]
+Package pgfplots info on input line 120: Using 'lua backend=false' for axis: ym
+ode=log unsupported (yet).
+Package pgfplots info on input line 120: Using 'lua backend=false' for axis: x 
+coord trafo unsupported.
+ [37]) (vi/chapters/06-limitations.tex [38]
+Ch\uhorn \ohorn ng 6.
+[39
+
+]
+LaTeX Font Info:    Trying to load font information for TS1+lmr on input line 6
+0.
+ (C:\Users\PC\AppData\Local\Programs\MiKTeX\tex/latex/lm\ts1lmr.fd
+File: ts1lmr.fd 2015/05/01 v1.6.1 Font defs for Latin Modern
+)
+[40{C:/Users/PC/AppData/Local/Programs/MiKTeX/fonts/enc/dvips/lm/lm-ts1.enc}]))
+[41]
 
 Package csquotes Warning: No space factor codes for 'T5' encoding.
-(csquotes)                Punctuation tracker may fail on input line 32.
+(csquotes)                Punctuation tracker may fail on input line 35.
 
-LaTeX Font Info:    Trying to load font information for T5+lmtt on input line 3
-2.
-(C:\Users\PC\AppData\Local\Programs\MiKTeX\tex/latex/lm\t5lmtt.fd
-File: t5lmtt.fd 2015/05/01 v1.6.1 Font defs for Latin Modern
-)
 
 Package microtype Warning: I cannot find a protrusion list for font
 (microtype)                `T5/lmtt/m/n/12'. Switching off
-(microtype)                protrusion for this font on input line 32.
+(microtype)                protrusion for this font on input line 35.
 
-[36
+[42
 
 
 ]
-runsystem(latexminted cleantemp  --timestamp 20261107102909 E65A0188D9F2565BC57
+runsystem(latexminted cleantemp  --timestamp 20261108130404 E65A0188D9F2565BC57
 7F436AED27A88)...disabled (restricted).
 
  (C:\Users\PC\PycharmProjects\oop_project_9h53\tmp\latex-vi\report-vi.aux)
@@ -2150,37 +2172,40 @@ LaTeX2e <2025-11-01>
 L3 programming layer <2025-12-24>
  ***********
 Package rerunfilecheck Info: File `report-vi.out' has not changed.
-(rerunfilecheck)             Checksum: D4B2E6B79F4D499A0E844F89C504CE48;10897.
+(rerunfilecheck)             Checksum: E9038376075E767CD993D2CFBE66C698;10329.
 Package logreq Info: Writing requests to 'report-vi.run.xml'.
 \openout1 = `report-vi.run.xml'.
 
  ) 
 Here is how much of TeX's memory you used:
- 59116 strings out of 467871
- 1371970 string characters out of 5419827
- 2381629 words of memory out of 5000000
- 86835 multiletter control sequences out of 15000+600000
- 717130 words of font info for 185 fonts, out of 8000000 for 9000
+ 59198 strings out of 467871
+ 1373944 string characters out of 5419827
+ 2391567 words of memory out of 5000000
+ 86935 multiletter control sequences out of 15000+600000
+ 716527 words of font info for 171 fonts, out of 8000000 for 9000
  1141 hyphenation exceptions out of 8191
- 123i,19n,121p,1202b,2318s stack positions out of 10000i,1000n,20000p,200000b,200000s
+ 123i,19n,121p,1202b,2320s stack positions out of 10000i,1000n,20000p,200000b,200000s
 <C:/Users/PC/AppData/Local/Programs/MiKTeX/fonts/type1/public/lm/lmbx12.pfb><
 C:/Users/PC/AppData/Local/Programs/MiKTeX/fonts/type1/public/lm/lmcsc10.pfb><C:
 /Users/PC/AppData/Local/Programs/MiKTeX/fonts/type1/public/lm/lmex10.pfb><C:/Us
-ers/PC/AppData/Local/Programs/MiKTeX/fonts/type1/public/lm/lmmi12.pfb><C:/Users
-/PC/AppData/Local/Programs/MiKTeX/fonts/type1/public/lm/lmmi6.pfb><C:/Users/PC/
-AppData/Local/Programs/MiKTeX/fonts/type1/public/lm/lmmi8.pfb><C:/Users/PC/AppD
-ata/Local/Programs/MiKTeX/fonts/type1/public/lm/lmr10.pfb><C:/Users/PC/AppData/
-Local/Programs/MiKTeX/fonts/type1/public/lm/lmr12.pfb><C:/Users/PC/AppData/Loca
-l/Programs/MiKTeX/fonts/type1/public/lm/lmr8.pfb><C:/Users/PC/AppData/Local/Pro
-grams/MiKTeX/fonts/type1/public/lm/lmri12.pfb><C:/Users/PC/AppData/Local/Progra
-ms/MiKTeX/fonts/type1/public/lm/lmsy10.pfb><C:/Users/PC/AppData/Local/Programs/
-MiKTeX/fonts/type1/public/lm/lmsy8.pfb><C:/Users/PC/AppData/Local/Programs/MiKT
-eX/fonts/type1/public/lm/lmtt12.pfb><C:/Users/PC/AppData/Local/Programs/MiKTeX/
-fonts/type1/public/amsfonts/symbols/msbm10.pfb>
+ers/PC/AppData/Local/Programs/MiKTeX/fonts/type1/public/lm/lmmi10.pfb><C:/Users
+/PC/AppData/Local/Programs/MiKTeX/fonts/type1/public/lm/lmmi12.pfb><C:/Users/PC
+/AppData/Local/Programs/MiKTeX/fonts/type1/public/lm/lmmi6.pfb><C:/Users/PC/App
+Data/Local/Programs/MiKTeX/fonts/type1/public/lm/lmmi8.pfb><C:/Users/PC/AppData
+/Local/Programs/MiKTeX/fonts/type1/public/lm/lmr10.pfb><C:/Users/PC/AppData/Loc
+al/Programs/MiKTeX/fonts/type1/public/lm/lmr12.pfb><C:/Users/PC/AppData/Local/P
+rograms/MiKTeX/fonts/type1/public/lm/lmr8.pfb><C:/Users/PC/AppData/Local/Progra
+ms/MiKTeX/fonts/type1/public/lm/lmri12.pfb><C:/Users/PC/AppData/Local/Programs/
+MiKTeX/fonts/type1/public/lm/lmsy10.pfb><C:/Users/PC/AppData/Local/Programs/MiK
+TeX/fonts/type1/public/lm/lmsy8.pfb><C:/Users/PC/AppData/Local/Programs/MiKTeX/
+fonts/type1/public/lm/lmtk10.pfb><C:/Users/PC/AppData/Local/Programs/MiKTeX/fon
+ts/type1/public/lm/lmtt10.pfb><C:/Users/PC/AppData/Local/Programs/MiKTeX/fonts/
+type1/public/lm/lmtt12.pfb><C:/Users/PC/AppData/Local/Programs/MiKTeX/fonts/typ
+e1/public/amsfonts/symbols/msbm10.pfb>
 Output written on C:\Users\PC\PycharmProjects\oop_project_9h53\tmp\latex-vi\rep
-ort-vi.pdf (37 pages, 2162373 bytes).
+ort-vi.pdf (43 pages, 2324946 bytes).
 PDF statistics:
- 929 PDF objects out of 1000 (max. 8388607)
- 122 named destinations out of 1000 (max. 500000)
- 35287 words of extra memory for PDF output out of 35830 (max. 10000000)
+ 980 PDF objects out of 1000 (max. 8388607)
+ 131 named destinations out of 1000 (max. 500000)
+ 35276 words of extra memory for PDF output out of 35830 (max. 10000000)
 

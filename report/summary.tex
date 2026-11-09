@@ -16,7 +16,8 @@ sequence and serving design. The discussion follows the provided overall
 design and checks its claims against the current source code.
 
 Part II reports a MovieLens 100K experiment using a fixed 80/20 train/test
-split, a positive-rating threshold of 4, and Top-10 evaluation. All three
+split, a positive-rating threshold of 4, NDCG/Recall at Top-10, and AUC
+over all eligible positive--negative pairs. All three
 project models are independently compared with Cornac after checking that
 both systems use identical mappings, interactions, and timestamps. Actual
 measurements, a reproduction script, and test logs accompany the report.

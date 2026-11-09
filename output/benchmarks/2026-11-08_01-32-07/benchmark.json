@@ -1,0 +1,606 @@
+{
+  "run_date": "2026-11-08",
+  "run_timestamp": "2026-11-08T01:32:23.447938+07:00",
+  "finished_at": "2026-11-08T01:35:06.327429+07:00",
+  "timezone": "Asia/Saigon (UTC+07:00)",
+  "artifact_directory": "output/benchmarks/2026-11-08_01-32-07",
+  "command": "powershell -NoProfile -ExecutionPolicy Bypass -File report/evidence/run_benchmark.ps1",
+  "dataset": "MovieLens 100K / u.data",
+  "dataset_sha256": "06416e597f82b7342361e41163890c81036900f418ad91315590814211dca490",
+  "dataset_statistics": {
+    "ratings": 100000,
+    "users": 943,
+    "items": 1682,
+    "rating_counts": {
+      "1": 6110,
+      "2": 11370,
+      "3": 27145,
+      "4": 34174,
+      "5": 21201
+    }
+  },
+  "raw_split_sizes": {
+    "train": 80000,
+    "test": 20000,
+    "validation": 0
+  },
+  "retained_split_sizes": {
+    "train": 80000,
+    "test": 19971,
+    "validation": 0
+  },
+  "known_train_users": 943,
+  "known_train_items": 1656,
+  "split_sha256": {
+    "train": "eacce3ce2f4d5dbd9f141f916f40db33a5c539a863adf1dd0ea31f1a678878ec",
+    "test": "e84f4b07bb9d9acbf0c96c6eb7e3e4e1ff031e2fc0e0d10732a5697d54464c43"
+  },
+  "retained_array_sha256": {
+    "train_set": "a4c3c233bc6b339612cc3e7852152aaf280d1190c62b7551e6db85343e416406",
+    "test_set": "52c63d713d9e1e5157a49aba2f2b6898a5fb22fe73147b98dd9451a8f47a4086"
+  },
+  "protocol": {
+    "split_seed": 123,
+    "model_seed": 42,
+    "test_fraction": 0.2,
+    "positive_threshold": 4.0,
+    "cutoff": 10,
+    "exclude_unknowns": true,
+    "negative_sampling": false,
+    "auc_tie_credit": 0.0,
+    "dataset_equality_verified": true,
+    "repetitions": 1,
+    "execution_order": [
+      "RecSys/PopularityRecommender",
+      "RecSys/UserKNNRecommender",
+      "RecSys/MatrixFactorization",
+      "Cornac/MostPop",
+      "Cornac/UserKNN",
+      "Cornac/MF"
+    ],
+    "warmup": false,
+    "hardware_backend": "CPU; no GPU backend",
+    "ranking_sort": "full descending argsort; AUC over all eligible candidates",
+    "timing_scope": "framework evaluate() fit/test fields; total_wall via perf_counter; imports, data preparation and post-fit evaluator checks excluded",
+    "mf": {
+      "factors": 10,
+      "epochs": 100,
+      "learning_rate": 0.01,
+      "regularization": 0.02,
+      "bias": true,
+      "early_stopping": false,
+      "project_rng": "numpy.default_rng",
+      "project_init_std": 0.1,
+      "project_epoch_order": "shuffle each epoch",
+      "project_update": "pu=P[u].copy(); both factor gradients use old P and Q",
+      "cornac_rng": "numpy.RandomState",
+      "cornac_init_std": 0.01,
+      "cornac_epoch_order": "fixed supplied interaction order",
+      "cornac_backend": "cpu"
+    },
+    "knn": {
+      "neighbors": 10,
+      "similarity": "cosine",
+      "cornac_mean_centered": false,
+      "cornac_weighting": null,
+      "note": "Full-vector vs co-rated cosine; global vs per-item neighbours; raw vs centered prediction; different denominators."
+    }
+  },
+  "environment": {
+    "python": "3.14.5",
+    "executable": "C:\\Users\\PC\\PycharmProjects\\oop_project_9h53\\.venv\\Scripts\\python.exe",
+    "platform": "Windows-11-10.0.26200-SP0",
+    "hardware": {
+      "processor": "Intel64 Family 6 Model 186 Stepping 2, GenuineIntel",
+      "machine": "AMD64",
+      "logical_cpu_count": 12,
+      "cpu_name": "13th Gen Intel(R) Core(TM) i5-13420H",
+      "total_ram_bytes": 25414197248,
+      "available_ram_bytes_at_start": 5410238464
+    },
+    "thread_environment": {
+      "OPENBLAS_NUM_THREADS": "1",
+      "OMP_NUM_THREADS": "1",
+      "MKL_NUM_THREADS": "1"
+    },
+    "openblas_runtime": [
+      {
+        "library": "libscipy_openblas64_-ed4f167a5330424524f45258e7ca2c8d.dll",
+        "query_symbol": "scipy_openblas_get_num_threads64_",
+        "effective_num_threads": 1
+      },
+      {
+        "library": "libscipy_openblas-197ee2fc9b4d071f7e048078cac74115.dll",
+        "query_symbol": "scipy_openblas_get_num_threads",
+        "effective_num_threads": 1
+      }
+    ],
+    "numpy": "2.5.4",
+    "scipy": "1.18.1",
+    "cornac": "3.0.1",
+    "packages": [
+      "Jinja2==3.1.6",
+      "MarkupSafe==3.0.4",
+      "PyYAML==6.0.3",
+      "Pygments==2.21.0",
+      "agent-detector==2.0.0",
+      "annotated-doc==0.0.5",
+      "annotated-types==0.8.0",
+      "anyio==4.15.1",
+      "certifi==2026.10.23",
+      "charset-normalizer==3.5.2",
+      "click==8.5.0",
+      "colorama==0.4.6",
+      "contourpy==1.4.0",
+      "cornac==3.0.1",
+      "cycler==0.12.1",
+      "detect-installer==0.2.1",
+      "dnspython==2.9.0",
+      "email-validator==2.3.0",
+      "fastapi-cli==0.0.32",
+      "fastapi-cloud-cli==0.26.0",
+      "fastapi==0.161.1",
+      "fastar==0.12.0",
+      "flatbuffers==25.12.19",
+      "fonttools==4.67.0",
+      "googleapis-common-protos==1.76.0",
+      "h11==0.16.0",
+      "httpcore2==2.16.0",
+      "httpcore==1.0.9",
+      "httptools==0.9.0",
+      "httpx2==2.16.0",
+      "httpx==0.28.1",
+      "idna==3.20",
+      "iniconfig==2.3.1",
+      "kiwisolver==1.5.1",
+      "llvmlite==0.50.0",
+      "markdown-it-py==4.2.0",
+      "matplotlib==3.11.2",
+      "mdurl==0.1.2",
+      "mpmath==1.4.1",
+      "networkx==3.7",
+      "numba==0.68.1",
+      "numpy==2.5.4",
+      "onnxruntime==1.31.1",
+      "opentelemetry-api==1.45.1",
+      "opentelemetry-exporter-http-transport==0.66b1",
+      "opentelemetry-exporter-otlp-common==0.66b1",
+      "opentelemetry-exporter-otlp-proto-common==1.45.1",
+      "opentelemetry-exporter-otlp-proto-http==1.45.1",
+      "opentelemetry-proto==1.45.1",
+      "opentelemetry-sdk==1.45.1",
+      "opentelemetry-semantic-conventions==0.66b1",
+      "packaging==26.3",
+      "pillow==13.0.0",
+      "pip==25.1.1",
+      "pluggy==1.7.0",
+      "powerlaw==2.0.0",
+      "protobuf==7.36.2",
+      "psutil==7.2.2",
+      "pydantic-extra-types==2.11.1",
+      "pydantic-settings==2.16.1",
+      "pydantic==2.14.1",
+      "pydantic_core==2.50.1",
+      "pymupdf4llm==2.1",
+      "pymupdf==2.1",
+      "pymupdf_layout==2.1",
+      "pyparsing==3.3.3",
+      "pytest==9.1.1",
+      "python-dateutil==3.0.0",
+      "python-dotenv==1.2.4",
+      "python-multipart==0.0.32",
+      "requests==2.34.2",
+      "rich-toolkit==0.20.6",
+      "rich==15.0.0",
+      "rignore==0.8.1",
+      "scipy==1.18.1",
+      "sentry-sdk==2.73.0",
+      "shellingham==1.5.4",
+      "six==1.17.0",
+      "starlette==1.9.0",
+      "tabulate==0.10.0",
+      "tqdm==4.70.1",
+      "truststore==0.10.5",
+      "typer==0.27.3",
+      "typing-inspection==0.4.4",
+      "typing_extensions==4.16.0",
+      "tzdata==2026.5",
+      "urllib3==2.8.0",
+      "uvicorn==0.54.0",
+      "watchfiles==1.3.0",
+      "websockets==17.3"
+    ]
+  },
+  "source_manifest": {
+    "recsys/exceptions.py": {
+      "sha256": "d8f3b66c02c5b43314fe007c1341ebe9277f5f8e1b50344780e286c83c5061cb",
+      "snapshot": "source/recsys/exceptions.py"
+    },
+    "recsys/__init__.py": {
+      "sha256": "b62e494539508067e123f926a98c31512c47deb205b43b70f6cea966fcd48315",
+      "snapshot": "source/recsys/__init__.py"
+    },
+    "recsys/data/cache.py": {
+      "sha256": "078f04e22d8925dfbe7d222ae37278b7495b529e46a83a385c948254a0762013",
+      "snapshot": "source/recsys/data/cache.py"
+    },
+    "recsys/data/dataset.py": {
+      "sha256": "e88bd36b59dcbc4b9e36f33b6e85795681fef95a2b42d5d8923392da90c4a8fe",
+      "snapshot": "source/recsys/data/dataset.py"
+    },
+    "recsys/data/reader.py": {
+      "sha256": "49a43e2f7df76dc5617b4ced91e2341fdb999d8ca56b8e6f3d8ac18c3c9bc4c8",
+      "snapshot": "source/recsys/data/reader.py"
+    },
+    "recsys/data/__init__.py": {
+      "sha256": "379cf112e84120947d8eec038670efdece95a4165c3bd773a405f505fd5f858b",
+      "snapshot": "source/recsys/data/__init__.py"
+    },
+    "recsys/datasets/movielens.py": {
+      "sha256": "610209cd8b2c9e664ae39940b1709db2651be78a56e1bbe1690eef34c8c1d86f",
+      "snapshot": "source/recsys/datasets/movielens.py"
+    },
+    "recsys/datasets/__init__.py": {
+      "sha256": "1276e6bafb9da198706e2799c2232b07eb1b70f99a0cfdd9cefa8b2391531e0b",
+      "snapshot": "source/recsys/datasets/__init__.py"
+    },
+    "recsys/eval_methods/base_method.py": {
+      "sha256": "14d91c1ca63f0767dfe77a03ea7962b7bf0c84d3cb76abf14e450c3087b611d5",
+      "snapshot": "source/recsys/eval_methods/base_method.py"
+    },
+    "recsys/eval_methods/ratio_split.py": {
+      "sha256": "2b8d84344b361b81302199902526a031de8c4c847a9553a714ebfa2c70a30980",
+      "snapshot": "source/recsys/eval_methods/ratio_split.py"
+    },
+    "recsys/eval_methods/__init__.py": {
+      "sha256": "f730d1221520682b7470a763cacc9d3a71c6db598d73fbe29238128c1fe7f3f1",
+      "snapshot": "source/recsys/eval_methods/__init__.py"
+    },
+    "recsys/experiment/experiment.py": {
+      "sha256": "71234560566a99321d8e14fda68fac356122394ead01ebe226ee24d8cb4cb71f",
+      "snapshot": "source/recsys/experiment/experiment.py"
+    },
+    "recsys/experiment/result.py": {
+      "sha256": "2be253e0206f6b606aa18fdd57c9107836210f58cf197644fe2f5fe51bc38779",
+      "snapshot": "source/recsys/experiment/result.py"
+    },
+    "recsys/experiment/__init__.py": {
+      "sha256": "d9a2e13f8f0412dcb99af0fb02421e7561291dd008a5996dbc04f1c8626d8641",
+      "snapshot": "source/recsys/experiment/__init__.py"
+    },
+    "recsys/metrics/ranking.py": {
+      "sha256": "10634d9e0bc9f584c3ec3fef53dc1a0d9328c23f0e0833c45c63c33f0d49ff03",
+      "snapshot": "source/recsys/metrics/ranking.py"
+    },
+    "recsys/metrics/__init__.py": {
+      "sha256": "9d2efdfb444c1f4cfcdff69f423261106adf01c69e0379c1885960180fad95ea",
+      "snapshot": "source/recsys/metrics/__init__.py"
+    },
+    "recsys/models/base.py": {
+      "sha256": "7632521a8047673bc0546cbabff543c644df628daaf819ac09711116e4d2dbcb",
+      "snapshot": "source/recsys/models/base.py"
+    },
+    "recsys/models/matrix_factorization.py": {
+      "sha256": "532cca57994577e88e7bd3467056be5c72cafe3cb1df92ad7425e1725b4e1048",
+      "snapshot": "source/recsys/models/matrix_factorization.py"
+    },
+    "recsys/models/popularity.py": {
+      "sha256": "abe00dcbe9e65335df69b1246509c65670a7de73ecd40bca4b16e2490f6c2a0f",
+      "snapshot": "source/recsys/models/popularity.py"
+    },
+    "recsys/models/user_knn.py": {
+      "sha256": "9e5514a1f9c8da0cfd4c15c6eac1bccda9c0ae0706a0d41bb0c081c041bec799",
+      "snapshot": "source/recsys/models/user_knn.py"
+    },
+    "recsys/models/__init__.py": {
+      "sha256": "c61eebbd6e11079aaafc3b4708f1821e6a7af3c6ec149e20b5084c925b9383bb",
+      "snapshot": "source/recsys/models/__init__.py"
+    },
+    "recsys/serving/app.py": {
+      "sha256": "cc6903b56a4d0da44698994057733753d16ffa382be9fe246975c2970236d47b",
+      "snapshot": "source/recsys/serving/app.py"
+    },
+    "recsys/utils/common.py": {
+      "sha256": "e7a4173f1d67c754019be18119cbe4b2f5bcfa87ba98cb73486e10057078aac1",
+      "snapshot": "source/recsys/utils/common.py"
+    },
+    "recsys/utils/download.py": {
+      "sha256": "516c0d32003b8dbd7d873b7f86af1e48bab69beabe9bf6388a0da4a29bd1bbb2",
+      "snapshot": "source/recsys/utils/download.py"
+    },
+    "recsys/utils/__init__.py": {
+      "sha256": "403d4590f2e9034dd9ad60125d4b555e587a8367244f3e4223e90226e3a0d60c",
+      "snapshot": "source/recsys/utils/__init__.py"
+    },
+    "report/evidence/benchmark.py": {
+      "sha256": "0ff13f5c156dfbd48796feb07944f21a099442b243670a2b87ffa459ffee33f1",
+      "snapshot": "source/report/evidence/benchmark.py"
+    },
+    "report/evidence/run_benchmark.ps1": {
+      "sha256": "ed6bed7f8bd86c227775d1d361a49b05dbb78712b1bb03556c105385e9eb8572",
+      "snapshot": "source/report/evidence/run_benchmark.ps1"
+    },
+    "requirements.txt": {
+      "sha256": "a20a78a4563c7434ad594cb08cfcb56412badfe1ae2dcbb695714d55bbd735e7",
+      "snapshot": "source/requirements.txt"
+    },
+    "cornac/models/knn/recom_knn.py": {
+      "sha256": "f9fd6b302b9b654083fd1db540926b1e76293f24dcc51bb4d9c56e4eac468df3",
+      "snapshot": "source/cornac/models/knn/recom_knn.py"
+    },
+    "cornac/models/knn/similarity.pyx": {
+      "sha256": "366e7cbc59453801ed8bedc8d13e28c5fbf7fddb2d06aa4046ca351a3b0f3f98",
+      "snapshot": "source/cornac/models/knn/similarity.pyx"
+    },
+    "cornac/models/knn/similarity.h": {
+      "sha256": "a473499a8edf9fd886cf99c3b26438ce5ca9f049ac91a6b104e284dab30710c1",
+      "snapshot": "source/cornac/models/knn/similarity.h"
+    },
+    "cornac/models/mf/recom_mf.py": {
+      "sha256": "93582567bb13dbe0f50a07cb26b9ce91f111ea26137c4e3a8de3be54c894bb9f",
+      "snapshot": "source/cornac/models/mf/recom_mf.py"
+    },
+    "cornac/models/mf/backend_cpu.pyx": {
+      "sha256": "9217fbba928c8e61cf1d3517090c6be01ee9ed4048db8e3f01f8476207fb91b1",
+      "snapshot": "source/cornac/models/mf/backend_cpu.pyx"
+    },
+    "cornac/models/recommender.py": {
+      "sha256": "ac4b137a70639db714f0ed2ff1f760920dc38900ed75a91a1d299c404bc250c6",
+      "snapshot": "source/cornac/models/recommender.py"
+    },
+    "cornac/eval_methods/base_method.py": {
+      "sha256": "e4cd5dd3f7f6b4e7ebb77226c80b0fd4b5b647f698b04d47decbead4cd74b66b",
+      "snapshot": "source/cornac/eval_methods/base_method.py"
+    },
+    "cornac/metrics/ranking.py": {
+      "sha256": "b7678d6913c0625d085e2aa3d004ade063cb8fa650dd705e1651a0f88f22d443",
+      "snapshot": "source/cornac/metrics/ranking.py"
+    }
+  },
+  "source_unchanged_during_run": true,
+  "git_head": "461928d50c1c296c4aeab57862aede4bfa6e15aa",
+  "git_status": " M output/pdf/report-vi.pdf\n M report/evidence/benchmark.py\n M report/vi/chapters/01-architecture.tex\n M report/vi/chapters/02-class-design.tex\n M report/vi/chapters/03-oop-decisions.tex\n M report/vi/chapters/04-experimental-setup.tex\n M report/vi/chapters/05-results.tex\n M tmp/latex-vi/pdflatex-pass1.txt\n M tmp/latex-vi/pdflatex-pass2.txt\n M tmp/latex-vi/pdflatex-pass3.txt\n M tmp/latex-vi/report-vi.aux\n M tmp/latex-vi/report-vi.bbl\n M tmp/latex-vi/report-vi.blg\n M tmp/latex-vi/report-vi.lof\n M tmp/latex-vi/report-vi.log\n M tmp/latex-vi/report-vi.lot\n M tmp/latex-vi/report-vi.out\n M tmp/latex-vi/report-vi.pdf\n M tmp/latex-vi/report-vi.toc\n?? output/benchmarks/\n?? report/evidence/run_benchmark.ps1\n?? tests/models/test_mf_acceleration.py\n?? tmp/pdfs/chapter2-before-tables.tex\n?? tmp/pdfs/chapter2-format/\n?? tmp/pdfs/chapter2-table-version.tex\n?? tmp/pdfs/chapter3-before-style.tex\n?? tmp/pdfs/chapter3-style/\n?? tmp/pdfs/qa_chapter2_format.py\n?? tmp/pdfs/qa_chapter3_style.py\n?? tmp/pdfs/review_source_diagrams.py\n?? tmp/pdfs/source-diagrams/\n",
+  "results": [
+    {
+      "system": "RecSys",
+      "model": "PopularityRecommender",
+      "metrics": {
+        "AUC": 0.8681150240522971,
+        "NDCG@10": 0.1444170060719635,
+        "Recall@10": 0.12071760499724485,
+        "Train (s)": 0.0012977123260498047,
+        "Test (s)": 0.6616959571838379
+      },
+      "eligible_users": {
+        "AUC": 918,
+        "NDCG@10": 918,
+        "Recall@10": 918
+      },
+      "total_wall_seconds": 0.6642764999996871,
+      "configured_num_threads": null,
+      "evaluator_check": {
+        "same_scores_both_evaluators_equal": true,
+        "tolerance": 1e-12,
+        "score_matrix_sha256": "a017f131bbbb27509b54064f2252d1c758a740230eeeebd843b92030264b9be2",
+        "score_dtype": "float32",
+        "metric_differences": {
+          "AUC": {
+            "aggregate_absolute_difference": 0.0,
+            "max_per_user_absolute_difference": 0.0
+          },
+          "NDCG@10": {
+            "aggregate_absolute_difference": 0.0,
+            "max_per_user_absolute_difference": 0.0
+          },
+          "Recall@10": {
+            "aggregate_absolute_difference": 0.0,
+            "max_per_user_absolute_difference": 0.0
+          }
+        }
+      }
+    },
+    {
+      "system": "RecSys",
+      "model": "UserKNNRecommender",
+      "metrics": {
+        "AUC": 0.8481703007842492,
+        "NDCG@10": 0.226367388441592,
+        "Recall@10": 0.18677357528233637,
+        "Train (s)": 0.060975074768066406,
+        "Test (s)": 0.792212963104248
+      },
+      "eligible_users": {
+        "AUC": 918,
+        "NDCG@10": 918,
+        "Recall@10": 918
+      },
+      "total_wall_seconds": 0.8539022000040859,
+      "configured_num_threads": null,
+      "evaluator_check": {
+        "same_scores_both_evaluators_equal": true,
+        "tolerance": 1e-12,
+        "score_matrix_sha256": "19cb69e47694cedd260fba750a38598e031b1597d201ee14f565485c05ea5e2b",
+        "score_dtype": "float32",
+        "metric_differences": {
+          "AUC": {
+            "aggregate_absolute_difference": 0.0,
+            "max_per_user_absolute_difference": 0.0
+          },
+          "NDCG@10": {
+            "aggregate_absolute_difference": 0.0,
+            "max_per_user_absolute_difference": 0.0
+          },
+          "Recall@10": {
+            "aggregate_absolute_difference": 0.0,
+            "max_per_user_absolute_difference": 0.0
+          }
+        }
+      }
+    },
+    {
+      "system": "RecSys",
+      "model": "MatrixFactorization",
+      "metrics": {
+        "AUC": 0.7140399352411718,
+        "NDCG@10": 0.03097497807453209,
+        "Recall@10": 0.022129702016936006,
+        "Train (s)": 139.82891654968262,
+        "Test (s)": 0.6238808631896973
+      },
+      "eligible_users": {
+        "AUC": 918,
+        "NDCG@10": 918,
+        "Recall@10": 918
+      },
+      "total_wall_seconds": 140.44937780010514,
+      "configured_num_threads": null,
+      "evaluator_check": {
+        "same_scores_both_evaluators_equal": true,
+        "tolerance": 1e-12,
+        "score_matrix_sha256": "2362942b984a8c151390744b43923c6b32d86996a09276c0ccdfbef1d18ff1b8",
+        "score_dtype": "float32",
+        "metric_differences": {
+          "AUC": {
+            "aggregate_absolute_difference": 0.0,
+            "max_per_user_absolute_difference": 0.0
+          },
+          "NDCG@10": {
+            "aggregate_absolute_difference": 0.0,
+            "max_per_user_absolute_difference": 0.0
+          },
+          "Recall@10": {
+            "aggregate_absolute_difference": 0.0,
+            "max_per_user_absolute_difference": 0.0
+          }
+        }
+      }
+    },
+    {
+      "system": "Cornac",
+      "model": "MostPop",
+      "metrics": {
+        "AUC": 0.8681150240522971,
+        "NDCG@10": 0.1444170060719635,
+        "Recall@10": 0.12071760499724485,
+        "Train (s)": 0.005429267883300781,
+        "Test (s)": 0.5352201461791992
+      },
+      "eligible_users": {
+        "AUC": 918,
+        "NDCG@10": 918,
+        "Recall@10": 918
+      },
+      "total_wall_seconds": 0.5413960998412222,
+      "configured_num_threads": null,
+      "evaluator_check": {
+        "same_scores_both_evaluators_equal": true,
+        "tolerance": 1e-12,
+        "score_matrix_sha256": "1fd94f166b80c05e58e1c9ccfa7345ca88b2f94fec3b648fef77ef5e3043bceb",
+        "score_dtype": "int32",
+        "metric_differences": {
+          "AUC": {
+            "aggregate_absolute_difference": 0.0,
+            "max_per_user_absolute_difference": 0.0
+          },
+          "NDCG@10": {
+            "aggregate_absolute_difference": 0.0,
+            "max_per_user_absolute_difference": 0.0
+          },
+          "Recall@10": {
+            "aggregate_absolute_difference": 0.0,
+            "max_per_user_absolute_difference": 0.0
+          }
+        }
+      }
+    },
+    {
+      "system": "Cornac",
+      "model": "UserKNN",
+      "metrics": {
+        "AUC": 0.6959876334021305,
+        "NDCG@10": 0.0005089759307703967,
+        "Recall@10": 0.0008757824117301241,
+        "Train (s)": 0.1340334415435791,
+        "Test (s)": 4.005906820297241
+      },
+      "eligible_users": {
+        "AUC": 918,
+        "NDCG@10": 918,
+        "Recall@10": 918
+      },
+      "total_wall_seconds": 4.140237000072375,
+      "configured_num_threads": 1,
+      "evaluator_check": {
+        "same_scores_both_evaluators_equal": true,
+        "tolerance": 1e-12,
+        "score_matrix_sha256": "84fd31e75baacf801ddd3f03ca0b3255ce95f9cdbc0254870a55667fb214736f",
+        "score_dtype": "float64",
+        "metric_differences": {
+          "AUC": {
+            "aggregate_absolute_difference": 0.0,
+            "max_per_user_absolute_difference": 0.0
+          },
+          "NDCG@10": {
+            "aggregate_absolute_difference": 0.0,
+            "max_per_user_absolute_difference": 0.0
+          },
+          "Recall@10": {
+            "aggregate_absolute_difference": 0.0,
+            "max_per_user_absolute_difference": 0.0
+          }
+        }
+      }
+    },
+    {
+      "system": "Cornac",
+      "model": "MF",
+      "metrics": {
+        "AUC": 0.7182681063093688,
+        "NDCG@10": 0.03746160459496219,
+        "Recall@10": 0.026934106602769476,
+        "Train (s)": 0.3849761486053467,
+        "Test (s)": 0.7155454158782959
+      },
+      "eligible_users": {
+        "AUC": 918,
+        "NDCG@10": 918,
+        "Recall@10": 918
+      },
+      "total_wall_seconds": 1.1011230999138206,
+      "configured_num_threads": 1,
+      "evaluator_check": {
+        "same_scores_both_evaluators_equal": true,
+        "tolerance": 1e-12,
+        "score_matrix_sha256": "c567ba91900c3c13661fa9fec84845634fa9222bf19c0c444aab4e09be9d6cf7",
+        "score_dtype": "float32",
+        "metric_differences": {
+          "AUC": {
+            "aggregate_absolute_difference": 0.0,
+            "max_per_user_absolute_difference": 0.0
+          },
+          "NDCG@10": {
+            "aggregate_absolute_difference": 0.0,
+            "max_per_user_absolute_difference": 0.0
+          },
+          "Recall@10": {
+            "aggregate_absolute_difference": 0.0,
+            "max_per_user_absolute_difference": 0.0
+          }
+        }
+      }
+    }
+  ],
+  "checks": {
+    "dataset_equality": true,
+    "popularity_metrics_equal": true,
+    "all_models_same_score_evaluators_equal": true,
+    "absolute_tolerance": 1e-12
+  },
+  "limitations": [
+    "One dataset, one split seed, one run per model; no confidence intervals.",
+    "No validation split or hyperparameter tuning.",
+    "KNN and MF share high-level parameters but differ in implementation semantics.",
+    "Timings depend on hardware/load and fixed execution order; one run is not a stable speed estimate.",
+    "Thread environment and available OpenBLAS runtime queries are recorded; no GPU used."
+  ]
+}

@@ -25,7 +25,7 @@ For the Vietnamese command-line build and `output/pdf/report-vi.pdf`, see
 
 - `main.tex`: cover and document entry point.
 - `chapters/`, `figures/`: report text and diagrams.
-- `reportDoCS2025.cls`, `logos/`: original template assets.
-- `evidence/`: benchmark results, logs, and reproduction script.
+- `reportDoCS2025.cls`: document class; `logos/symbol-hcmus.png`: university logo used on the Vietnamese cover.
+- [evidence/](evidence/README.md): benchmark preparation, run instructions, results, and archived checks.
 
 For running the application and tests, see the [project README](../README.md).

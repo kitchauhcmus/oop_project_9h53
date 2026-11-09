@@ -1,0 +1,230 @@
+[
+  {
+    "system": "RecSys",
+    "model": "PopularityRecommender",
+    "metrics": {
+      "AUC": 0.8681150240522971,
+      "NDCG@10": 0.1444170060719635,
+      "Recall@10": 0.12071760499724485,
+      "Train (s)": 0.0012977123260498047,
+      "Test (s)": 0.6616959571838379
+    },
+    "eligible_users": {
+      "AUC": 918,
+      "NDCG@10": 918,
+      "Recall@10": 918
+    },
+    "total_wall_seconds": 0.6642764999996871,
+    "configured_num_threads": null,
+    "evaluator_check": {
+      "same_scores_both_evaluators_equal": true,
+      "tolerance": 1e-12,
+      "score_matrix_sha256": "a017f131bbbb27509b54064f2252d1c758a740230eeeebd843b92030264b9be2",
+      "score_dtype": "float32",
+      "metric_differences": {
+        "AUC": {
+          "aggregate_absolute_difference": 0.0,
+          "max_per_user_absolute_difference": 0.0
+        },
+        "NDCG@10": {
+          "aggregate_absolute_difference": 0.0,
+          "max_per_user_absolute_difference": 0.0
+        },
+        "Recall@10": {
+          "aggregate_absolute_difference": 0.0,
+          "max_per_user_absolute_difference": 0.0
+        }
+      }
+    }
+  },
+  {
+    "system": "RecSys",
+    "model": "UserKNNRecommender",
+    "metrics": {
+      "AUC": 0.8481703007842492,
+      "NDCG@10": 0.226367388441592,
+      "Recall@10": 0.18677357528233637,
+      "Train (s)": 0.060975074768066406,
+      "Test (s)": 0.792212963104248
+    },
+    "eligible_users": {
+      "AUC": 918,
+      "NDCG@10": 918,
+      "Recall@10": 918
+    },
+    "total_wall_seconds": 0.8539022000040859,
+    "configured_num_threads": null,
+    "evaluator_check": {
+      "same_scores_both_evaluators_equal": true,
+      "tolerance": 1e-12,
+      "score_matrix_sha256": "19cb69e47694cedd260fba750a38598e031b1597d201ee14f565485c05ea5e2b",
+      "score_dtype": "float32",
+      "metric_differences": {
+        "AUC": {
+          "aggregate_absolute_difference": 0.0,
+          "max_per_user_absolute_difference": 0.0
+        },
+        "NDCG@10": {
+          "aggregate_absolute_difference": 0.0,
+          "max_per_user_absolute_difference": 0.0
+        },
+        "Recall@10": {
+          "aggregate_absolute_difference": 0.0,
+          "max_per_user_absolute_difference": 0.0
+        }
+      }
+    }
+  },
+  {
+    "system": "RecSys",
+    "model": "MatrixFactorization",
+    "metrics": {
+      "AUC": 0.7140399352411718,
+      "NDCG@10": 0.03097497807453209,
+      "Recall@10": 0.022129702016936006,
+      "Train (s)": 139.82891654968262,
+      "Test (s)": 0.6238808631896973
+    },
+    "eligible_users": {
+      "AUC": 918,
+      "NDCG@10": 918,
+      "Recall@10": 918
+    },
+    "total_wall_seconds": 140.44937780010514,
+    "configured_num_threads": null,
+    "evaluator_check": {
+      "same_scores_both_evaluators_equal": true,
+      "tolerance": 1e-12,
+      "score_matrix_sha256": "2362942b984a8c151390744b43923c6b32d86996a09276c0ccdfbef1d18ff1b8",
+      "score_dtype": "float32",
+      "metric_differences": {
+        "AUC": {
+          "aggregate_absolute_difference": 0.0,
+          "max_per_user_absolute_difference": 0.0
+        },
+        "NDCG@10": {
+          "aggregate_absolute_difference": 0.0,
+          "max_per_user_absolute_difference": 0.0
+        },
+        "Recall@10": {
+          "aggregate_absolute_difference": 0.0,
+          "max_per_user_absolute_difference": 0.0
+        }
+      }
+    }
+  },
+  {
+    "system": "Cornac",
+    "model": "MostPop",
+    "metrics": {
+      "AUC": 0.8681150240522971,
+      "NDCG@10": 0.1444170060719635,
+      "Recall@10": 0.12071760499724485,
+      "Train (s)": 0.005429267883300781,
+      "Test (s)": 0.5352201461791992
+    },
+    "eligible_users": {
+      "AUC": 918,
+      "NDCG@10": 918,
+      "Recall@10": 918
+    },
+    "total_wall_seconds": 0.5413960998412222,
+    "configured_num_threads": null,
+    "evaluator_check": {
+      "same_scores_both_evaluators_equal": true,
+      "tolerance": 1e-12,
+      "score_matrix_sha256": "1fd94f166b80c05e58e1c9ccfa7345ca88b2f94fec3b648fef77ef5e3043bceb",
+      "score_dtype": "int32",
+      "metric_differences": {
+        "AUC": {
+          "aggregate_absolute_difference": 0.0,
+          "max_per_user_absolute_difference": 0.0
+        },
+        "NDCG@10": {
+          "aggregate_absolute_difference": 0.0,
+          "max_per_user_absolute_difference": 0.0
+        },
+        "Recall@10": {
+          "aggregate_absolute_difference": 0.0,
+          "max_per_user_absolute_difference": 0.0
+        }
+      }
+    }
+  },
+  {
+    "system": "Cornac",
+    "model": "UserKNN",
+    "metrics": {
+      "AUC": 0.6959876334021305,
+      "NDCG@10": 0.0005089759307703967,
+      "Recall@10": 0.0008757824117301241,
+      "Train (s)": 0.1340334415435791,
+      "Test (s)": 4.005906820297241
+    },
+    "eligible_users": {
+      "AUC": 918,
+      "NDCG@10": 918,
+      "Recall@10": 918
+    },
+    "total_wall_seconds": 4.140237000072375,
+    "configured_num_threads": 1,
+    "evaluator_check": {
+      "same_scores_both_evaluators_equal": true,
+      "tolerance": 1e-12,
+      "score_matrix_sha256": "84fd31e75baacf801ddd3f03ca0b3255ce95f9cdbc0254870a55667fb214736f",
+      "score_dtype": "float64",
+      "metric_differences": {
+        "AUC": {
+          "aggregate_absolute_difference": 0.0,
+          "max_per_user_absolute_difference": 0.0
+        },
+        "NDCG@10": {
+          "aggregate_absolute_difference": 0.0,
+          "max_per_user_absolute_difference": 0.0
+        },
+        "Recall@10": {
+          "aggregate_absolute_difference": 0.0,
+          "max_per_user_absolute_difference": 0.0
+        }
+      }
+    }
+  },
+  {
+    "system": "Cornac",
+    "model": "MF",
+    "metrics": {
+      "AUC": 0.7182681063093688,
+      "NDCG@10": 0.03746160459496219,
+      "Recall@10": 0.026934106602769476,
+      "Train (s)": 0.3849761486053467,
+      "Test (s)": 0.7155454158782959
+    },
+    "eligible_users": {
+      "AUC": 918,
+      "NDCG@10": 918,
+      "Recall@10": 918
+    },
+    "total_wall_seconds": 1.1011230999138206,
+    "configured_num_threads": 1,
+    "evaluator_check": {
+      "same_scores_both_evaluators_equal": true,
+      "tolerance": 1e-12,
+      "score_matrix_sha256": "c567ba91900c3c13661fa9fec84845634fa9222bf19c0c444aab4e09be9d6cf7",
+      "score_dtype": "float32",
+      "metric_differences": {
+        "AUC": {
+          "aggregate_absolute_difference": 0.0,
+          "max_per_user_absolute_difference": 0.0
+        },
+        "NDCG@10": {
+          "aggregate_absolute_difference": 0.0,
+          "max_per_user_absolute_difference": 0.0
+        },
+        "Recall@10": {
+          "aggregate_absolute_difference": 0.0,
+          "max_per_user_absolute_difference": 0.0
+        }
+      }
+    }
+  }
+]

@@ -197,7 +197,13 @@
 % Main page style
 % \fancyhead[L]{\footnotesize\textcolor{docs_gray}{\@title}}
 % \fancyhead[R]{\footnotesize\textcolor{docs_gray}{\@university}}
-% \fancyfoot[C]{\textbf{\thepage}}
+\fancyfoot[C]{\normalfont\normalsize\thepage}
+\fancypagestyle{plain}{%
+    \fancyhf{}
+    \fancyfoot[C]{\normalfont\normalsize\thepage}
+    \renewcommand{\headrulewidth}{0pt}
+    \renewcommand{\footrulewidth}{0pt}
+}
 \renewcommand{\headrulewidth}{0.5pt}
 \renewcommand{\footrulewidth}{0pt}
 
@@ -205,6 +211,7 @@
 %--------------------------------------
 % Enhanced cover page
 %--------------------------------------
+\newcommand{\coverlogo}{}
 \newcommand{\cover}{
     \begin{titlepage}
         \begin{center}
@@ -214,7 +221,13 @@
             \vspace{0.3cm}
             {\Large \textbf{\@school}}
             
-            \vspace{2cm}
+            \ifx\coverlogo\@empty
+                \vspace{2cm}
+            \else
+                \par\vspace{0.65cm}
+                \coverlogo\par
+                \vspace{0.85cm}
+            \fi
             
             {\Huge \textbf{\textcolor{central_blue}{\@title}}}
             
@@ -228,7 +241,7 @@
                 {\large \textbf{\if@vietnamese Mã học phần\else Course Code\fi: \@coursecode}}
             \fi
             
-            \vspace{3cm}
+            \vspace{1.5cm}
             
             \begin{minipage}{0.45\textwidth}
                 \begin{flushleft}

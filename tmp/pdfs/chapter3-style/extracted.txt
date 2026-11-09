@@ -1,0 +1,169 @@
+CHƯƠNG 3
+Nguyên lý OOP, quyết định thiết kếvà kiểm thử
+3.1. Các nguyên lý OOP được áp dụng
+Các lớp ởChương 2 sửdụng bốn nguyên lý chính của OOP: đóng gói, trừu tượng, kếthừa và
+đa hình. Ngoài ra, các đối tượng phối hợp thông qua giao diện chung và được phân chia trách
+nhiệm theo từng thành phần.
+Đóng gói – Quản lý dữliệu cùng các thao tác liên quan
+Dataset quản lý mapping ID, mảng tương tác và các thao tác tra cứu, chuyển đổi ID. BaseRec-
+ommender lưu tên, trạng thái huấn luyện và tập dữliệu của mô hình; Result lưu kết quảđánh
+giá. Nhờđó, chương trình làm việc với dữliệu thông qua các đối tượng có trách nhiệm rõ ràng.
+Trong Python, dấu gạch dưới chỉthểhiện quy ước sửdụng nội bộ; các mapping và mảng công
+khai vẫn có thểbịsửa.
+Trừu tượng – Quy định giao diện chung cho lớp con
+BaseRecommender quy định hai phương thức trừu tượng _fit_internal() và _score_all_items();
+RankingMetric quy định compute(). Mỗi lớp con cài đặt cách tính riêng, còn chương trình gọi
+sửdụng chung fit(), rank() và compute(). BaseMethod là lớp có thểkhởi tạo trực tiếp, không
+phải lớp cơ sởtrừu tượng.
+Kếthừa – Dùng lại phần xửlý chung
+PopularityRecommender, UserKNNRecommender và MatrixFactorization kếthừa BaseRecom-
+mender; AUC, NDCG và Recall kếthừa RankingMetric. RatioSplit kếthừa BaseMethod để
+dùng lại việc tạo Dataset và đánh giá mô hình. Các lớp con tập trung vào thuật toán riêng,
+đồng thời sửdụng lại bước kiểm tra và các phương thức do lớp cha cung cấp.
+22
+
+Đa hình – Gọi cùng giao diện cho nhiều cách cài đặt
+Experiment gọi fit() và rank() trên các mô hình khác nhau mà không cần viết lại quy trình cho
+từng thuật toán. Tương tự, bộđánh giá gọi compute() trên từng đối tượng độđo. Có thểthay
+mô hình hoặc độđo nếu đối tượng mới tuân thủcác quy ước đầu vào và đầu ra của giao diện.
+Phối hợp đối tượng – Truyền và sửdụng các đối tượng có sẵn
+Experiment giữtham chiếu đến đối tượng đánh giá, các mô hình và độđo; BaseMethod giữ
+tham chiếu đến các Dataset. Cách tổchức này cho phép cấu hình và kiểm thửtừng thành phần
+riêng. Các đối tượng có thểđược chia sẻ; việc giữmột tham chiếu không có nghĩa là sởhữu độc
+quyền đối tượng đó.
+Tách biệt trách nhiệm – Mỗi thành phần đảm nhiệm một công việc
+Reader đọc và kiểm tra dữliệu; Models huấn luyện và tính điểm dựđoán; Metrics tính độđo;
+Serving xửlý yêu cầu HTTP. Phần dịch vụgọi lại các chức năng của thư viện, nên không phải
+cài đặt lại công thức dựđoán hoặc đánh giá.
+3.2. Mẫu thiết kếvà cơ chếmởrộng
+Các mẫu và cơ chếdưới đây mô tảcách tổchức mã nguồn, đồng thời giải thích cách bổsung
+mô hình, độđo hoặc thành phần phục vụmới.
+Template Method – Dùng chung quy trình huấn luyện
+BaseRecommender.fit() xác định thứtựthực hiện: kiểm tra dữliệu, lưu tập huấn luyện, gọi
+_fit_internal() rồi cập nhật trạng thái đã huấn luyện. Lớp con cài đặt thuật toán trong
+_fit_internal() và cách tính điểm trong _score_all_items(). Các phương thức dựđoán và gợi ý
+dùng chung phần cài đặt của lớp cơ sở.
+Strategy – Thay cách tính qua giao diện chung
+AUC, NDCG và Recall cung cấp các cách tính compute() khác nhau. Bộđánh giá nhận danh
+sách đối tượng độđo đểlựa chọn cách tính cần dùng. Các mô hình cũng được thay thếthông
+qua giao diện fit()/rank(), giúp Experiment so sánh nhiều thuật toán trong cùng quy trình.
+
+Dependency Injection – Truyền đối tượng cần dùng từbên ngoài
+Chương trình gọi truyền eval_method, models và metrics vào Experiment. Các hàm nạp
+MovieLens cũng cho phép truyền một bộđọc tương thích. Khi kiểm thử, có thểthay các đối
+tượng này bằng đối tượng đơn giản hơn nhưng vẫn đáp ứng cùng giao diện, thay vì phụthuộc
+vào một cách cài đặt cốđịnh.
+Facade và Adapter – Gom quy trình và chuyển đổi giao diện
+Experiment.run() gom việc huấn luyện, đánh giá và xuất kết quảvào một lời gọi. Các hàm trong
+Serving nhận dữliệu HTTP, gọi chức năng của thư viện rồi chuyển kết quảhoặc lỗi thành phản
+hồi HTTP. EvaluateQuery dùng cơ chếkiểm tra dữliệu kếthừa từPydantic đểkiểm tra yêu
+cầu trước khi xửlý.
+Tạo đối tượng – Phân biệt phương thức tạo với mẫu thiết kế
+_safe_eval() chọn hàm tạo độđo từdanh sách cho phép và truyền các đối sốhợp lệ, đóng vai
+trò một bộtạo đối tượng đơn giản trong dịch vụ. Dataset.build() và BaseMethod.from_splits()
+là các phương thức dùng đểtạo đối tượng từdữliệu đầu vào. Chỉdựa vào tên build hoặc
+from_splits chưa đủđểkết luận chúng áp dụng mẫu Builder hay Factory Method của GoF.
+3.3. Các lựa chọn thiết kế, lợi ích và hạn chế
+Các quyết định D1–D12 trình bày cách nhóm tổchức hệthống. Mỗi quyết định gắn với phần
+cài đặt cụthểvà nêu những giới hạn cần lưu ý khi sửdụng hoặc mởrộng.
+3.3.1. Tổchức và quy trình chung
+D1: Chia các gói theo trách nhiệm
+Data, Models, Metrics, Evaluation và Serving được tách riêng đểthư viện có thểhuấn luyện,
+đánh giá mà không cần chạy HTTP. Khi mởrộng, cần giữgiao diện giữa các gói nhất quán.
+BaseMethod sửdụng Result từgói experiment, nên vẫn có sựphụthuộc giữa phần đánh giá và
+kiểu dữliệu kết quả.
+
+D2: Đặt quy trình dùng chung trong BaseRecommender
+Lớp cơ sởđảm nhiệm kiểm tra trạng thái, chuyển đổi ID và tạo gợi ý, giúp các mô hình tránh
+lặp lại cùng phần xửlý. Mô hình mới phải tính được điểm cho toàn bộsản phẩm trong tập huấn
+luyện. fit() nhận val_set nhưng hiện chưa truyền tập này vào _fit_internal(), nên chưa hỗtrợ
+dừng sớm hoặc lựa chọn sốepoch dựa trên tập xác thực.
+D3: Nhận mô hình và độđo từchương trình gọi
+Experiment kiểm tra mô hình thông qua name và các phương thức fit()/rank(); các độđo phải
+kếthừa RankingMetric. Serving yêu cầu mô hình là đối tượng BaseRecommender và chỉtạo các
+độđo được cho phép. Cách này hỗtrợthay thành phần, đồng thời giữcác yêu cầu giao diện cần
+thiết.
+3.3.2. Dữliệu và thuật toán
+D4: Quản lý mapping ID và mảng tương tác trong Dataset
+ID gốc được dùng khi giao tiếp với bên ngoài, còn chỉsốnội bộdùng đểtruy cập mảng và ma
+trận. Các ma trận CSR/CSC được lưu đệm sau khi tạo. Nếu chương trình sửa mapping hoặc
+mảng công khai mà không cập nhật bộđệm, các dạng biểu diễn của cùng dữliệu có thểkhông
+còn khớp nhau.
+D5: Cho phép cấu hình cách nạp dữliệu
+Reader hỗtrợUIR/UIRT; MovieLensSource lưu thông tin nguồn và định dạng của từng biến
+thểMovieLens. Khi nạp tệp cục bộ, load_feedback() sửdụng các tùy chọn mặc định của bộđọc.
+Tệp có ký tựphân cách hoặc dòng tiêu đềkhác mặc định cần một bộđọc có cách xửlý phù hợp.
+Hiện tại, tệp được nạp vào bộnhớ; Dataset.build() giữtương tác trùng đầu tiên và cảnh báo,
+còn RatioSplit từchối dữliệu trùng trước khi chia tập.
+
+D6: Cung cấp ba mô hình với cách tiếp cận khác nhau
+Popularity dùng tần suất tương tác làm mô hình cơ sởcó chi phí thấp; UserKNN dựa vào độ
+tương đồng giữa người dùng; MF học các nhân tốtiềm ẩn. Điểm dựđoán của Popularity không
+phụthuộc vào người dùng. UserKNN dùng ma trận đặc, cần bộnhớO(UI + U 2) với U người
+dùng và I sản phẩm. MF cần điều chỉnh siêu tham sốvà chưa có phương án dựphòng cho người
+dùng hoặc sản phẩm chưa xuất hiện trong tập huấn luyện.
+3.3.3. Đánh giá và kết quả
+D7: Chia các tập không giao nhau và có thểtái lập
+RatioSplit sửdụng seed đểchia ngẫu nhiên các tương tác. BaseMethod kiểm tra các cặp trùng
+giữa các tập và giữnhất quán chỉsốnội bộkhi tạo Dataset đánh giá. Cách chia này không dựa
+trên thời gian hoặc phân tầng theo người dùng. Khi lọc ID chưa biết, sốtương tác và sốngười
+dùng đủđiều kiện đánh giá có thểgiảm.
+D8: Quy định rõ sản phẩm được xét khi đánh giá
+Bộđánh giá loại các mẫu dương của tập huấn luyện và xác thực khỏi danh sách ứng viên.
+recommend(remove_seen=True) lại loại tất cảsản phẩm người dùng đã tương tác trong tập
+huấn luyện. Người dùng không có mẫu dương hợp lệởtập đích được bỏqua; các cặp bằng điểm
+trong AUC không được cộng điểm. Nếu một giá trịđộđo không xác định, trung bình tính từnó
+cũng có thểkhông xác định.
+D9: Tách dữliệu kết quảkhỏi cách hiển thị
+Result lưu điểm tổng hợp và điểm theo từng người dùng; ExperimentResult tạo bảng và các bản
+ghi đểxuất JSON. JSON hiện chưa lưu đầy đủsiêu tham sốmô hình hoặc điểm chi tiết của
+từng người dùng. Chương trình so sánh riêng bổsung thông tin thực nghiệm đểthuận tiện cho
+việc chạy lại.
+3.3.4. Lưu trữvà triển khai dịch vụ
+
+D10: Lưu mô hình cùng tập huấn luyện
+save() dùng pickle đểlưu bản sao của mô hình, gồm tham số, mapping ID và các tương tác huấn
+luyện. Sao chép sâu làm tăng lượng bộnhớsửdụng; khảnăng nạp lại phụthuộc vào các lớp
+Python và thư viện liên quan. Chỉnên nạp tệp từnguồn đáng tin cậy. Nếu truyền thư mục vào
+load(), chương trình chọn tệp pickle có tên đứng cuối theo thứtựtừđiển.
+D11: Dùng FastAPI đểcung cấp các chức năng của thư viện
+Serving gọi lại recommend() và BaseMethod.eval() thay vì viết lại thuật toán. EvaluateQuery
+kiểm tra dữliệu yêu cầu; _safe_eval() giới hạn việc tạo độđo bằng danh sách cho phép dựa
+trên AST. Trạng thái và khóa chỉcó hiệu lực trong từng tiến trình. Dịch vụchưa có xác thực
+truy cập, đồng bộgiữa các worker hoặc cập nhật mô hình trực tuyến.
+D12: Dùng chung các hàm lưu tệp và tải dữliệu
+Các tiện ích kiểm tra chứng chỉHTTPS, giới hạn đường dẫn, ghi vào tệp tạm và chỉthay tệp
+đích sau khi hoàn tất. Các thành phần có thểgọi lại những hàm này thay vì tựcài đặt. Hệ
+thống chưa có giao dịch cơ sởdữliệu, phối hợp phân tán hay kiểm tra checksum của nội dung
+tải xuống. data.cache tiếp tục xuất các hàm từvịtrí mới đểhỗtrợmã sửdụng API cũ.
+3.4. Kiểm thửvà xửlý lỗi
+Nhật ký tests.log trong thư mục report/evidence ghi nhận lần chạy ngày 4 tháng 11 năm
+2026: 227 ca kiểm thửvà 50 kiểm thửcon đều đạt trong 6.70 giây, kèm một cảnh báo
+ngừng hỗtrợcủa Starlette TestClient/httpx. Đây là kết quảcủa lần chạy được lưu cùng báo
+cáo; các nhóm kiểm thửgồm:
+Dữliệu – Kiểm tra cách đọc và biểu diễn tương tác
+Kiểm tra UIR/UIRT, ký tựphân cách, ID hoặc điểm không hợp lệ, mapping ID, bộđệm ma
+trận và các hàm nạp dữliệu.
+
+Mô hình – Kiểm tra giao diện và trạng thái sửdụng
+Kiểm tra fit(), rank(), recommend(), tham sốkhông hợp lệ, ID chưa biết, việc gọi mô hình trước
+khi huấn luyện và khảnăng lưu, nạp mô hình.
+Đánh giá và độđo – Kiểm tra dữliệu chia tập và cách tính
+Kiểm tra các tập không giao nhau, cặp trùng lặp, việc giữtrạng thái cũ khi tạo lại dữliệu thất
+bại, mapping ID, công thức độđo và giá trịK.
+Thực nghiệm – Kiểm tra quy trình và tệp kết quả
+Kiểm tra giao diện mô hình và độđo, cấu hình đầu vào, thư mục kết quả, nội dung JSON/TXT
+và cách biểu diễn giá trịkhông xác định.
+Dịch vụ– Kiểm tra yêu cầu và phản hồi HTTP
+Kiểm tra khởi động, cấu trúc yêu cầu, danh sách độđo cho phép, việc ghi nhận phản hồi và các
+trường hợp trảlỗi HTTP.
+Tiện ích – Kiểm tra các hàm dùng chung
+Kiểm tra bộsinh sốngẫu nhiên, lấy dữliệu theo chỉsố, giới hạn đường dẫn và thao tác tải, giải
+nén bằng các đối tượng mô phỏng.
+Xửlý lỗi – Chuyển lỗi của thư viện thành phản hồi HTTP
+DataFormatError và RecSysException hiện thuộc hai hệphân cấp ngoại lệriêng. Serving bắt
+các loại lỗi tương ứng và chuyển thành mã HTTP, giúp các thành phần dữliệu và thuật toán
+hoạt động độc lập với FastAPI.
+Kết quảkiểm thửxác nhận các trường hợp đã được cài đặt, chưa bao quát mọi tình huống sử
+dụng. Kiểm thửtải xuống bằng đối tượng mô phỏng chưa xác nhận việc tải thật của mọi biến
+thểdữliệu. TestClient cũng chưa thay thếđược kiểm thửtải khi dịch vụchạy với nhiều worker.

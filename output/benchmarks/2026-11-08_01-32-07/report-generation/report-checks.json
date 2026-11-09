@@ -1,0 +1,13 @@
+{
+  "pages": 50,
+  "rendered_pages": [
+    32,
+    50
+  ],
+  "metric_values_checked": 18,
+  "time_values_checked": 12,
+  "source_snapshots_verified": 36,
+  "boundary_issues": [],
+  "pdf_sha256": "1b7b85eb0e9bfd85172bcddb4aa2fb92198ac1a369224f0c8a6c38db9bd7f862",
+  "benchmark_run_timestamp": "2026-11-08T01:32:23.447938+07:00"
+}

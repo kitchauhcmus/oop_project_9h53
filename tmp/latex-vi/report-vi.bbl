@@ -63,7 +63,6 @@
       \field{sortinithash}{ff3bcf24f47321b42cb156c2cc8a8422}
       \field{labelnamesource}{author}
       \field{labeltitlesource}{title}
-      \field{note}{Phiên bản cài đặt 3.0.1 được sử dụng để so sánh độc lập}
       \field{title}{{Cornac}: A Comparative Framework for Multimodal Recommender Systems}
       \verb{urlraw}
       \verb https://github.com/PreferredAI/cornac

@@ -1,6 +1,7 @@
 """Controlled diagnostics; does not modify project or installed Cornac models.
 
-Run from the repository root: python -m report.evidence.diagnose --help
+Run from the repository root:
+python -m report.evidence.archive.diagnostics.diagnose --help
 """
 import argparse
 import copy

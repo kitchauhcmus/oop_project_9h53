@@ -1,0 +1,29 @@
+\chapter*{\MakeUppercase{Tóm tắt}}
+
+Đồ án xây dựng hệ thống gợi ý phim bằng Python, vận dụng lập trình hướng
+đối tượng để tổ chức mã nguồn thành các module. Hệ thống gồm các thành
+phần xử lý dữ liệu, mô hình gợi ý, đánh giá và dịch vụ HTTP. Dữ liệu
+tương tác được kiểm tra tính hợp lệ và lưu trong đối tượng Dataset,
+quản lý ánh xạ từ ID gốc sang chỉ số nội bộ để phục vụ tính toán.
+Ba mô hình Popularity, UserKNN và Matrix Factorization kế thừa lớp cơ sở
+trừu tượng BaseRecommender, dùng chung giao diện huấn luyện, tính điểm,
+xếp hạng và tạo gợi ý. Các độ đo AUC, NDCG và Recall được cài đặt độc lập,
+cho phép thay đổi tiêu chí đánh giá và tính nhiều độ đo trong cùng một lần chạy.
+
+Phần I trình bày kiến trúc hệ thống, trách nhiệm của từng lớp, cách các
+đối tượng phối hợp và những nguyên lý OOP được áp dụng. Sáu sơ đồ minh
+họa được đặt tại các mục tương ứng, bao gồm sơ đồ trình tự thực nghiệm
+và thiết kế dịch vụ. Các lựa chọn thiết kế được giải thích và đối chiếu
+với mã nguồn để làm rõ lợi ích cũng như hạn chế.
+
+Phần II trình bày thực nghiệm trên MovieLens 100K với tỷ lệ huấn luyện/kiểm
+thử cố định 80/20 và ngưỡng xác định mẫu dương là 4. NDCG và Recall được
+đánh giá tại Top-10; AUC xét toàn bộ cặp dương--âm đủ điều kiện. Trước khi vào
+so sánh với Cornac, các chức năng được kiểm tra bằng bộ kiểm thử trình bày
+ở Phần I, bao gồm trường hợp dữ liệu hoặc tham số không hợp lệ. Nhật ký
+ngày 4/11/2026 ghi nhận toàn bộ 227 test và 50 subtest đều đạt; kết quả này
+chỉ xác nhận các trường hợp đã kiểm tra. Ba mô hình của đồ án được so sánh
+độc lập với Cornac sau khi đối chiếu dữ liệu đầu vào và cách chia tập.
+Báo cáo trình bày chênh lệch kết quả, các khác biệt cài đặt có thể liên quan
+và hướng phát triển tiếp theo. Kết luận được giới hạn trong bộ dữ liệu,
+cấu hình và lần chạy đã ghi nhận.

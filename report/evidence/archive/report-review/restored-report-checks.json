@@ -1,0 +1,17 @@
+{
+  "selected_benchmark": "2026-11-04",
+  "score_values_checked": 18,
+  "timing_values_checked": 12,
+  "pages": 43,
+  "undefined_references": false,
+  "layout_warnings": false,
+  "benchmark_result_pages": [
+    37
+  ],
+  "pdf_sha256": "696c5475deb4586225ed0bfd643e3aa1ab038201881bb9f7b0acd136a53928d0",
+  "latest_benchmark_preserved": "2026-11-08",
+  "appendix_in_pdf": false,
+  "appendix_note": "The appendix is disabled in main-vi.tex and retained as a separate source file.",
+  "chart_values_checked": 20,
+  "comparison_table_values_checked": 20
+}

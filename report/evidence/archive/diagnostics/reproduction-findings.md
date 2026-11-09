@@ -6,7 +6,7 @@ Run from the repository root, using the existing virtual environment:
 
 ```powershell
 .\.venv\Scripts\python.exe -u -m report.evidence.benchmark --data data/movielens/100K/u.data --output output/reproduction/benchmark.json
-.\.venv\Scripts\python.exe -u -m report.evidence.diagnose --output-dir output/reproduction
+.\.venv\Scripts\python.exe -u -m report.evidence.archive.diagnostics.diagnose --output-dir output/reproduction
 ```
 
 Cornac is a benchmark dependency, separate from the project runtime dependencies.

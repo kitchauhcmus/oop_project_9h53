@@ -1,0 +1,34 @@
+% Bản dịch tiếng Việt của main.tex và các chương gốc.
+% Biên dịch từ thư mục report; xem vi/README.md.
+\documentclass[vietnamese]{reportDoCS2025}
+
+\usepackage[T5]{fontenc}
+\usepackage{lmodern}
+\usepackage{anyfontsize}
+\usepackage{needspace}
+\titlespacing*{\chapter}{0pt}{-24pt}{1.0em}
+\setlength{\emergencystretch}{2em}
+\renewcommand{\partname}{Phần}
+\renewcommand{\today}{ngày \number\day\space tháng \number\month\space năm \number\year}
+
+\university{ĐẠI HỌC QUỐC GIA THÀNH PHỐ HỒ CHÍ MINH}
+\school{TRƯỜNG ĐẠI HỌC KHOA HỌC TỰ NHIÊN\\KHOA CÔNG NGHỆ THÔNG TIN}
+\title{Recommendation System}
+\subtitle{Báo cáo đồ án môn học\\CS10003 - Phương pháp lập trình hướng đối tượng}
+\students{Nguyễn Xuân Hoàng \\Nguyễn Châu Tuấn Kiệt \\Đặng Lê Hưng Thịnh \\Ngô Phạm Hồng Thức}
+\supervisors{TS. Lê Trung Hoàng}
+\addbibresource{vi/biblio.bib}
+
+\begin{document}
+\cover
+\pageNumber
+{\linespread{1.2}\selectfont\contents}
+\listTables
+\listImages
+\input{vi/symbol_lists}
+\input{vi/summary}
+\input{vi/sample_chapter}
+\insertbibliography
+\startappendix
+\input{vi/appendices/benchmark}
+\end{document}

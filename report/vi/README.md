@@ -32,7 +32,15 @@ powershell -ExecutionPolicy Bypass -File report/vi/build.ps1
 ```
 
 Kết quả: `output/pdf/report-vi.pdf`. Các tệp trung gian và nhật ký nằm trong
-`tmp/latex-vi/`. Báo cáo tiếng Anh không bị ghi đè.
+`tmp/latex-vi/`. Lệnh biên dịch này không ghi đè PDF tiếng Anh; hai bản dùng chung số liệu benchmark.
+
+Bảng số liệu và biểu đồ đang dùng bản lịch sử ngày 04/11/2026 trong
+`report/evidence/benchmark-legacy.json`. `benchmark.json` và
+`benchmark-notes.md` lưu lần đo mới hơn ngày 08/11, chưa được chọn vào báo cáo.
+Phụ lục benchmark được giữ trong mã nguồn nhưng đang tắt trong `main-vi.tex`.
+Xem [hướng dẫn chuẩn bị và chạy benchmark](../evidence/README.md) trước khi
+chạy `update_benchmark_report.py`, vì lệnh này thay các macro số liệu dùng
+chung cho cả hai bản ngôn ngữ bằng lần đo mới.
 
 Cũng có thể chạy thủ công từ thư mục `report/`:
 

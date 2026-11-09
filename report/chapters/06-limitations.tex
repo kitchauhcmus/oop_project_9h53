@@ -23,10 +23,11 @@ manageable for a small demonstration but do not establish scalability to
 millions of users. Sparse neighbourhood computation, more efficient AUC, and
 memory/latency measurements across dataset sizes are possible extensions.
 
-MF should be checked on a few hand-calculated interactions, including
-view/copy behavior during updates, and extended with validation-based early
-stopping. Algorithm changes require new tests and benchmark results; the
-measurements here retain the supplied implementation.
+The measured MF copies the user vector before updating its factors. Further
+optimizations should be checked against hand-calculated interactions or a
+small reference and extended with validation-based early stopping. Algorithm
+changes require new tests and benchmark results; source snapshots identify
+the implementation used by the replacement benchmark.
 
 Public Dataset mappings and arrays need an immutability convention or cache
 invalidation when modified. Exception hierarchies could be unified and shared

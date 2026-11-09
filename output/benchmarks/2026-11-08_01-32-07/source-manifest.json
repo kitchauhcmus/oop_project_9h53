@@ -1,0 +1,146 @@
+{
+  "recsys/exceptions.py": {
+    "sha256": "d8f3b66c02c5b43314fe007c1341ebe9277f5f8e1b50344780e286c83c5061cb",
+    "snapshot": "source/recsys/exceptions.py"
+  },
+  "recsys/__init__.py": {
+    "sha256": "b62e494539508067e123f926a98c31512c47deb205b43b70f6cea966fcd48315",
+    "snapshot": "source/recsys/__init__.py"
+  },
+  "recsys/data/cache.py": {
+    "sha256": "078f04e22d8925dfbe7d222ae37278b7495b529e46a83a385c948254a0762013",
+    "snapshot": "source/recsys/data/cache.py"
+  },
+  "recsys/data/dataset.py": {
+    "sha256": "e88bd36b59dcbc4b9e36f33b6e85795681fef95a2b42d5d8923392da90c4a8fe",
+    "snapshot": "source/recsys/data/dataset.py"
+  },
+  "recsys/data/reader.py": {
+    "sha256": "49a43e2f7df76dc5617b4ced91e2341fdb999d8ca56b8e6f3d8ac18c3c9bc4c8",
+    "snapshot": "source/recsys/data/reader.py"
+  },
+  "recsys/data/__init__.py": {
+    "sha256": "379cf112e84120947d8eec038670efdece95a4165c3bd773a405f505fd5f858b",
+    "snapshot": "source/recsys/data/__init__.py"
+  },
+  "recsys/datasets/movielens.py": {
+    "sha256": "610209cd8b2c9e664ae39940b1709db2651be78a56e1bbe1690eef34c8c1d86f",
+    "snapshot": "source/recsys/datasets/movielens.py"
+  },
+  "recsys/datasets/__init__.py": {
+    "sha256": "1276e6bafb9da198706e2799c2232b07eb1b70f99a0cfdd9cefa8b2391531e0b",
+    "snapshot": "source/recsys/datasets/__init__.py"
+  },
+  "recsys/eval_methods/base_method.py": {
+    "sha256": "14d91c1ca63f0767dfe77a03ea7962b7bf0c84d3cb76abf14e450c3087b611d5",
+    "snapshot": "source/recsys/eval_methods/base_method.py"
+  },
+  "recsys/eval_methods/ratio_split.py": {
+    "sha256": "2b8d84344b361b81302199902526a031de8c4c847a9553a714ebfa2c70a30980",
+    "snapshot": "source/recsys/eval_methods/ratio_split.py"
+  },
+  "recsys/eval_methods/__init__.py": {
+    "sha256": "f730d1221520682b7470a763cacc9d3a71c6db598d73fbe29238128c1fe7f3f1",
+    "snapshot": "source/recsys/eval_methods/__init__.py"
+  },
+  "recsys/experiment/experiment.py": {
+    "sha256": "71234560566a99321d8e14fda68fac356122394ead01ebe226ee24d8cb4cb71f",
+    "snapshot": "source/recsys/experiment/experiment.py"
+  },
+  "recsys/experiment/result.py": {
+    "sha256": "2be253e0206f6b606aa18fdd57c9107836210f58cf197644fe2f5fe51bc38779",
+    "snapshot": "source/recsys/experiment/result.py"
+  },
+  "recsys/experiment/__init__.py": {
+    "sha256": "d9a2e13f8f0412dcb99af0fb02421e7561291dd008a5996dbc04f1c8626d8641",
+    "snapshot": "source/recsys/experiment/__init__.py"
+  },
+  "recsys/metrics/ranking.py": {
+    "sha256": "10634d9e0bc9f584c3ec3fef53dc1a0d9328c23f0e0833c45c63c33f0d49ff03",
+    "snapshot": "source/recsys/metrics/ranking.py"
+  },
+  "recsys/metrics/__init__.py": {
+    "sha256": "9d2efdfb444c1f4cfcdff69f423261106adf01c69e0379c1885960180fad95ea",
+    "snapshot": "source/recsys/metrics/__init__.py"
+  },
+  "recsys/models/base.py": {
+    "sha256": "7632521a8047673bc0546cbabff543c644df628daaf819ac09711116e4d2dbcb",
+    "snapshot": "source/recsys/models/base.py"
+  },
+  "recsys/models/matrix_factorization.py": {
+    "sha256": "532cca57994577e88e7bd3467056be5c72cafe3cb1df92ad7425e1725b4e1048",
+    "snapshot": "source/recsys/models/matrix_factorization.py"
+  },
+  "recsys/models/popularity.py": {
+    "sha256": "abe00dcbe9e65335df69b1246509c65670a7de73ecd40bca4b16e2490f6c2a0f",
+    "snapshot": "source/recsys/models/popularity.py"
+  },
+  "recsys/models/user_knn.py": {
+    "sha256": "9e5514a1f9c8da0cfd4c15c6eac1bccda9c0ae0706a0d41bb0c081c041bec799",
+    "snapshot": "source/recsys/models/user_knn.py"
+  },
+  "recsys/models/__init__.py": {
+    "sha256": "c61eebbd6e11079aaafc3b4708f1821e6a7af3c6ec149e20b5084c925b9383bb",
+    "snapshot": "source/recsys/models/__init__.py"
+  },
+  "recsys/serving/app.py": {
+    "sha256": "cc6903b56a4d0da44698994057733753d16ffa382be9fe246975c2970236d47b",
+    "snapshot": "source/recsys/serving/app.py"
+  },
+  "recsys/utils/common.py": {
+    "sha256": "e7a4173f1d67c754019be18119cbe4b2f5bcfa87ba98cb73486e10057078aac1",
+    "snapshot": "source/recsys/utils/common.py"
+  },
+  "recsys/utils/download.py": {
+    "sha256": "516c0d32003b8dbd7d873b7f86af1e48bab69beabe9bf6388a0da4a29bd1bbb2",
+    "snapshot": "source/recsys/utils/download.py"
+  },
+  "recsys/utils/__init__.py": {
+    "sha256": "403d4590f2e9034dd9ad60125d4b555e587a8367244f3e4223e90226e3a0d60c",
+    "snapshot": "source/recsys/utils/__init__.py"
+  },
+  "report/evidence/benchmark.py": {
+    "sha256": "0ff13f5c156dfbd48796feb07944f21a099442b243670a2b87ffa459ffee33f1",
+    "snapshot": "source/report/evidence/benchmark.py"
+  },
+  "report/evidence/run_benchmark.ps1": {
+    "sha256": "ed6bed7f8bd86c227775d1d361a49b05dbb78712b1bb03556c105385e9eb8572",
+    "snapshot": "source/report/evidence/run_benchmark.ps1"
+  },
+  "requirements.txt": {
+    "sha256": "a20a78a4563c7434ad594cb08cfcb56412badfe1ae2dcbb695714d55bbd735e7",
+    "snapshot": "source/requirements.txt"
+  },
+  "cornac/models/knn/recom_knn.py": {
+    "sha256": "f9fd6b302b9b654083fd1db540926b1e76293f24dcc51bb4d9c56e4eac468df3",
+    "snapshot": "source/cornac/models/knn/recom_knn.py"
+  },
+  "cornac/models/knn/similarity.pyx": {
+    "sha256": "366e7cbc59453801ed8bedc8d13e28c5fbf7fddb2d06aa4046ca351a3b0f3f98",
+    "snapshot": "source/cornac/models/knn/similarity.pyx"
+  },
+  "cornac/models/knn/similarity.h": {
+    "sha256": "a473499a8edf9fd886cf99c3b26438ce5ca9f049ac91a6b104e284dab30710c1",
+    "snapshot": "source/cornac/models/knn/similarity.h"
+  },
+  "cornac/models/mf/recom_mf.py": {
+    "sha256": "93582567bb13dbe0f50a07cb26b9ce91f111ea26137c4e3a8de3be54c894bb9f",
+    "snapshot": "source/cornac/models/mf/recom_mf.py"
+  },
+  "cornac/models/mf/backend_cpu.pyx": {
+    "sha256": "9217fbba928c8e61cf1d3517090c6be01ee9ed4048db8e3f01f8476207fb91b1",
+    "snapshot": "source/cornac/models/mf/backend_cpu.pyx"
+  },
+  "cornac/models/recommender.py": {
+    "sha256": "ac4b137a70639db714f0ed2ff1f760920dc38900ed75a91a1d299c404bc250c6",
+    "snapshot": "source/cornac/models/recommender.py"
+  },
+  "cornac/eval_methods/base_method.py": {
+    "sha256": "e4cd5dd3f7f6b4e7ebb77226c80b0fd4b5b647f698b04d47decbead4cd74b66b",
+    "snapshot": "source/cornac/eval_methods/base_method.py"
+  },
+  "cornac/metrics/ranking.py": {
+    "sha256": "b7678d6913c0625d085e2aa3d004ade063cb8fa650dd705e1651a0f88f22d443",
+    "snapshot": "source/cornac/metrics/ranking.py"
+  }
+}

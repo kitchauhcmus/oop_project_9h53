@@ -1,0 +1,152 @@
+\chapter{Hồ sơ benchmark và cách tái lập}
+\label{app:benchmark}
+
+\section{Thời điểm và điều kiện thực hiện}
+Các bảng ở Chương~\ref{chap:results} được cập nhật từ lần chạy
+\BenchmarkDateVi{}. Thời điểm bắt đầu là \BenchmarkStartedAt{}, kết thúc
+lúc \BenchmarkFinishedAt{}. Thời gian được ghi theo múi giờ Việt Nam.
+Mỗi mô hình được chạy một lần với cấu hình cố định, không warm-up và
+không điều chỉnh siêu tham số theo điểm kiểm thử.
+
+\begin{table}[H]\centering
+\caption{Môi trường của lần benchmark được dùng trong báo cáo.}
+\begin{tabularx}{\linewidth}{l >{\raggedright\arraybackslash}X}\toprule
+Thành phần & Thông tin ghi nhận\\\midrule
+CPU & \BenchmarkCPU{}; \BenchmarkLogicalCPUs{} bộ xử lý logic\\
+RAM & \BenchmarkRAM{} GiB do hệ điều hành nhận diện\\
+Hệ điều hành & \BenchmarkOS{}\\
+Python & \BenchmarkPython{}\\
+Thư viện & NumPy \BenchmarkNumpy{}; SciPy \BenchmarkScipy{}; Cornac \BenchmarkCornac{}\\
+Backend & CPU ở cả hai bên; Cornac MF dùng optimizer SGD, không dừng sớm\\
+Luồng & Cornac num\_threads=1; OPENBLAS/OMP/MKL đặt bằng 1 trước khi import\\
+Kiểm tra BLAS & Hai DLL OpenBLAS của NumPy và SciPy được truy vấn trực tiếp, đều dùng một luồng\\\bottomrule
+\end{tabularx}
+\end{table}
+
+Thứ tự đo là RecSys Popularity, UserKNN, MF, sau đó Cornac MostPop,
+UserKNN và MF. Thời gian huấn luyện và kiểm thử lấy từ lời gọi evaluate()
+của từng thư viện; tổng thời gian lời gọi được đo thêm bằng perf\_counter.
+Không tính thời gian import, chuẩn bị dữ liệu và kiểm tra chéo bộ đánh
+giá vào các trường thời gian này. CPU affinity, chế độ nguồn và tải từ
+các ứng dụng khác không được cố định, nên thời gian của một lần chạy
+chưa đủ đại diện cho hiệu năng ổn định.
+
+\section{Dữ liệu, cấu hình và các kiểm tra đối chiếu}
+Benchmark dùng MovieLens 100K theo UIRT, chia train/test 80/20 với seed
+123; không dùng tập xác thực. Tập train có 80,000 tương tác, 943 người
+dùng và 1,656 phim. Tập test còn 19,971 tương tác sau khi loại 29 tương
+tác có ID chưa biết. Các độ đo được lấy trung bình trên cùng
+\BenchmarkEligibleUsers{} người dùng có mẫu dương hợp lệ.
+
+Điểm đánh giá gốc 1--5 được giữ khi huấn luyện. Ngưỡng 4 xác định mẫu
+dương; NDCG và Recall dùng K=10, AUC xét mọi cặp dương--âm đủ điều kiện
+và cho các cặp bằng điểm đóng góp 0. Không lấy mẫu âm. Cấu hình mô hình
+được nêu ở Bảng~\ref{tab:configuration}.
+
+Các kiểm tra đã thực hiện gồm:
+\begin{enumerate}
+    \item So sánh mapping ID, toàn bộ mảng người dùng/sản phẩm/điểm và
+dấu thời gian của tập train và test giữa hai thư viện. Chương trình dừng
+nếu phát hiện khác biệt.
+    \item Đối chiếu Popularity và MostPop: cả ba độ đo khớp trong ngưỡng
+sai số tuyệt đối $10^{-12}$, không dùng sai số tương đối.
+    \item Với từng mô hình đã huấn luyện, giữ cố định điểm dự đoán và
+cách xếp hạng rồi đưa vào cả hai bộ đánh giá. Điểm trung bình và điểm
+từng người dùng khớp trong ngưỡng $10^{-12}$ cho cả sáu mô hình.
+Chênh lệch lớn nhất theo người dùng ghi nhận là \BenchmarkEvaluatorDelta{}.
+    \item Kiểm tra mã băm trước và sau benchmark: dữ liệu và các tệp
+mã nguồn được ghi nhận không thay đổi trong lúc chạy.
+\end{enumerate}
+
+Các mã băm SHA256 dưới đây giúp nhận diện đúng dữ liệu và mã nguồn đã đo.
+Mã băm tập train/test thô được tính trên JSON UTF-8 với ensure\_ascii=False,
+giữ thứ tự dòng sau phép hoán vị. Mã băm của các mảng sau lọc và các tệp
+nguồn khác được lưu trong benchmark.json và source-manifest.json.
+
+\par\medskip\noindent\textbf{Tệp u.data}\par\nobreak
+\noindent{\footnotesize\texttt{\BenchmarkDatasetSha}}\par
+\medskip\noindent\textbf{Tập train thô}\par\nobreak
+\noindent{\footnotesize\texttt{\BenchmarkTrainSha}}\par
+\medskip\noindent\textbf{Tập test thô}\par\nobreak
+\noindent{\footnotesize\texttt{\BenchmarkTestSha}}\par
+\medskip\noindent\textbf{matrix\_factorization.py được đo}\par\nobreak
+\noindent{\footnotesize\texttt{\BenchmarkMFSha}}\par
+\medskip\noindent\textbf{benchmark.py được chạy}\par\nobreak
+\noindent{\footnotesize\texttt{\BenchmarkRunnerSha}}\par
+
+Git HEAD tại thời điểm đo là \texttt{\BenchmarkGitHead}.
+Working tree có thay đổi chưa commit, nên bản sao từng tệp trong source/
+và source-manifest.json là căn cứ xác định chính xác mã đã chạy.
+
+\section{Các khác biệt cần lưu ý khi giải thích kết quả}
+\oopDesignEntry{Vì sao cùng seed nhưng MF không cho cùng kết quả?}{%
+Đồ án dùng default\_rng, khởi tạo vector với độ lệch chuẩn 0.1 và xáo
+trộn tương tác ở mỗi epoch. Cornac dùng RandomState, độ lệch chuẩn 0.01
+và backend CPU duyệt các tương tác theo thứ tự đầu vào. Seed bằng nhau
+chưa tạo ra cùng tham số ban đầu hoặc cùng thứ tự cập nhật.
+}
+
+\oopDesignEntry{Phiên bản MF nào được đo?}{%
+Phiên bản hiện tại dùng pu=P[u].copy() trước khi cập nhật, nên cả P và Q
+đều được cập nhật từ các vector trước bước SGD đó. Bảng mới thay thế số
+liệu của phiên bản cũ; bản sao mã nguồn và mã băm đã được lưu cùng lần chạy.
+}
+
+\oopDesignEntry{Vì sao UserKNN khác dù cùng k=10 và cosine?}{%
+Hai bên khác phạm vi tính cosine, cách chọn láng giềng theo người dùng
+hay theo sản phẩm, cách trừ trung bình và mẫu số chuẩn hóa.
+mean\_centered=False của Cornac điều khiển ma trận dùng tính độ tương
+đồng; dự đoán từ điểm đánh giá vẫn dùng độ lệch so với trung bình.
+Kiểm tra cùng điểm dự đoán cho thấy hai bộ đánh giá nhất quán trong lần
+chạy này, nhưng chưa xác định một lựa chọn duy nhất gây toàn bộ chênh lệch.
+}
+
+\oopDesignEntry{Vì sao MF của đồ án huấn luyện lâu hơn?}{%
+Đồ án thực hiện 80,000 tương tác qua 100 epoch, tương ứng 8 triệu bước
+cập nhật trong vòng lặp Python, kèm nhiều phép tính NumPy trên vector nhỏ.
+Cornac dùng vòng cập nhật Cython đã biên dịch. Cả hai lần đo đều dùng CPU;
+benchmark không sử dụng GPU. Tỷ lệ thời gian ghi nhận chỉ mô tả lần chạy
+hiện tại, không phải mức tăng tốc bảo đảm cho mọi máy hoặc dữ liệu.
+}
+
+\oopDesignEntry{Có thể kết luận mô hình nào tốt hơn nói chung không?}{%
+Một bộ dữ liệu, một seed và một lần đo chưa đủ để kiểm định ý nghĩa thống
+kê hoặc kết luận về mọi cấu hình. Cần chọn siêu tham số trên tập xác thực,
+đo nhiều lần và báo cáo độ phân tán trước khi đưa ra kết luận rộng hơn.
+}
+
+\section{Tệp lưu trữ và cách chạy lại}
+Thư mục của lần benchmark hiện tại là:
+\par\smallskip\noindent\texttt{\BenchmarkRunPath}\par\smallskip
+Các tệp được lưu gồm:
+\begin{description}
+    \item[benchmark.json và benchmark.log] Kết quả đầy đủ, siêu dữ liệu
+và log của quá trình chạy.
+    \item[environment.json và numpy-config.txt] Phần cứng, phiên bản
+các gói, cấu hình NumPy và thông tin truy vấn số luồng OpenBLAS.
+    \item[source/ và source-manifest.json] Bản sao mã nguồn đã chạy và
+SHA256 của từng tệp.
+    \item[Các tệp *-per-user.json] Điểm từng độ đo theo ID nội bộ của
+người dùng cho từng mô hình.
+    \item[previous-report/] Bảng số liệu, kết quả và nội dung báo cáo
+trước khi được thay bằng lần benchmark này.
+    \item[report-generation/] Chương trình sinh số liệu, các tệp LaTeX
+và ghi chú dùng để cập nhật báo cáo.
+\end{description}
+
+Chạy các lệnh sau từ thư mục gốc của dự án, trong môi trường có phiên bản
+thư viện tương ứng và tệp dữ liệu đúng mã băm:
+\begin{verbatim}
+powershell -NoProfile -ExecutionPolicy Bypass `
+  -File report/evidence/run_benchmark.ps1
+.\.venv\Scripts\python.exe `
+  report/evidence/update_benchmark_report.py
+powershell -NoProfile -ExecutionPolicy Bypass `
+  -File report/vi/build.ps1
+\end{verbatim}
+
+Mỗi lần chạy tạo thư mục timestamp riêng và cập nhật benchmark.json/log
+trong report/evidence khi hoàn tất thành công. Chương trình sinh báo cáo
+lấy số liệu từ JSON để cập nhật bảng, biểu đồ, ngày chạy và thông tin
+môi trường. Khi thay thuật toán hoặc giao thức, cần kiểm tra lại cả phần
+diễn giải kết quả, không chỉ thay các con số.

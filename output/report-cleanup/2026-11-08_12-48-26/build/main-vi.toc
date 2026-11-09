@@ -1,0 +1,47 @@
+\contentsline {chapter}{MỤC LỤC}{1}{section*.1}%
+\contentsline {chapter}{DANH MỤC CÁC BẢNG}{3}{section*.3}%
+\contentsline {chapter}{DANH MỤC CÁC HÌNH VẼ, ĐỒ THỊ}{4}{section*.5}%
+\contentsline {part}{I\hspace {1em}Tài liệu thiết kế}{8}{part.1}%
+\contentsline {chapter}{\numberline {1}Phát biểu bài toán và kiến trúc hệ thống}{9}{chapter.1}%
+\contentsline {section}{\numberline {1.1}Mục tiêu, phạm vi và phân công nhóm}{9}{section.1.1}%
+\contentsline {section}{\numberline {1.2}Kiến trúc hệ thống}{10}{section.1.2}%
+\contentsline {section}{\numberline {1.3}Quy trình xây dựng, đánh giá mô hình và triển khai hệ thống}{10}{section.1.3}%
+\contentsline {chapter}{\numberline {2}Thiết kế lớp và luồng thực thi}{12}{chapter.2}%
+\contentsline {section}{\numberline {2.1}Dữ liệu và quá trình nạp dữ liệu}{12}{section.2.1}%
+\contentsline {section}{\numberline {2.2}Các mô hình gợi ý}{13}{section.2.2}%
+\contentsline {section}{\numberline {2.3}Các lớp đánh giá và thực nghiệm}{14}{section.2.3}%
+\contentsline {section}{\numberline {2.4}Trình tự thực thi thực nghiệm}{18}{section.2.4}%
+\contentsline {section}{\numberline {2.5}Triển khai hệ thống qua HTTP với FastAPI}{19}{section.2.5}%
+\contentsline {chapter}{\numberline {3}Nguyên lý OOP, quyết định thiết kế và kiểm thử}{22}{chapter.3}%
+\contentsline {section}{\numberline {3.1}Các nguyên lý OOP được áp dụng}{22}{section.3.1}%
+\contentsline {section}{\numberline {3.2}Mẫu thiết kế và cơ chế mở rộng}{23}{section.3.2}%
+\contentsline {section}{\numberline {3.3}Các lựa chọn thiết kế, lợi ích và hạn chế}{24}{section.3.3}%
+\contentsline {subsection}{\numberline {3.3.1}Tổ chức và quy trình chung}{24}{subsection.3.3.1}%
+\contentsline {subsection}{\numberline {3.3.2}Dữ liệu và thuật toán}{25}{subsection.3.3.2}%
+\contentsline {subsection}{\numberline {3.3.3}Đánh giá và kết quả}{26}{subsection.3.3.3}%
+\contentsline {subsection}{\numberline {3.3.4}Lưu trữ và triển khai dịch vụ}{26}{subsection.3.3.4}%
+\contentsline {section}{\numberline {3.4}Kiểm thử và xử lý lỗi}{27}{section.3.4}%
+\contentsline {part}{II\hspace {1em}Báo cáo thực nghiệm}{29}{part.2}%
+\contentsline {chapter}{\numberline {4}Bộ dữ liệu, thuật toán và thiết lập thực nghiệm}{30}{chapter.4}%
+\contentsline {section}{\numberline {4.1}MovieLens 100K và tiền xử lý}{30}{section.4.1}%
+\contentsline {section}{\numberline {4.2}Cách chia dữ liệu và bảo đảm điều kiện so sánh}{30}{section.4.2}%
+\contentsline {section}{\numberline {4.3}Các mô hình gợi ý}{31}{section.4.3}%
+\contentsline {subsection}{\numberline {4.3.1}Popularity}{31}{subsection.4.3.1}%
+\contentsline {subsection}{\numberline {4.3.2}KNN dựa trên người dùng}{32}{subsection.4.3.2}%
+\contentsline {subsection}{\numberline {4.3.3}Phân rã ma trận (MF)}{32}{subsection.4.3.3}%
+\contentsline {section}{\numberline {4.4}Cấu hình và môi trường}{33}{section.4.4}%
+\contentsline {chapter}{\numberline {5}Độ đo đánh giá, kết quả và so sánh với Cornac}{34}{chapter.5}%
+\contentsline {section}{\numberline {5.1}Định nghĩa độ đo và cách tổng hợp}{34}{section.5.1}%
+\contentsline {subsection}{\numberline {5.1.1}Recall@K}{34}{subsection.5.1.1}%
+\contentsline {subsection}{\numberline {5.1.2}NDCG@K}{34}{subsection.5.1.2}%
+\contentsline {subsection}{\numberline {5.1.3}AUC và cách xử lý điểm bằng nhau}{35}{subsection.5.1.3}%
+\contentsline {subsection}{\numberline {5.1.4}Trung bình theo người dùng và giá trị không xác định}{35}{subsection.5.1.4}%
+\contentsline {section}{\numberline {5.2}Kết quả đo được}{35}{section.5.2}%
+\contentsline {section}{\numberline {5.3}Thảo luận}{37}{section.5.3}%
+\contentsline {subsection}{\numberline {5.3.1}Hai cách cài đặt UserKNN}{38}{subsection.5.3.1}%
+\contentsline {subsection}{\numberline {5.3.2}Hai cách cài đặt MF}{38}{subsection.5.3.2}%
+\contentsline {chapter}{\numberline {6}Hạn chế, hướng phát triển và kết luận}{39}{chapter.6}%
+\contentsline {section}{\numberline {6.1}Giới hạn của đồ án}{39}{section.6.1}%
+\contentsline {section}{\numberline {6.2}Hướng phát triển}{40}{section.6.2}%
+\contentsline {section}{\numberline {6.3}Kết luận}{41}{section.6.3}%
+\contentsline {chapter}{TÀI LIỆU THAM KHẢO}{42}{section*.26}%

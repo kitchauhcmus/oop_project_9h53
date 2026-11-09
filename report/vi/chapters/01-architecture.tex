@@ -8,6 +8,13 @@ phương pháp lập trình hướng đối tượng (OOP) để phân chia trá
 xác định giao diện chung và tạo điều kiện mở rộng hệ thống. Phạm vi đồ án gồm
 ba mô hình gợi ý, ba độ đo xếp hạng và triển khai hệ thống qua FastAPI.
 
+Trong báo cáo, sản phẩm là đối tượng được gợi ý; với MovieLens, mỗi sản
+phẩm tương ứng một phim. RecSys là tên hệ thống của đồ án trong các bảng
+và biểu đồ. Popularity, UserKNN và MF lần lượt là tên gọi ngắn của các lớp
+PopularityRecommender, UserKNNRecommender và MatrixFactorization.
+Điểm đánh giá là giá trị người dùng cung cấp; điểm dự đoán do mô hình tính;
+giá trị độ đo là kết quả đánh giá bằng AUC, NDCG hoặc Recall.
+
 \begin{table}[H]\centering
 \caption{Phân công thành viên theo thông tin trong kho mã nguồn.}
 \begin{tabularx}{\linewidth}{l l >{\raggedright\arraybackslash}X}\toprule
@@ -20,7 +27,7 @@ Ngô Phạm Hồng Thức & 25122044 & Các mô hình gợi ý\\\bottomrule
 \end{table}
 
 Hệ thống cần hỗ trợ đọc dữ liệu UIR/UIRT, chuẩn bị các tập dữ liệu, huấn luyện,
-tính AUC/NDCG/Recall, lưu và nạp mô hình, đề xuất Top-K sản phẩm, ghi nhận phản
+tính AUC/NDCG/Recall, lưu và nạp mô hình, tạo gợi ý Top-K sản phẩm, ghi nhận phản
 hồi và xuất kết quả. Khi dữ liệu hoặc tham số không hợp lệ, ID chưa được ghi
 nhận, hoặc mô hình chưa được huấn luyện, hệ thống phải báo lỗi rõ ràng.
 Các phần tiếp theo trình bày kiến trúc, thiết kế lớp và những lựa chọn của nhóm
@@ -40,7 +47,8 @@ sẵn; Serving cung cấp các chức năng của mô hình đã huấn luyện 
 
 Data cung cấp hàm phục vụ cho việc xử lý dữ liệu, Datasets chuẩn bị nguồn dữ liệu,
 thông tin để đọc và xử lý dữ liệu được tải xuống. Models là các mô hình học từ dữ liệu và
-tính điểm đánh giá dự đoán (cách tính ở Metrics). Evaluation Method quy định cách đánh giá và tổng hợp kết quả,
+tính điểm dự đoán, Metrics sử dụng kết quả dự đoán và dữ liệu thực tế để tính độ đo
+đánh giá. Evaluation Method quy định cách đánh giá và tổng hợp kết quả,
 còn Experiment tổ chức việc so sánh nhiều mô hình. Serving tiếp nhận yêu cầu
 HTTP, gọi chức năng tương ứng rồi định dạng phản hồi.  Ngoài ra còn Utils cung cấp hàm 
 sinh số ngẫu nhiên, lập chỉ mục, lưu bộ nhớ đệm và giúp tải dữ liệu.
@@ -60,12 +68,12 @@ gọi BaseMethod.eval().
 \caption{Đầu vào, đầu ra và quy ước của các phương thức chính.}
 \begin{tabularx}{\linewidth}{l >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X}\toprule
 Phương thức & Đầu vào & Đầu ra\\\midrule
-Reader.read & Tệp, định dạng, ký tự phân cách & Danh sách các thông tin UIR/UIRT định dạng tuple\\
-Dataset.build & Danh sách thông tin dưới định dạng UIR/UIRT & Dataset object với cài đặt phục vụ xử lý thông tin riêng\\
-Model.fit & Tập training và tập xác thực & Mô hình đã huấn luyện\\
-Model.rank & Chỉ số người dùng và các sản phẩm ứng viên & Danh sách đã xếp hạng; điểm theo thứ tự ứng viên đầu vào\\
-Metric.compute & Giá trị thực tế và dự đoán & Giá trị độ đo cho một người dùng\\
-BaseMethod.evaluate & Mô hình và danh sách độ đo & Các đối tượng Result cho tập test/validation\\
-Experiment.run & Dữ liệu, cách đánh giá, danh sách mô hình và độ đo thực hiện & ExperimentResult và hiển thị kết quả đánh giá dưới dạng bảng và được lưu bằng file JSON/TXT\\\bottomrule
+Reader.read & Tệp, định dạng, ký tự phân cách & Danh sách các bộ ba UIR hoặc bộ bốn UIRT\\
+Dataset.build & Danh sách tương tác UIR/UIRT & Đối tượng Dataset có cấu trúc được trình bày ở Chương~\ref{chap:classes}\\
+BaseRecommender.fit & Tập huấn luyện và tập xác thực (tùy chọn) & Chính đối tượng mô hình sau khi huấn luyện\\
+BaseRecommender.rank & Chỉ số người dùng và các sản phẩm ứng viên & Danh sách đã xếp hạng; điểm theo thứ tự ứng viên đầu vào\\
+RankingMetric.compute & Giá trị thực tế và dự đoán & Giá trị độ đo cho một người dùng\\
+BaseMethod.evaluate & Mô hình và danh sách độ đo & Các đối tượng Result cho tập kiểm thử/xác thực\\
+Experiment.run & Dữ liệu, cách đánh giá, danh sách mô hình và độ đo thực hiện (đã lưu khi khởi tạo Experiment) & ExperimentResult; hiển thị bảng và ghi tệp JSON/TXT\\\bottomrule
 \end{tabularx}
 \end{table}

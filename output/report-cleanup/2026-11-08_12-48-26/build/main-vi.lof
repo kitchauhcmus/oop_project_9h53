@@ -1,0 +1,14 @@
+\addvspace {10\p@ }
+\contentsline {figure}{\numberline {1.1}{\ignorespaces Kiến trúc tổng thể của hệ thống.}}{10}{figure.caption.11}%
+\addvspace {10\p@ }
+\contentsline {figure}{\numberline {2.1}{\ignorespaces Các lớp quản lý và nạp dữ liệu.}}{12}{figure.caption.13}%
+\contentsline {figure}{\numberline {2.2}{\ignorespaces Sơ đồ UML cho các mô hình gợi ý được sử dụng}}{13}{figure.caption.14}%
+\contentsline {figure}{\numberline {2.3}{\ignorespaces Các lớp đánh giá và thực nghiệm. Các liên kết biểu diễn tham chiếu dùng chung.}}{15}{figure.caption.15}%
+\contentsline {figure}{\numberline {2.4}{\ignorespaces Trình tự thực thi thực nghiệm cho một mô hình.}}{19}{figure.caption.16}%
+\contentsline {figure}{\numberline {2.5}{\ignorespaces Thành phần Serving, cấu trúc yêu cầu và các thành phần phối hợp xử lý.}}{20}{figure.caption.17}%
+\addvspace {10\p@ }
+\addvspace {10\p@ }
+\addvspace {10\p@ }
+\contentsline {figure}{\numberline {5.1}{\ignorespaces So sánh AUC, NDCG@10 và Recall@10 của UserKNN và MF.}}{37}{figure.caption.24}%
+\contentsline {figure}{\numberline {5.2}{\ignorespaces So sánh thời gian huấn luyện và kiểm thử của UserKNN và MF. Trục thời gian dùng thang log vì chênh lệch lớn.}}{37}{figure.caption.25}%
+\addvspace {10\p@ }

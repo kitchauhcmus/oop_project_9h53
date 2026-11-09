@@ -47,10 +47,11 @@ metrics evaluate the same 918 users in this benchmark.
 
 \section{Measured Results}
 Table~\ref{tab:benchmark} is generated from the JSON output of the run on
-4 November 2026. Each framework independently trains and evaluates its own
+\BenchmarkDateEn{}. Each framework independently trains and evaluates its own
 models after dataset equality checks. The external benchmark does not modify
 project logic. Cornac is installed separately and is not part of the project
-runtime pipeline~\cite{cornac}.
+runtime pipeline~\cite{cornac}. The tables use the current MF implementation,
+which copies the user vector before updating its factors.
 
 \begin{table}[H]\centering\small
 \caption{Test results: one seed, 80/20 split, K=10, and 100 MF epochs.}
@@ -73,7 +74,8 @@ System & Model & Training & Test\\\midrule
 
 Scores are printed to six decimal places; accompanying JSON retains full
 precision. Native training/test fields use time.time(), and total call wall
-time is also recorded using perf\_counter. Timings depend on hardware and load;
+time is also recorded using perf\_counter. Imports, data preparation, and
+post-fit evaluator checks are excluded. Timings depend on hardware and load;
 a single run does not establish stability or cross-platform performance.
 
 \begin{figure}[H]\centering
@@ -98,7 +100,11 @@ JSON; UserKNN differences must be interpreted alongside prediction semantics.}
 Project Popularity and Cornac MostPop agree on all three metrics within the
 checked tolerance of $10^{-12}$. This supports consistency of the split,
 mappings, baseline ranking, and metrics for this run; it does not establish
-equivalence for every algorithm or input.
+equivalence for every algorithm or input. In the separate 8 November run,
+fixed scores and rankings supplied to both evaluators produce equal aggregate
+and per-user metrics within absolute tolerance $10^{-12}$ for all six models.
+That additional check is not a direct measurement of the archived models
+used for the restored 4 November tables.
 
 Popularity has higher AUC than project UserKNN, while UserKNN has higher
 NDCG@10 and Recall@10. This is consistent with AUC considering all pairs and
@@ -120,14 +126,18 @@ conclusions. Hyperparameters were not changed after observing test scores
 to improve the comparison table.
 
 \subsection{The Two Matrix Factorization Implementations}
-Project MF has AUC about 0.7128 versus about 0.7183 for Cornac MF; its Top-K
-scores are also slightly lower. With 100 epochs, neither MF implementation
+Project MF has AUC \BenchmarkNativeMFAuc{} versus \BenchmarkCornacMFAuc{}
+for Cornac MF; NDCG@10 is \BenchmarkNativeMFNdcg{} versus
+\BenchmarkCornacMFNdcg{}, and Recall@10 is \BenchmarkNativeMFRecall{} versus
+\BenchmarkCornacMFRecall{}. With 100 epochs, neither MF implementation
 exceeds the Popularity baseline on these three measures in this run.
 A rating-prediction objective does not directly optimize Top-K ranking, and
 more epochs do not guarantee better ranking quality.
 
 Initialization, random generators, numeric precision, and update order are
-possible contributors. No ablation identifies a primary cause. Project MF
-training takes longer than Cornac here; Python loops and optimized numerical
-code differ substantially, and timing is not a substitute for correctness
-checks.
+possible contributors. This benchmark does not isolate their individual
+effects. Training takes \BenchmarkNativeMFTrain{} seconds in the project
+and \BenchmarkCornacMFTrain{} seconds in Cornac. The project's eight million
+Python-level interaction updates contrast with Cornac's compiled Cython loop.
+The measured ratio is \BenchmarkMFTrainingRatio{} for this single run;
+hardware/load and execution order limit its generality.
