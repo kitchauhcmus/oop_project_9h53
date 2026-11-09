@@ -4,8 +4,8 @@
 \section{MovieLens 100K và tiền xử lý}
 Thực nghiệm dùng tệp u.data của MovieLens 100K~\cite{movielens}. Tệp có 100,000
 tương tác của 943 người dùng với 1,682 phim; điểm đánh giá là số nguyên từ
-1 đến 5. Reader đọc từng dòng theo định dạng UIRT, với các trường phân
-cách bằng tab. Dấu thời gian được giữ lại nhưng không dùng làm căn cứ chia tập.
+1 đến 5. Tệp đầu vào có định dạng UIRT, với các trường phân cách bằng tab.
+Các tập đã chia trong splits.json lưu bộ ba UIR, không dùng dấu thời gian.
 
 \begin{table}[H]\centering
 \caption{Số lượt đánh giá ở từng mức điểm trong tệp đầu vào.}
@@ -17,33 +17,32 @@ cách bằng tab. Dấu thời gian được giữ lại nhưng không dùng là
 
 Mô hình được huấn luyện trên điểm đánh giá gốc, không chuyển điểm về hai
 giá trị 0 và 1. Ngưỡng 4 chỉ dùng khi đánh giá: sản phẩm có điểm từ ngưỡng
-này trở lên được xem là mẫu dương. RatioSplit kiểm tra các cặp người
-dùng--sản phẩm trùng lặp trước khi chia tập; dữ liệu đầu vào đáp ứng điều
-kiện này. Ánh xạ ID được tạo từ tập huấn luyện.
+này trở lên được xem là mẫu dương. Các bộ ba UIR đã chia được đưa vào BaseMethod để đánh giá.
+Ánh xạ ID được tạo từ tập huấn luyện.
 
 \section{Cách chia dữ liệu và bảo đảm điều kiện so sánh}
 Thực nghiệm dùng cấu hình: tỷ lệ dữ liệu huấn luyện/kiểm thử là 80/20,
 seed chia tập là 123 và ngưỡng xác định mẫu dương là 4. NDCG và Recall xét
 10 sản phẩm đứng đầu; AUC xét toàn bộ cặp dương--âm đủ điều kiện.
 Các ID chưa biết được lọc bỏ; lần so sánh này không dùng
-tập xác thực. Dữ liệu gốc được hoán vị một lần để xác định các dòng đưa vào
-từng tập của cả hai hệ thống. Chương trình dừng nếu phát hiện khác biệt về
-ánh xạ ID, tương tác hoặc dấu thời gian.
+tập xác thực. Các dòng huấn luyện và kiểm thử dùng chung được lưu trong splits.json.
+Báo cáo lấy results.json và metadata.json từ cùng một lần chạy hoàn tất
+trong thư mục benchmark/results.
 
 \begin{table}[H]\centering
 \caption{Số tương tác trước và sau khi lọc ID chưa biết.}\label{tab:split}
 \begin{tabular}{lrr}\toprule
 Tập dữ liệu & Trước khi lọc & Sau khi lọc\\\midrule
-Huấn luyện & 80000 & 80000\\
-Kiểm thử & 20000 & 19971\\
+Huấn luyện & \BenchmarkTrainRows{} & \BenchmarkTrainRows{}\\
+Kiểm thử & 20000 & \BenchmarkTestRows{}\\
 Xác thực & 0 & 0\\\bottomrule
 \end{tabular}
 \end{table}
 
-Tập huấn luyện gồm 943 người dùng và 1,656 sản phẩm. Bước lọc loại 29 tương
+Tập huấn luyện gồm \BenchmarkTrainUsers{} người dùng và \BenchmarkTrainItems{} sản phẩm. Bước lọc loại \BenchmarkDroppedRows{} tương
 tác kiểm thử có ID không xuất hiện trong tập huấn luyện. Trong 943 người
-dùng, 918 người có mẫu dương hợp lệ ở tập kiểm thử và được tính vào các độ
-đo; 25 người còn lại được bỏ qua khi lấy trung bình. Do đó, kết quả phản
+dùng, \BenchmarkEligibleUsers{} người có mẫu dương hợp lệ ở tập kiểm thử và được tính vào các độ
+đo; \BenchmarkSkippedUsers{} người còn lại được bỏ qua khi lấy trung bình. Do đó, kết quả phản
 ánh chất lượng gợi ý cho người dùng và sản phẩm đã biết, chưa đánh giá
 khả năng xử lý tình huống khởi đầu lạnh.
 
@@ -112,11 +111,11 @@ không bảo đảm hai mô hình có cùng tham số khởi tạo hay cùng qu�
 \label{tab:configuration}
 \begin{tabularx}{\linewidth}{l >{\raggedright\arraybackslash}X}\toprule
 Thành phần & Cấu hình\\\midrule
-MF (hai hệ thống) & 10 nhân tố; 100 epoch; tốc độ học 0.01; điều chuẩn 0.02; dùng bias; seed=42\\
+MF (hai hệ thống) & 10 nhân tố; 100 epoch; tốc độ học 0.01; điều chuẩn 0.02; dùng bias; seed=123; không dừng sớm\\
             \addlinespace
-            RecSys UserKNN & $k = 10$ láng giềng; độ tương đồng cosine; điểm gốc \\
+            RecSys UserKNN & $k = 20$ láng giềng; độ tương đồng cosine; điểm gốc \\
             \addlinespace
-            Cornac UserKNN & $k = 10$; cosine; \texttt{mean\_centered = False}; \texttt{weighting = None}; \texttt{seed = 42} \\
+            Cornac UserKNN & $k = 20$; cosine; \texttt{mean\_centered=False}; \texttt{weighting=None}; amplify=1; seed=123 \\
             \addlinespace
             Mô hình cơ sở & Tần suất tương tác trên tập huấn luyện \\
             \addlinespace
@@ -125,3 +124,8 @@ MF (hai hệ thống) & 10 nhân tố; 100 epoch; tốc độ học 0.01; điề
             Môi trường & Python \BenchmarkPython{}; NumPy \BenchmarkNumpy{}; SciPy \BenchmarkScipy{}; Cornac \BenchmarkCornac{}; Windows 11 \\\bottomrule
 \end{tabularx}
 \end{table}
+
+Cả hai hệ thống dùng CPU; OpenBLAS được xác nhận chạy một luồng, Cornac
+được đặt num\_threads=1. RecSys chạy trước Cornac; mỗi mô hình được đo một
+lần và không chạy khởi động riêng. Hồ sơ lưu đầy đủ cấu hình mô hình,
+mã băm dữ liệu và bản chụp mã nguồn dùng trong lần đo.

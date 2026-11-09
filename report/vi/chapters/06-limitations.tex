@@ -87,13 +87,13 @@ qua FastAPI. Các lớp cơ sở và giao diện chung giúp Popularity, UserKNN
 và MF sử dụng cùng quy trình; việc phân chia trách nhiệm giúp từng thành
 phần có thể được mở rộng và kiểm thử riêng.
 
-Benchmark diễn ra khi ghi nhận hai hệ thống dùng cùng dữ liệu.
-Một lần kiểm tra bổ sung ngày 8/11 xác nhận hai bộ đánh giá cho kết quả
-nhất quán khi giữ cố định điểm dự đoán và cách xếp hạng.
+Báo cáo sử dụng duy nhất lần benchmark cuối cùng trong thư mục
+benchmark/results, với tập dữ liệu đã chia, cấu hình, độ đo, thời gian
+và bản chụp mã nguồn được lưu cùng hồ sơ.
 Popularity và MostPop khớp các độ đo; UserKNN của đồ án đạt kết quả
-Top-K cao hơn Cornac trong cấu hình đã nêu; MF của đồ án có các độ đo
-thấp hơn và thời gian huấn luyện dài hơn. Những kết quả này được diễn
-giải cùng khác biệt cài đặt và giới hạn của một lần thực nghiệm.
+Top-K cao hơn Cornac trong cấu hình đã nêu; MF của đồ án có cả ba độ đo
+thấp hơn Cornac MF và thời gian huấn luyện dài hơn. Những kết quả này
+được diễn giải cùng khác biệt cài đặt và giới hạn của một lần thực nghiệm.
 
 Đồ án đáp ứng mục tiêu xây dựng và giải thích một quy trình gợi ý theo
 OOP. Các hướng phát triển tiếp theo tập trung vào kiểm chứng trên nhiều

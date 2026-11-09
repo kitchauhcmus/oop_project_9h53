@@ -1,4 +1,4 @@
-# Generated output; keep evidence logs, diagrams, and template assets in Git.
+# Generated output; keep report sources, diagrams, and the cover logo in Git.
 /build/
 
 # Also ignore output from manual builds in the report root.
@@ -16,7 +16,6 @@
 /*.run.xml
 /*.synctex.gz
 /*.toc
-/main.pdf
-/report.pdf
+/main-vi.pdf
 /_minted*/
 __pycache__/

@@ -1,10 +1,13 @@
-param([string]$CompilerPath = '', [string]$BiberPath = '')
+param([string]$CompilerPath = '', [string]$BiberPath = '', [string]$PythonPath = 'python')
 $ErrorActionPreference = 'Stop'
 $reportRoot = Split-Path -Parent $PSScriptRoot
 $projectRoot = Split-Path -Parent $reportRoot
 $buildDirectory = Join-Path $projectRoot 'tmp/latex-vi'
 $outputDirectory = Join-Path $projectRoot 'output/pdf'
 New-Item -ItemType Directory -Force -Path $buildDirectory, $outputDirectory | Out-Null
+
+& $PythonPath (Join-Path $projectRoot 'benchmark/update_report.py')
+if ($LASTEXITCODE -ne 0) { throw 'Cannot generate data from the selected final benchmark.' }
 
 if (-not $CompilerPath) {
     $compilerCommand = Get-Command pdflatex -ErrorAction SilentlyContinue

@@ -1,0 +1,60 @@
+\section{Hạn chế, hướng phát triển và kết luận}
+
+\begin{frame}{6.1. Giới hạn của Đồ án: Dữ liệu, Đánh giá và Mô hình}
+    \begin{itemize}
+        \item \textbf{Phạm vi dữ liệu (Người dùng và phim đã biết): } Lọc bỏ ID chưa biết và bỏ qua user không có mẫu dương hợp lệ khi tính trung bình $\rightarrow$ kết quả chưa cho biết khả năng gợi ý cho người dùng hoặc phim mới. 
+        
+        \vspace{0.2cm}
+        \item \textbf{Tiêu chí đánh giá: } chỉ phản ánh chất lượng xếp hạng trên dữ liệu sẵn có; chưa đo độ đa dạng, tính mới, độ bao phủ hay mức độ hài lòng thực tế.
+        
+        \vspace{0.2cm}
+        \item \textbf{Mô hình UserKNN: } Lưu ma trận đánh giá và tương đồng dạng đặc tốn bộ nhớ $\mathcal{O}(UI + U^2)$; tập láng giềng cố định, dùng điểm gốc và mẫu số chuẩn hóa chung nên ưu tiên phim được nhiều láng giềng chấm điểm cao.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{6.1. Giới hạn của Đồ án: Chi phí Tính toán và Hệ thống}
+    \begin{itemize}
+        \item \textbf{Mô hình MF và Đánh giá: } thời gian huấn luyện cao; chi phí huấn luyện, chi phí tính điểm, xếp hạng và đánh giá chưa tối ưu
+        
+        \vspace{0.2cm}
+        \item \textbf{Dataset: } Ánh xạ ID và mảng tương tác có thể bị sửa trực tiếp; cần làm rõ sự khác biệt khi xử lý tương tác trùng giữa \texttt{Dataset.build()} và \texttt{RatioSplit}.
+        
+        \vspace{0.2cm}
+        \item \textbf{Serving: } Khóa bảo vệ tệp CSV chỉ có hiệu lực trong từng tiến trình; chưa có xác thực truy cập, quản lý phiên bản mô hình, tự động huấn luyện lại khi có phản hồi mới hay kiểm soát tính độc lập của dữ liệu đánh giá.
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{6.2. Hướng phát triển}
+    \begin{itemize}
+        \item \textbf{Mở rộng kiểm chứng thực nghiệm}
+        \begin{itemize}
+            \item Thử nghiệm thêm bộ dữ liệu và nhiều \texttt{seed} chia tập, đo lặp và báo cáo độ phân tán.        
+        \end{itemize}
+        
+        \vspace{0.2cm}
+        \item \textbf{Tối ưu và đo lại chi phí tính toán}
+        \begin{itemize}
+            \item \textbf{MF:} Giảm chi phí mỗi bước cập nhật, hạn chế cấp phát mảng tạm, tối ưu vòng lặp SGD và đối chiếu với bản tham chiếu nhỏ.
+            \item \textbf{UserKNN \& Bộ đánh giá:} Chuyển sang cấu trúc ma trận thưa, tính \texttt{AUC} tiết kiệm bộ nhớ và tối ưu cách lấy Top-$K$.
+        \end{itemize}
+
+        \vspace{0.2cm}
+        \item \textbf{Hoàn thiện quản lý dữ liệu và triển khai hệ thống}
+        \begin{itemize}
+            \item Thay lưu trữ CSV bằng cơ sở dữ liệu, bổ sung xác thực truy cập và quản lý phiên bản mô hình.
+            \item Xây dựng cơ chế gợi ý dự phòng và cập nhật mô hình cho user/item mới; đo độ trễ và độ bao phủ.
+        \end{itemize}
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{6.3. Kết luận}
+    \begin{itemize}
+        \item \textbf{Quy trình gợi ý theo OOP: } Hệ thống hoàn chỉnh từ đọc/quản lý dữ liệu, huấn luyện, đánh giá xếp hạng đến phục vụ qua \texttt{FastAPI}; lớp cơ sở và giao diện chung giúp \texttt{Popularity}, \texttt{UserKNN} và \texttt{MF} dùng chung quy trình, dễ mở rộng và kiểm thử riêng.
+        
+        \vspace{0.2cm}
+        \item \textbf{Kết quả đối sánh thực nghiệm: } \texttt{UserKNN} của đồ án đạt kết quả Top-$K$ cao hơn \texttt{Cornac} trong cấu hình thực nghiệm; \texttt{MF} có cả ba độ đo thấp hơn Cornac MF và thời gian huấn luyện dài hơn trong lần chạy cuối cùng. Vòng lặp Python có thể góp phần tạo chênh lệch thời gian.
+        
+        \vspace{0.2cm}
+        \item \textbf{Định hướng tiếp theo: } Thiết kế đáp ứng mục tiêu tổ chức quy trình theo OOP; bước tiếp theo tập trung mở rộng điều kiện thực nghiệm, tối ưu hiệu năng và hoàn thiện dịch vụ thực tế.
+    \end{itemize}
+\end{frame}

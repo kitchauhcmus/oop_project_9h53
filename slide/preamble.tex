@@ -1,0 +1,77 @@
+% Trình bày Beamer dùng chung, giữ màu xanh và tỷ lệ 16:9 của bộ slide gốc.
+\usepackage[T5]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage[vietnamese]{babel}
+\usepackage{lmodern}
+\usepackage{amsmath,amssymb,mathtools}
+\usepackage{graphicx,tabularx,booktabs,array}
+\usepackage{tikz,pgfplots}
+\pgfplotsset{compat=1.18}
+\usetikzlibrary{arrows.meta,positioning}
+\definecolor{primaryblue}{HTML}{0065BD}
+\definecolor{secondaryblue}{HTML}{4A90E2}
+\definecolor{darkgray}{HTML}{2C3E50}
+\definecolor{lightgray}{HTML}{ECF0F1}
+\definecolor{warningred}{HTML}{E74C3C}
+
+\usetheme{default}
+\useoutertheme{default}
+\useinnertheme{circles}
+\setbeamercovered{transparent}
+\setbeamertemplate{navigation symbols}{}
+\setbeamertemplate{headline}{}
+\setbeamercolor{structure}{fg=primaryblue}
+\setbeamercolor{frametitle}{bg=primaryblue,fg=white}
+\setbeamercolor{title}{fg=primaryblue}
+\setbeamercolor{subtitle}{fg=darkgray}
+\setbeamercolor{author}{fg=darkgray}
+\setbeamercolor{block title}{bg=secondaryblue,fg=white}
+\setbeamercolor{block body}{bg=lightgray,fg=darkgray}
+\setbeamerfont{footline}{size=\scriptsize}
+\hypersetup{colorlinks=true,linkcolor=primaryblue,urlcolor=primaryblue,citecolor=primaryblue}
+
+\setbeamertemplate{frametitle}{%
+\nointerlineskip
+\begin{beamercolorbox}[wd=\paperwidth,ht=3.2ex,dp=1.2ex,leftskip=1em,rightskip=1em]{frametitle}
+\usebeamerfont{frametitle}\insertframetitle
+\end{beamercolorbox}}
+\setbeamertemplate{footline}{%
+\leavevmode\hbox{%
+\begin{beamercolorbox}[wd=.32\paperwidth,ht=2.5ex,dp=1ex,center]{author in head/foot}
+\usebeamerfont{footline}Đồ án nhóm -- CS10003
+\end{beamercolorbox}%
+\begin{beamercolorbox}[wd=.38\paperwidth,ht=2.5ex,dp=1ex,center]{title in head/foot}
+\usebeamerfont{footline}\insertshorttitle
+\end{beamercolorbox}%
+\begin{beamercolorbox}[wd=.30\paperwidth,ht=2.5ex,dp=1ex,center]{date in head/foot}
+\usebeamerfont{footline}\insertframenumber{} / \inserttotalframenumber
+\end{beamercolorbox}}}
+\AtBeginSection[]{%
+\begin{frame}[plain,noframenumbering]{Mục lục}
+\small\tableofcontents[currentsection,hideothersubsections,sectionstyle=show/shaded]
+\end{frame}}
+\AtBeginPart{%
+\begin{frame}[plain,noframenumbering]
+\centering
+{\color{primaryblue}\large Phần \insertromanpartnumber}\par\bigskip
+{\color{primaryblue}\LARGE\bfseries\insertpart}
+\end{frame}}
+
+\newcommand{\university}[1]{\def\insertuniversity{#1}}
+\newcommand{\school}[1]{\def\insertschool{#1}}
+\newcommand{\faculty}[1]{\def\insertfaculty{#1}}
+\newcommand{\presenter}[1]{\def\insertpresenter{#1}}
+\newcommand{\supervisorone}[1]{\def\insertsupervisorone{#1}}
+\setbeamertemplate{title page}{%
+\vfill\centering
+{\large\bfseries\insertuniversity}\par
+{\normalsize\insertschool}\par
+{\normalsize\insertfaculty}\par
+\vskip1.2em
+{\color{primaryblue}\Large\bfseries\inserttitle}\par\medskip
+{\color{darkgray}\large\insertsubtitle}\par
+\vskip1.5em
+\insertpresenter\par\medskip
+{\small Giảng viên hướng dẫn: \insertsupervisorone}\par
+\vskip1em
+{\small\insertdate}\par\vfill}

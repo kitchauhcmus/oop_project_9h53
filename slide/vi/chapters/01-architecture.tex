@@ -1,0 +1,65 @@
+\section{Phát biểu bài toán và kiến trúc hệ thống}
+
+\begin{frame}{1.1 Mục tiêu, Phạm vi \& Phân công nhiệm vụ}
+    \begin{itemize}
+        \item Hệ thống sử dụng dữ liệu đánh giá phim\cite{movielens} để học sở thích và đưa ra gợi ý cho những người dùng đã có trong tập huấn luyện, với cấu trúc tham khảo theo Cornac\cite{cornac}
+        \item Đồ án tập trung vào việc vận dụng OOP để phân chia trách nhiệm giữa các thành phần để trình bày trực quan cấu trúc và dễ dàng mở rộng hệ thống. Trước mắt, phạm vi đồ án sẽ bao gồm: 
+        \begin{itemize}
+            \item Dữ liệu tương tác với phim của nhiều người dùng gồm 4 kích thước: 100K, 1M, 2M, 20M
+            \item Ba mô hình gợi ý: Popularity-Based, UserKNN, Matrix Factorization
+            \item Ba độ đo đánh giá kết quả xếp hạng: AUC, NDCG, Recall 
+            \item Triển khai hệ thống với ba chức năng cơ bản: Recommend, Feedback, Evaluate
+        \end{itemize}
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{1.1 Mục tiêu, Phạm vi \& Phân công nhiệm vụ}
+    \begin{table}
+        \begin{tabularx}{\linewidth}{
+            @{}
+            >{\raggedright\arraybackslash}p{4cm}
+            >{\centering\arraybackslash}p{2cm}
+            >{\raggedright\arraybackslash}X
+            @{}
+        }
+            \toprule
+            \textbf{Thành viên} &
+            \textbf{MSSV} &
+            \textbf{Phần phụ trách} \\
+            \midrule
+            Nguyễn Xuân Hoàng & 25122021 & Hệ thống gợi ý (Recommendation Service) \\
+            Nguyễn Châu Tuấn Kiệt & 25122026 & Tầng đánh giá (Evaluation Layer) \\
+            Đặng Lê Hưng Thịnh & 25122042 & Tầng dữ liệu (Data Layer) \\
+            Ngô Phạm Hồng Thức & 25122044 & Tầng mô hình (Recommendation Models) \\
+            \bottomrule
+        \end{tabularx}
+    \end{table}
+\end{frame}
+
+\begin{frame}{1.2 Kiến trúc hệ thống}
+    \centering
+    \includegraphics[
+        width=\linewidth,
+        height=0.82\textheight,
+        keepaspectratio
+    ]{figures/diagrams/01-overall-architecture.pdf}
+\end{frame}
+
+\begin{frame}{1.3. Giao diện giữa các thành phần}
+    \begin{table}
+        \centering
+        \small
+        \resizebox{\textwidth}{!}{
+        \begin{tabularx}{\linewidth}{l >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X}\toprule
+        \textbf{Phương thức} & \textbf{Đầu vào} & \textbf{Đầu ra}\\\midrule
+        Reader.read & Tệp, định dạng, ký tự phân cách & Danh sách các thông tin dưới định dạng tuple\\
+        Dataset.build & Danh sách thông tin dưới định dạng UIR/UIRT & Đối tượng Dataset có cấu trúc được trình bày ở Chương 2\\
+        Model.fit & Tập training và tập xác thực & Mô hình đã huấn luyện\\
+        Model.rank & Chỉ số người dùng và các sản phẩm ứng viên & Danh sách đã xếp hạng; điểm theo thứ tự ứng viên đầu vào\\
+        Metric.compute & Giá trị thực tế và dự đoán & Giá trị độ đo cho một người dùng\\
+        BaseMethod.evaluate & Mô hình và danh sách độ đo & Các đối tượng Result cho tập test/validation\\
+        Experiment.run & Dữ liệu, cách đánh giá, danh sách mô hình và độ đo thực hiện & ExperimentResult và hiển thị bảng kết quả\\\bottomrule
+        \end{tabularx}
+        }
+    \end{table}
+\end{frame}

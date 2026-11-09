@@ -1,0 +1,68 @@
+\section{Bộ dữ liệu, thuật toán và thiết lập thực nghiệm}
+
+\begin{frame}{4.1. MovieLens 100K và tiền xử lý}
+\begin{itemize}
+\item MovieLens 100K: 100.000 tương tác, 943 người dùng, 1.682 phim~\cite{movielens}.
+\item Tệp UIRT phân cách bằng tab. Split lưu bộ ba UIR, không dùng dấu thời gian.
+\item Huấn luyện trên điểm gốc 1--5. Ngưỡng 4 chỉ xác định mẫu dương khi đánh giá.
+\item Runner kiểm tra cặp người dùng--phim trùng trước khi chia tập.
+\end{itemize}
+\medskip
+\centering
+\begin{tabular}{lrrrrr}\toprule
+Mức điểm & 1 & 2 & 3 & 4 & 5\\\midrule
+Số tương tác & 6.110 & 11.370 & 27.145 & 34.174 & 21.201\\\bottomrule
+\end{tabular}
+\end{frame}
+
+\begin{frame}{4.2. Cách chia dữ liệu và điều kiện so sánh}
+\begin{itemize}
+\item Train/test 80/20, seed \BenchmarkSeed{}. Không dùng tập xác thực.
+\item Train có \BenchmarkTrainUsers{} người dùng và \BenchmarkTrainItems{} phim.
+\item \BenchmarkEligibleUsers{} người dùng có mẫu dương hợp lệ.
+Bỏ qua \BenchmarkSkippedUsers{} người khi lấy trung bình.
+\item Hai hệ thống dùng cùng split. Runner đối chiếu ánh xạ ID và toàn bộ mảng tương tác trước huấn luyện.
+\end{itemize}
+\medskip\centering
+\begin{tabular}{lrr}\toprule
+\textbf{Tập dữ liệu} & \textbf{Trước lọc} & \textbf{Sau lọc}\\\midrule
+Huấn luyện & \BenchmarkTrainRows{} & \BenchmarkTrainRows{}\\
+Kiểm thử & 20000 & \BenchmarkTestRows{}\\
+Xác thực & 0 & 0\\\bottomrule
+\end{tabular}
+\par\smallskip{\small Bước lọc loại \BenchmarkDroppedRows{} tương tác có ID chưa biết.}
+\end{frame}
+
+\begin{frame}{4.3. Các mô hình gợi ý}
+\textbf{Popularity:} tần suất tương tác, không phụ thuộc người dùng.
+\[
+s(i)=\frac{n_i}{\max(1,\max_j n_j)}
+\]
+\textbf{UserKNN:} cosine trên điểm gốc, cùng nhóm láng giềng cho mọi phim.
+\[
+s_{uv}=\frac{R_u\cdot R_v}{\|R_u\|\|R_v\|},
+\qquad
+\hat r_{ui}=\frac{\sum_{v\in N_k(u)}s_{uv}R_{vi}}
+{\sum_{v\in N_k(u)}|s_{uv}|+10^{-8}}
+\]
+\textbf{MF:} nhân tố tiềm ẩn và bias, huấn luyện bằng SGD có điều chuẩn.
+\[
+\hat r_{ui}=\mu+b_u+b_i+p_u^\top q_i,
+\qquad e_{ui}=r_{ui}-\hat r_{ui}
+\]
+\end{frame}
+
+\begin{frame}{4.4. Cấu hình mô hình và môi trường}
+\small
+\begin{tabularx}{\linewidth}{@{}l >{\raggedright\arraybackslash}X@{}}\toprule
+\textbf{Thành phần} & \textbf{Cấu hình cài đặt}\\\midrule
+MF hai hệ thống & 10 nhân tố, \BenchmarkMFEpochs{} epoch, learning rate 0.01, điều chuẩn 0.02, dùng bias, seed \BenchmarkSeed{}\\\addlinespace
+RecSys UserKNN & $k=\BenchmarkNeighbors{}$, cosine, điểm gốc\\\addlinespace
+Cornac UserKNN & $k=\BenchmarkNeighbors{}$, cosine, mean\_centered=False, weighting=None, amplify=1, seed \BenchmarkSeed{}\\\addlinespace
+Đánh giá & AUC, NDCG@10, Recall@10, ngưỡng 4, không lấy mẫu âm\\\addlinespace
+Môi trường & Python \BenchmarkPython{}, NumPy \BenchmarkNumpy{}, SciPy \BenchmarkScipy{}, Cornac \BenchmarkCornac{}, Windows 11\\\bottomrule
+\end{tabularx}
+\par\medskip
+OpenBLAS được xác nhận một luồng. Cornac dùng CPU và num\_threads=1.
+RecSys chạy trước Cornac, mỗi mô hình đo một lần, không có lượt khởi động riêng.
+\end{frame}

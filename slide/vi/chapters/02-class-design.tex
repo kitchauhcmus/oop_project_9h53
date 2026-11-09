@@ -1,0 +1,92 @@
+\section{Thiết kế lớp và luồng thực thi}
+
+\begin{frame}{2.1. Dữ liệu và quá trình nạp dữ liệu}
+    \centering
+    \includegraphics[
+        width=\linewidth,
+        height=0.82\textheight,
+        keepaspectratio
+    ]{figures/diagrams/02-data-and-ingestion.pdf}
+\end{frame}
+
+\begin{frame}{2.2. Các mô hình gợi ý }
+    \centering
+    \includegraphics[
+        width=\linewidth,
+        height=0.82\textheight,
+        keepaspectratio
+    ]{figures/diagrams/03-recommender-classes.pdf}
+\end{frame}
+
+\begin{frame}{2.3. Các Lớp Đánh giá và Thực nghiệm}
+    \centering
+    \includegraphics[
+        width=\linewidth,
+        height=0.82\textheight,
+        keepaspectratio
+    ]{figures/diagrams/04-evaluation-and-experiment.pdf}
+\end{frame}
+
+\begin{frame}{2.4. Trình tự thực thi thực nghiệm }
+    \centering
+    \includegraphics[
+        width=\linewidth,
+        height=0.82\textheight,
+        keepaspectratio
+    ]{figures/diagrams/05-experiment-sequence.pdf}
+\end{frame}
+
+\begin{frame}{2.5. Triển khai hệ thống qua HTTP với FastAPI
+}
+    \centering
+    \includegraphics[
+        width=\linewidth,
+        height=0.82\textheight,
+        keepaspectratio
+    ]{figures/diagrams/06-serving-design.pdf}
+\end{frame}
+
+\begin{frame}{2.5. Triển khai hệ thống qua HTTP với FastAPI
+}
+    \centering
+    \begin{table}
+        \centering
+        \small 
+        \begin{tabularx}{\linewidth}{
+            @{}
+            >{\raggedright\arraybackslash}p{2cm} % Tăng nhẹ kích thước cột để chữ "Phương thức" không bị rớt dòng quá xấu
+            >{\raggedright\arraybackslash}p{2.5cm}
+            >{\raggedright\arraybackslash}X
+            @{}
+        }
+            \toprule
+            \textbf{Phương thức} & \textbf{Endpoint} & \textbf{Việc sẽ làm} \\
+            \midrule
+            GET & /recommend & Xác thực raw user ID, tham số K, và remove\_seen; gọi hàm \texttt{recommend} \\
+            \addlinespace
+            POST & /feedback & Xác thực đánh giá; ghi thêm user/item/rating/UTC vào file CSV \\
+            \addlinespace
+            POST & /evaluate & Khởi tạo Dataset mục tiêu và các độ đo được cho phép; gọi hàm \texttt{eval} \\
+            \bottomrule
+        \end{tabularx}
+    \end{table}
+\end{frame}
+\begin{frame}{2.5. Triển khai hệ thống qua HTTP với FastAPI
+}
+    \begin{table}
+        \centering
+        \begin{tabular}{ll}
+            \toprule
+            \textbf{Mã HTTP} & \textbf{Ý nghĩa} \\
+            \midrule
+            422 & Cấu trúc yêu cầu hoặc tham số không hợp lệ. \\
+            404 & ID người dùng chưa biết khi yêu cầu gợi ý. \\
+            503 & Mô hình hoặc tập huấn luyện chưa sẵn sàng. \\
+            400 & Cấu hình độ đo hoặc dữ liệu đánh giá không sử dụng được. \\
+            \bottomrule
+        \end{tabular}
+        \label{tab:ma_phan_hoi}
+    \end{table}
+
+    Khi có lỗi, Serving trả về các mã HTTP như trong bảng.
+\end{frame}

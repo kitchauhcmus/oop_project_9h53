@@ -55,9 +55,13 @@ NaN, trung bình cũng có thể nhận NaN. Khi xuất JSON, giá trị không 
 này, cả ba độ đo đều được tính trên cùng \BenchmarkEligibleUsers{} người dùng.
 
 \section{Kết quả đo được}
-Bảng~\ref{tab:benchmark} lấy số liệu từ tệp JSON của lần chạy \BenchmarkDateVi{}.
-Sau khi xác nhận hai bên dùng cùng dữ liệu, mỗi thư viện tự huấn
-luyện và đánh giá các mô hình của mình. Chương trình so sánh được viết riêng,
+Bảng~\ref{tab:benchmark} lấy số liệu từ lần benchmark cuối cùng, chạy vào
+\BenchmarkDateVi{}. Toàn bộ bảng, biểu đồ và nhận xét trong báo cáo
+sử dụng duy nhất lần chạy này.
+Hồ sơ được chọn nằm tại:
+\par\smallskip\noindent{\small\texttt{\BenchmarkRunPath}}\par\smallskip
+Hai bên dùng các tập dữ liệu đã chia và lưu trong hồ sơ; mỗi thư viện tự
+huấn luyện và đánh giá các mô hình của mình. Chương trình so sánh được viết riêng,
 không thay đổi logic của đồ án. Cornac được cài riêng để đối chiếu, không
 phải thành phần trong quy trình chạy của đồ án~\cite{cornac}.
 \begin{table}[H]\centering\small
@@ -80,10 +84,9 @@ Hệ thống & Mô hình & Huấn luyện & Kiểm thử\\\midrule
 \end{table}
 
 Các giá trị độ đo trong bảng được làm tròn đến sáu chữ số thập phân; tệp
-JSON đi kèm giữ đầy đủ độ chính xác. Hệ thống của đồ án dùng time.time()
-để ghi thời gian huấn luyện và đánh giá; chương trình so sánh còn dùng
-perf\_counter để đo tổng thời gian của lời gọi evaluate(). Thời gian này
-không bao gồm import thư viện, chuẩn bị dữ liệu và kiểm tra chéo sau huấn luyện.
+JSON đi kèm giữ đầy đủ độ chính xác. Bảng lấy trực tiếp hai trường
+Train (s) và Test (s) do từng hệ thống ghi nhận; đây không phải tổng
+thời gian thực thi toàn bộ chương trình.
 Thời gian chạy phụ thuộc
 vào phần cứng và tải hệ thống, nên một lần đo chưa đủ để kết luận về độ
 ổn định hay so sánh hiệu năng trên các nền tảng khác nhau.
@@ -134,7 +137,11 @@ vào phần cứng và tải hệ thống, nên một lần đo chưa đủ đ�
 Popularity của đồ án và MostPop của Cornac cho kết quả trùng khớp trên cả
 ba độ đo. Hai mô hình cơ sở có thời gian huấn luyện thấp, nhưng thời gian
 kiểm thử vẫn cần được xét riêng. Phần dưới tập trung phân tích chất lượng
-xếp hạng và thời gian chạy của UserKNN và MF.
+xếp hạng và thời gian chạy của UserKNN và MF. UserKNN của đồ án cao hơn
+Popularity ở cả ba độ đo trong lần chạy này. Trước khi huấn luyện, hai
+hệ thống được đối chiếu ánh xạ ID và toàn bộ mảng tương tác của tập
+huấn luyện, kiểm thử. Sự trùng khớp của mô hình cơ sở hỗ trợ kiểm tra
+quy trình; chưa đủ để khẳng định hai bộ đánh giá tương đương với mọi mô hình.
 
 \subsection{Hai cách cài đặt UserKNN}
 UserKNN của đồ án đạt NDCG@10 bằng \BenchmarkNativeKNNNdcg{} và Recall@10
@@ -142,7 +149,7 @@ bằng \BenchmarkNativeKNNRecall{}, cao hơn Cornac trong cấu hình đã nêu.
 Hai bên khác cách tính cosine, chọn láng giềng và chuẩn hóa điểm như
 trình bày ở Mục~\ref{sec:userknn-setup}; các khác biệt này có thể góp phần
 tạo ra chênh lệch kết quả.
-Kết quả này phù hợp với đặc điểm tính điểm của UserKNN mà nhóm triển khai, khi mà
+Cách tính điểm của UserKNN trong đồ án giúp giải thích thứ tự gợi ý:
 mô hình dùng cùng một nhóm láng giềng cho mọi sản phẩm và cùng một mẫu
 số chuẩn hóa đối với mỗi người dùng. Vì vậy, thứ tự gợi ý phụ thuộc
 vào tổng điểm đánh giá có trọng số mà các sản phẩm nhận được từ nhóm
@@ -157,9 +164,11 @@ cần thay đổi riêng từng thành phần để xác định mức ảnh hư
 MF của đồ án đạt AUC \BenchmarkNativeMFAuc{}, NDCG@10 \BenchmarkNativeMFNdcg{}
 và Recall@10 \BenchmarkNativeMFRecall{}. Cornac lần lượt đạt
 \BenchmarkCornacMFAuc{}, \BenchmarkCornacMFNdcg{} và \BenchmarkCornacMFRecall{}.
-Cả ba độ đo của đồ án đều thấp hơn Cornac trong
-lần chạy này. Sự khác nhau này có thể là vì khác biệt về bộ sinh số ngẫu nhiên,
-độ lệch chuẩn khởi tạo và thứ tự cập nhật biến của cả hai cách triển khai.
+Cả ba độ đo của MF trong đồ án đều thấp hơn Cornac MF trong lần chạy
+cuối cùng. Cả hai mô hình MF đều thấp hơn Popularity ở cả ba độ đo.
+Khác biệt về bộ sinh số ngẫu nhiên, độ lệch chuẩn khởi tạo và thứ tự
+cập nhật có thể góp phần tạo ra chênh lệch; thực nghiệm chưa tách riêng
+mức ảnh hưởng của từng yếu tố.
 
 Thời gian huấn luyện của đồ án là \BenchmarkNativeMFTrain{} giây, so với
 \BenchmarkCornacMFTrain{} giây của Cornac, chênh khoảng

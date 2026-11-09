@@ -1,3 +1,0 @@
-# Install from the repository root; Cornac is only needed for benchmarking.
--r ../../requirements.txt
-cornac==3.0.1
