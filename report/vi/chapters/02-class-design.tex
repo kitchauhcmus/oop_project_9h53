@@ -108,11 +108,17 @@ Các lớp trong Hình~\ref{fig:evaluation-design} phối hợp để chuẩn b�
 BaseMethod lưu các tập huấn luyện, kiểm thử, xác thực, ánh xạ ID và cấu hình
 đánh giá. Lớp có thể được khởi tạo trực tiếp và cung cấp các phương thức sau:
 \classDesignMethod{build\_datasets()}{Chuẩn bị các tập dữ liệu}{%
-Kiểm tra các cặp người dùng--sản phẩm trùng nhau giữa các tập trước khi lọc ID chưa biết, sau đó tạo các đối tượng Dataset. Trạng thái chỉ được cập nhật khi toàn bộ quá trình thành công; nếu có lỗi, dữ liệu hợp lệ trước đó được giữ nguyên.
+Kiểm tra các cặp người dùng--sản phẩm trùng nhau giữa các tập trước khi
+lọc ID chưa biết. Tập huấn luyện được tạo trước để thiết lập ánh xạ ID.
+Các tập kiểm thử và xác thực giữ nguyên các chỉ số đã gán trong tập
+huấn luyện. Khi bật \texttt{exclude\_unknowns}, các tương tác đánh giá có
+người dùng hoặc sản phẩm chưa xuất hiện trong tập huấn luyện sẽ được lọc.
+Trạng thái chỉ được cập nhật khi tạo thành công toàn bộ các tập cần thiết.
 }
 
 \classDesignMethod{from\_splits()}{Sử dụng dữ liệu đã chia sẵn}{%
-Tạo đối tượng đánh giá từ dữ liệu đã chia sẵn và gọi build\_datasets() để chuẩn bị các tập dữ liệu.
+Phương thức lớp này tạo đối tượng đánh giá từ các tập đã chia sẵn và gọi
+\texttt{build\_datasets()} để chuẩn bị các đối tượng \texttt{Dataset}.
 }
 
 \classDesignMethod{organize\_metrics()}{Chuẩn hóa danh sách độ đo}{%
@@ -120,7 +126,11 @@ Kiểm tra danh sách độ đo, tạo cấu hình cho từng giá trị K, lo�
 }
 
 \classDesignMethod{eval()}{Đánh giá mô hình đã huấn luyện}{%
-Đánh giá mô hình đã huấn luyện trên tập dữ liệu được truyền vào và trả về một đối tượng Result. Đây là phương thức tĩnh.
+Phương thức tĩnh này chấm mô hình đã huấn luyện trên một tập mục tiêu
+mỗi lần. Hàm \texttt{ranking\_eval()} gọi \texttt{model.rank()} để xếp hạng
+sản phẩm ứng viên cho từng người dùng đủ điều kiện rồi tính các độ đo.
+\texttt{eval()} đóng gói điểm trung bình của từng độ đo và điểm chi tiết
+theo người dùng vào một đối tượng \texttt{Result}.
 }
 
 \classDesignMethod{evaluate()}{Huấn luyện và đánh giá}{%
@@ -184,8 +194,9 @@ Chuyển kết quả tổng hợp thành danh sách bản ghi để xuất JSON,
 }
 
 
-Tệp kết quả được ghi vào thư mục experiment bên trong save\_dir hoặc thư
-mục dữ liệu mặc định của đồ án. JSON lưu phiên bản cấu trúc dữ liệu, phương
+Tệp kết quả được ghi vào \texttt{data/experiment/} theo mặc định. Khi
+truyền \texttt{save\_dir}, chương trình ghi tệp vào thư mục con
+\texttt{experiment/} của đường dẫn đó. JSON lưu phiên bản cấu trúc dữ liệu, phương
 pháp đánh giá, seed, ngưỡng xác định mẫu dương, tùy chọn lọc ID chưa biết và kết quả
 tổng hợp. Mô hình được lưu riêng bằng model.save(), như trong main.py.
 
