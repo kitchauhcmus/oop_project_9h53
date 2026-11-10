@@ -15,7 +15,7 @@ class Experiment:
         models,  # Danh sách model cần so sánh trên cùng các tập dữ liệu.
         metrics,  # Danh sách metric cần tính cho model.
         show_validation=True,  # Có tính và trả thêm điểm validation hay không.
-        save_dir=None,  # Thư mục lưu JSON/TXT; None dùng output/evaluation.
+        save_dir=None,  # JSON/TXT root; None uses data/experiment.
     ):
         self.eval_method = eval_method
         self.models = self._validate_models(models)

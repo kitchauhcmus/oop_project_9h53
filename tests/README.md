@@ -44,11 +44,7 @@ python -m pytest tests/serving -v
 python -m pytest tests/utils -v
 ```
 
-Latest verified result:
-
-```text
-227 passed, 50 subtests passed
-```
+The current review results and verification scope are recorded in [REPO_REVIEW.md](../REPO_REVIEW.md). Run the command above to check your own checkout and environment.
 
 ## Structure
 
@@ -59,7 +55,8 @@ tests/
 │   ├── test_dataset.py          # Dataset construction and persistence
 │   └── test_reader.py           # Delimited-file parsing and validation
 ├── datasets/
-│   └── test_movielens_loaders.py # MovieLens variants and metadata loading
+│   ├── test_movielens_loaders.py # MovieLens variants and metadata loading
+│   └── test_netflix.py           # Reader reuse, local CSV, cache, and exceptions
 ├── eval_methods/
 │   ├── test_base_method.py      # Dataset maps and evaluation workflow
 │   ├── test_data_integration.py # Reader-to-evaluation integration
@@ -73,12 +70,15 @@ tests/
 │   ├── data.txt                 # Small valid interaction dataset
 │   └── invalid_ratings.csv      # Named valid and malformed rows
 ├── metrics/
-│   └── test_ranking.py          # AUC, NDCG, and Recall
+│   ├── test_ranking.py          # AUC, NDCG, and Recall
+│   └── test_precision.py        # Precision@K and boundary cases
 ├── models/
 │   ├── test_error_handling.py   # Required invalid and pre-training cases
-│   └── test_models.py           # Model training and recommendations
+│   ├── test_models.py           # Model training and recommendations
+│   └── test_global_avg.py       # Global mean, missing data, and persistence
 ├── serving/
 │   └── test_app.py              # FastAPI endpoints and model loading
+├── test_exceptions.py           # Exception hierarchy and compatibility
 └── utils/
     ├── test_common.py           # Formatting, indexing, and random state
     └── test_download.py         # Secure download and cache behavior
@@ -89,11 +89,11 @@ tests/
 | Area | Main behavior verified |
 | --- | --- |
 | Data | `UIR`/`UIRT` parsing, headers, separators, missing values, duplicate interactions, mappings, sparse matrices, save/load |
-| Datasets | MovieLens variants, archive members, separators, local paths, metadata, cache paths, HTTPS URLs |
+| Datasets | MovieLens variants, Netflix CSV, Reader injection, archive members, separators, metadata, isolated caches, network errors |
 | Evaluation | Train/test/validation isolation, unknown filtering, split sizes, deterministic seeds, non-overlapping interactions |
 | Experiments | Multiple models, validation results, timing, JSON/TXT export, JSON-safe undefined values |
-| Metrics | AUC, NDCG@K, Recall@K, invalid K values, undefined metric cases |
-| Models | Fit, predict, rank, recommend, `remove_seen`, save/load, invalid hyperparameters |
+| Metrics | AUC, NDCG@K, Recall@K, Precision@K, invalid K values, undefined metric cases |
+| Models | Fit/refit, failed-refit recovery, predict, rank, recommend, GlobalAvg, `remove_seen`, save/load, invalid hyperparameters |
 | Serving | Recommendations, feedback, evaluation, schemas, status codes, embedded training data |
 | Utilities | Safe indexing, random-state handling, verified TLS, cache reuse, archive extraction, path traversal rejection |
 
@@ -146,7 +146,7 @@ The download tests confirm that the production downloader:
 - rejects unsafe cache and ZIP-member paths;
 - reuses valid cached files.
 
-Use `main.py` or `examples/movielens_experiment.py` for a real MovieLens download and end-to-end experiment.
+Use `main.py` for a real MovieLens download and end-to-end experiment. `python -m examples.movielens_experiment --data <path-to-u.data>` reads an existing local file and does not download it.
 
 ## Adding tests
 

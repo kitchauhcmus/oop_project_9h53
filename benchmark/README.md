@@ -10,6 +10,10 @@ The current runner uses **MovieLens 100K and 100 MF epochs**. Run all commands b
 benchmark/
 ├── README.md
 ├── run_benchmark.py           # Run both native Experiment pipelines
+├── requirements.txt          # Additional Cornac benchmark dependency
+├── selected-run.json         # Pinned run and SHA-256 hashes
+├── update_report.py          # Validate selection and generate LaTeX data
+├── report/                   # Generated benchmark fragments
 └── results/
     └── <UTC-run-id>/
         ├── metadata.json     # Status, configuration, environment, and checks
@@ -33,6 +37,24 @@ benchmark/
 
 Each run creates a new directory such as `20261109T155557_675802Z`. The timestamp is UTC.
 
+
+## Set up the environment
+
+Use a separate Python 3.12 environment, matching the recorded benchmark interpreter:
+
+```powershell
+py -3.12 -m venv .venv-benchmark
+.\.venv-benchmark\Scripts\Activate.ps1
+python -m pip install -r requirements.txt -r benchmark/requirements.txt
+```
+
+Cornac is required even to display the runner's `--help`, because it is imported when the module starts. The benchmark dependencies are separate from the additional pytest/HTTPX test requirements.
+
+## Selected result
+
+[`selected-run.json`](selected-run.json) pins `20261109T155557_675802Z` and the SHA-256 hashes of its metadata/results. Read the final tables in [repo/table.txt](results/20261109T155557_675802Z/repo/table.txt) and [cornac/table.txt](results/20261109T155557_675802Z/cornac/table.txt), or use [results.json](results/20261109T155557_675802Z/results.json) for full precision. New benchmark runs do not automatically change this selection.
+
+`python benchmark/update_report.py` validates the pinned hashes and regenerates `benchmark/report/` from the selected artifacts. It does not rerun models or compile the submitted PDFs.
 
 ## Prepare the dataset
 

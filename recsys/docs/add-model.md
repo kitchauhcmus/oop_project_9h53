@@ -48,6 +48,8 @@ class GlobalAvgRecommender(BaseRecommender):
 
 The parent class supplies `fit`, `score`, `rank`, `predict`, `recommend`, `save`, `load`, and state/ID validation. `GlobalAvgRecommender` still requires known users and items even though its formula does not depend on their IDs.
 
+If internal training fails during a refit, the parent clears the fitted flag. Predictions then raise `ModelNotFittedError` until another fit completes successfully, preventing use of partially updated parameters.
+
 `fit()` accepts `val_set` but does not currently pass it to `_fit_internal()`. GlobalAvg needs neither validation nor early stopping; models that do need them require an appropriate extension to this mechanism.
 
 ## 2. Export through __init__.py

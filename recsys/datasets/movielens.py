@@ -81,8 +81,8 @@ def load_feedback(
             MovieLens dataset on first use.
         variant: ``small``, ``100K``, ``1M``, ``10M`` or ``20M``.
         reader: Optional compatible reader; defaults to this project's Reader.
-        cache_dir: Optional cache location. By default data is stored in
-            ``~/.9h53`` or the directory set by ``NINEH53_DATA_HOME``.
+        cache_dir: Optional cache location. Defaults to the repository's
+            ``data`` directory.
         timeout: Download timeout in seconds.
 
     Returns:
