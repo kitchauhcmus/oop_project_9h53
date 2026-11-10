@@ -20,7 +20,7 @@ def run_example():
         model.fit(train_set)
         recs = model.recommend(raw_uid="u1", top_k=2, remove_seen=True)
         pred = model.predict(raw_uid="u1", raw_iid="m3")
-        print(f"[{model.name}] Dự đoán (u1, m3) = {pred:.4f} | Top-2 Gợi ý cho u1: {recs}")
+        print(f"[{model.name}] Prediction (u1, m3) = {pred:.4f} | Top-2 recommendations for u1: {recs}")
 
 if __name__ == "__main__":
     run_example()

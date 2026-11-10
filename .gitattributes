@@ -1,0 +1,2 @@
+# Submitted PDFs are binary documents, not source-code text.
+*.pdf binary

@@ -5,6 +5,7 @@ from recsys.eval_methods import BaseMethod
 from recsys.data import Dataset, Reader
 from recsys.metrics import NDCG, AUC, Recall
 from recsys.models import MatrixFactorization, PopularityRecommender
+from recsys.exceptions import EvaluationDataError
 
 class TestBaseMethod(unittest.TestCase):
 
@@ -100,6 +101,14 @@ class TestBaseMethod(unittest.TestCase):
             self.assertEqual(dataset.num_items, len(dataset.iid_map))
         self.assertEqual(method.total_users, 3)
         self.assertEqual(method.total_items, 3)
+
+    def test_unknown_evaluation_ids_raise_a_specific_data_error(self):
+        train = [('u', 'a', 5), ('v', 'b', 5), ('v', 'c', 4)]
+        for row in [('unknown', 'b', 5), ('u', 'unknown', 5)]:
+            with self.subTest(row=row):
+                method = BaseMethod.from_splits(train, [row], exclude_unknowns=False)
+                with self.assertRaisesRegex(EvaluationDataError, 'not present in training'):
+                    method.evaluate(PopularityRecommender(), [Recall(1)])
 
     def test_organize_metrics(self):
         # Kiểm tra tách các giá trị K, bỏ trùng, sắp xếp metric và từ chối loại không hợp lệ.

@@ -65,7 +65,7 @@ FastAPI's lifespan context calls `load_model()` before accepting requests. The m
 
 ### Recommendation flow
 
-`GET /recommend` verifies that a fitted model exists and that the raw user ID is known. It delegates ranking to `model.recommend()`. The model itself handles internal ID conversion, scoring, sorting, and optional removal of previously seen items.
+`GET /recommend` verifies that a fitted model with embedded training data exists and that the raw user ID is known. It delegates ranking to `model.recommend()`. The model itself handles internal ID conversion, scoring, sorting, and optional removal of previously seen items.
 
 ### Feedback flow
 
@@ -73,17 +73,22 @@ FastAPI's lifespan context calls `load_model()` before accepting requests. The m
 
 ### Evaluation flow
 
-`POST /evaluate` accepts an allowlisted metric description and optional interaction data. It constructs project metric objects, builds an evaluation `Dataset` using copies of the training mappings, and delegates calculation to `BaseMethod.eval()`. Undefined floating-point results are converted to JSON `null`.
+`POST /evaluate` accepts an allowlisted metric description and optional interaction data. It verifies model readiness before inspecting the data, including when no users have positive evaluation items. It constructs project metric objects, builds an evaluation `Dataset` using copies of the training mappings, and delegates calculation to `BaseMethod.eval()`. Undefined floating-point results from a ready model are converted to JSON `null`.
 
 ### Error translation
 
-Domain exceptions remain independent from FastAPI. The serving layer translates them at the boundary:
+Domain exceptions share the `RecSysException` base and remain independent from FastAPI. The serving layer translates them according to where the failure occurs:
 
 - `UnknownEntityError` becomes `404` for recommendation requests;
 - `InvalidParameterError` becomes `422` for invalid recommendation parameters;
-- `ModelNotFittedError` becomes `503`;
-- unusable evaluation input becomes `400`;
+- `ModelNotFittedError` becomes `503` through a shared exception handler;
+- invalid metric expressions and errors while preparing evaluation input become `400`;
+- `EvaluationDataError` from the evaluator becomes `400`, for example when evaluation IDs are unknown and filtering is disabled;
 - schema/type failures are handled automatically by FastAPI as `422`.
+
+Unexpected model, metric, or filesystem errors become `500` with `{"detail": "Internal server error."}`. The handler logs the exception and traceback. Execution errors such as an MF matrix-shape `ValueError` are not classified as invalid request data. A `DataError` during model execution is also a server failure; the same exception during input preparation represents unusable input.
+
+`DataFormatError` inherits from `DataError`, `RecommendationError`, and `ValueError`, preserving existing reader error handlers. `EvaluationDataError` also remains catchable as `ValueError` for existing evaluator callers. Startup failures still stop application startup rather than producing request-level HTTP responses.
 
 ## OOP principles used
 
@@ -360,6 +365,7 @@ Metric strings are parsed with an allowlist and literal arguments. Arbitrary Pyt
 | `404` | Recommendation requested for an unknown user |
 | `422` | Missing fields, invalid types, non-finite ratings, non-positive `k`, or invalid query values |
 | `503` | Model or training dataset is not loaded/fitted |
+| `500` | Unexpected model/metric failure or feedback-storage error; details are logged on the server |
 
 FastAPI validation errors include structured details describing the invalid field.
 
@@ -384,7 +390,8 @@ The tests use temporary model and feedback files. They cover:
 - valid and invalid metric expressions;
 - empty, malformed, known, and unknown evaluation data;
 - JSON `null` for undefined metrics;
-- concurrent feedback writes.
+- model readiness even when evaluation has no positive items;
+- internal model failures and feedback-file read/write failures returning JSON `500` responses with server-side logs.
 
 ## Limitations and safety
 

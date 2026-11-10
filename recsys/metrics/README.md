@@ -1,6 +1,6 @@
 # Ranking Metrics
 
-The metric layer measures the ranking quality of a recommendation model with AUC, NDCG@K, and Recall@K. Each metric scores one user's predictions through a common interface; the evaluation-method layer collects those scores across users.
+The metric layer measures ranking quality with AUC, NDCG@K, Recall@K, and Precision@K. Each metric scores one user's predictions through a common interface; the evaluation-method layer collects those scores across users.
 
 ## What this layer contains
 
@@ -8,6 +8,7 @@ The metric layer measures the ranking quality of a recommendation model with AUC
 recsys/metrics/
 ├── __init__.py   # Public metric exports
 ├── ranking.py    # RankingMetric, AUC, NDCG, and Recall
+├── precision.py  # Precision@K extension example
 └── README.md     # Architecture, scoring rules, and usage documentation
 ```
 
@@ -29,6 +30,10 @@ Its constructor validates K immediately. Concrete subclasses implement the scori
 ### `NDCG`
 
 `NDCG.compute()` measures whether positive items appear near the beginning of the ranking. It divides discounted cumulative gain by the gain of an ideal ordering. `dcg_score()` is a static helper used for both the predicted and ideal rankings.
+
+### `Precision`
+
+`Precision.compute()` divides the number of positive items in Top-K by K, even when fewer recommendations are available. K=-1 uses the complete ranking length; an empty complete ranking returns NaN. The [extension guide](../docs/add-metric.md) covers exports, boundary cases, and tests.
 
 ### `AUC`
 

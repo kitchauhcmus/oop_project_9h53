@@ -5,6 +5,7 @@ import numpy as np
 from ..data import Dataset
 from ..metrics import RankingMetric
 from ..experiment.result import Result
+from ..exceptions import EvaluationDataError
 from ..utils import get_rng
 
 def _check_known_ids(train_set: Dataset, dataset: Dataset):
@@ -19,7 +20,7 @@ def _check_known_ids(train_set: Dataset, dataset: Dataset):
     has_unknown_users = np.any(users >= train_set.num_users)
     has_unknown_items = np.any(items >= train_set.num_items)
     if has_unknown_users or has_unknown_items:
-        raise ValueError(
+        raise EvaluationDataError(
             "Evaluation data contains users/items not present in training data. "
             "Use exclude_unknowns=True when building datasets."
         )

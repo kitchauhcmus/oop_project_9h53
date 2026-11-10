@@ -1,11 +1,14 @@
 import csv
 import importlib
+from pathlib import Path
 
+import numpy as np
 import pytest
 from fastapi.testclient import TestClient
 
 from recsys.data import Dataset
-from recsys.models import MatrixFactorization, PopularityRecommender, UserKNNRecommender
+from recsys.exceptions import DataError, InvalidParameterError, ModelNotFittedError, RecommendationError
+from recsys.models import GlobalAvgRecommender, MatrixFactorization, PopularityRecommender, UserKNNRecommender
 
 serving = importlib.import_module("recsys.serving.app")
 
@@ -23,6 +26,16 @@ def client(saved_model, tmp_path, monkeypatch):
     monkeypatch.setenv("FEEDBACK_PATH", str(tmp_path / "feedback" / "ratings.csv"))
     with TestClient(serving.app) as test_client:
         yield test_client
+
+
+@pytest.fixture
+def error_client(client):
+    """Inspect HTTP 500 responses while the main client owns the lifespan."""
+    test_client = TestClient(serving.app, raise_server_exceptions=False)
+    try:
+        yield test_client
+    finally:
+        test_client.close()
 
 
 def test_startup_loads_embedded_training_set(client):
@@ -199,6 +212,83 @@ def test_unfitted_model_returns_service_unavailable(client, monkeypatch):
     assert response.status_code == 503
 
 
+@pytest.mark.parametrize("missing_state", ["_is_fitted", "_train_set"])
+def test_unready_model_is_rejected_even_without_positive_data(client, monkeypatch, missing_state):
+    monkeypatch.setattr(serving.model, missing_state, False if missing_state == "_is_fitted" else None)
+    response = client.post("/evaluate", json={
+        "metrics": ["Recall(k=1)"], "data": [["u", "b", 1]], "rating_threshold": 4,
+    })
+    assert response.status_code == 503
+
+
+def test_missing_evaluation_training_set_returns_503(client, monkeypatch):
+    monkeypatch.setattr(serving, "train_set", None)
+    assert client.post("/evaluate", json={
+        "metrics": ["Recall(k=1)"], "data": [["u", "b", 5]],
+    }).status_code == 503
+
+
+@pytest.mark.parametrize("endpoint", ["/recommend", "/evaluate"])
+def test_internal_mf_shape_error_returns_500(error_client, monkeypatch, caplog, endpoint):
+    broken_model = MatrixFactorization(k_factors=1, n_epochs=1).fit(serving.train_set)
+    broken_model._Q = np.zeros((serving.train_set.num_items, 2))
+    monkeypatch.setattr(serving, "model", broken_model)
+    if endpoint == "/recommend":
+        response = error_client.get(endpoint, params={"uid": "u"})
+    else:
+        response = error_client.post(endpoint, json={
+            "metrics": ["Recall(k=1)"], "data": [["u", "b", 5]],
+        })
+    assert response.status_code == 500
+    assert response.json() == {"detail": "Internal server error."}
+    assert any(record.exc_info and record.exc_info[0] is ValueError for record in caplog.records)
+
+
+@pytest.mark.parametrize("error_type", [DataError, InvalidParameterError, RecommendationError])
+def test_model_errors_during_evaluation_are_not_input_errors(error_client, monkeypatch, error_type):
+    def fail_score(inner_uid):
+        raise error_type("internal model failure")
+
+    monkeypatch.setattr(serving.model, "_score_all_items", fail_score)
+    response = error_client.post("/evaluate", json={
+        "metrics": ["Recall(k=1)"], "data": [["u", "b", 5]],
+    })
+    assert response.status_code == 500
+    assert response.json() == {"detail": "Internal server error."}
+
+
+def test_late_model_not_fitted_error_returns_503(client, monkeypatch):
+    def fail_score(inner_uid):
+        raise ModelNotFittedError("Model became unavailable.")
+
+    monkeypatch.setattr(serving.model, "_score_all_items", fail_score)
+    assert client.post("/evaluate", json={
+        "metrics": ["Recall(k=1)"], "data": [["u", "b", 5]],
+    }).status_code == 503
+
+
+@pytest.mark.parametrize("endpoint", ["/feedback", "/evaluate"])
+def test_feedback_storage_failures_return_500(error_client, monkeypatch, endpoint, caplog):
+    feedback_path = serving._feedback_path()
+    feedback_path.parent.mkdir(parents=True, exist_ok=True)
+    feedback_path.write_text("u,b,5\n", encoding="utf-8")
+    original_open = Path.open
+
+    def denied_open(path, *args, **kwargs):
+        if path == feedback_path:
+            raise PermissionError("private filesystem path")
+        return original_open(path, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "open", denied_open)
+    if endpoint == "/feedback":
+        response = error_client.post(endpoint, params={"uid": "u", "iid": "b", "rating": 5})
+    else:
+        response = error_client.post(endpoint, json={"metrics": ["Recall(k=1)"]})
+    assert response.status_code == 500
+    assert response.json() == {"detail": "Internal server error."}
+    assert any(record.exc_info and record.exc_info[0] is PermissionError for record in caplog.records)
+
+
 def test_missing_model_path(monkeypatch):
     monkeypatch.delenv("MODEL_PATH", raising=False)
     with pytest.raises(ValueError, match="MODEL_PATH"):
@@ -226,6 +316,7 @@ def test_mismatched_train_set_rejected(client, monkeypatch, tmp_path):
 @pytest.mark.parametrize("model_class, kwargs", [
     (UserKNNRecommender, {"k_neighbors": 1}),
     (MatrixFactorization, {"k_factors": 1, "n_epochs": 1}),
+    (GlobalAvgRecommender, {}),
 ])
 def test_other_custom_models(tmp_path, monkeypatch, model_class, kwargs):
     train = Dataset.from_uir([("u", "a", 5), ("v", "b", 5), ("v", "c", 4)])

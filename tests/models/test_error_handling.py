@@ -73,6 +73,31 @@ def test_all_prediction_operations_require_training(factory):
             operation()
 
 
+@pytest.mark.parametrize("factory", model_factories())
+def test_failed_refit_blocks_predictions_until_recovery(factory, train_set, monkeypatch):
+    model = factory().fit(train_set)
+    replacement = Dataset.from_uir([("x", "p", 1), ("y", "q", 3)])
+    original_fit = model._fit_internal
+
+    def fail_after_updating_parameters(data):
+        original_fit(data)
+        raise DataError("training failed after updating parameters")
+
+    monkeypatch.setattr(model, "_fit_internal", fail_after_updating_parameters)
+    with pytest.raises(DataError, match="training failed"):
+        model.fit(replacement)
+    assert model.is_fitted is False
+    for operation in [lambda: model.train_set, lambda: model.score(0),
+                      lambda: model.predict("x", "p"), lambda: model.recommend("x")]:
+        with pytest.raises(ModelNotFittedError):
+            operation()
+
+    monkeypatch.setattr(model, "_fit_internal", original_fit)
+    model.fit(replacement)
+    assert model.is_fitted is True
+    assert np.isfinite(model.predict("x", "p"))
+
+
 def test_popular_recommendation_requires_training():
     with pytest.raises(ModelNotFittedError):
         PopularityRecommender().recommend_popular(1)

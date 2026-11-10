@@ -49,7 +49,7 @@ Trả về `numpy.random.RandomState`:
 
 ### `get_cache_dir(cache_dir=None)`
 
-Trả về thư mục cache hiện tại. **Theo code hiện tại, đối số `cache_dir` chưa được dùng; hàm luôn trả `REPO_ROOT/data`**, trong đó `REPO_ROOT` được xác định từ vị trí mã `recsys/utils/download.py`. Vì vậy, không nên kỳ vọng truyền `cache_dir` sẽ đổi vị trí cache cho đến khi phần triển khai được cập nhật.
+Trả về `Path(cache_dir)` nếu có truyền đối số; nếu không, trả về `REPO_ROOT/data`. `REPO_ROOT` được xác định từ vị trí mã `recsys/utils/download.py`, không phụ thuộc thư mục đang chạy lệnh.
 
 ### `cached_file(url, relative_path, *, archive_member=None, cache_dir=None, timeout=60)`
 

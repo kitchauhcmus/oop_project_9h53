@@ -1,6 +1,7 @@
 """HTTP serving for the project's saved recommenders."""
 
 import ast
+import logging
 import math
 import os
 from contextlib import asynccontextmanager
@@ -13,9 +14,13 @@ from typing import Annotated
 from recsys.data import Dataset, Reader
 from recsys.eval_methods import BaseMethod
 from recsys.metrics import AUC, NDCG, Recall
-from recsys.exceptions import InvalidParameterError, ModelNotFittedError, UnknownEntityError
+from recsys.exceptions import (
+    DataError, EvaluationDataError, InvalidParameterError,
+    ModelNotFittedError, UnknownEntityError,
+)
 from recsys.models import BaseRecommender
-from fastapi import FastAPI, HTTPException, Query
+from fastapi import FastAPI, HTTPException, Query, Request
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field, FiniteFloat
 
 # --- Globals ---
@@ -24,6 +29,7 @@ train_set = None
 _feedback_lock = Lock()
 
 ALLOWED_METRIC_NAMES = {"AUC": AUC, "NDCG": NDCG, "Recall": Recall}
+logger = logging.getLogger(__name__)
 
 
 def _safe_eval(metric_str: str):
@@ -86,10 +92,29 @@ async def lifespan(app: FastAPI):
 app = FastAPI(title="Recommendation Service by 9h53", lifespan=lifespan)
 
 
+@app.exception_handler(ModelNotFittedError)
+async def model_not_fitted_handler(request: Request, error: ModelNotFittedError):
+    return JSONResponse(status_code=503, content={"detail": str(error)})
+
+
+@app.exception_handler(Exception)
+async def internal_error_handler(request: Request, error: Exception):
+    """Log unexpected failures without exposing internal details to clients."""
+    logger.error(
+        "Unhandled error during %s %s", request.method, request.url.path,
+        exc_info=(type(error), error, error.__traceback__),
+    )
+    return JSONResponse(status_code=500, content={"detail": "Internal server error."})
+
+
 def _require_model():
-    if model is None:
+    current_model = model
+    if current_model is None:
         raise HTTPException(status_code=503, detail="Model is not loaded.")
-    return model
+    # The public property validates both fitted state and embedded training data,
+    # even when evaluation would skip every user and never call model.rank().
+    _ = current_model.train_set
+    return current_model
 
 
 def _feedback_path():
@@ -113,8 +138,6 @@ def recommend(
         raise HTTPException(status_code=404, detail=str(error)) from error
     except InvalidParameterError as error:
         raise HTTPException(status_code=422, detail=str(error)) from error
-    except ModelNotFittedError as error:
-        raise HTTPException(status_code=503, detail=str(error)) from error
 
     return {
         "recommendations": response,
@@ -186,15 +209,19 @@ def evaluate(query: EvaluateQuery):
             global_iid_map=current_train_set.iid_map.copy(),
             exclude_unknowns=query.exclude_unknowns,
         )
+    except (ValueError, DataError) as error:
+        raise HTTPException(status_code=400, detail=str(error)) from error
+
+    # Only protocol-specific input failures become 400 here. ValueError or
+    # DataError from model/metric execution is an internal failure, not bad input.
+    try:
         result = BaseMethod.eval(
             model=current_model, train_set=current_train_set, test_set=test_set, val_set=None,
             rating_threshold=query.rating_threshold,
             exclude_unknowns=query.exclude_unknowns, ranking_metrics=ranking_metrics,
         )
-    except (ValueError, UnknownEntityError, InvalidParameterError) as error:
+    except EvaluationDataError as error:
         raise HTTPException(status_code=400, detail=str(error)) from error
-    except ModelNotFittedError as error:
-        raise HTTPException(status_code=503, detail=str(error)) from error
 
     user_ids = current_train_set.user_ids
     return {

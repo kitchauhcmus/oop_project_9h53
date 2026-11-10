@@ -106,6 +106,9 @@ class BaseRecommender(ABC):
         if len(u_idx) == 0:
             raise DataError("Tập dữ liệu huấn luyện không được rỗng.")
 
+        # A failed refit may leave partially replaced parameters. Block scoring
+        # until training completes successfully, even if an earlier fit succeeded.
+        self._is_fitted = False
         self._train_set = train_set
         self._fit_internal(train_set)
         self._is_fitted = True
@@ -195,9 +198,8 @@ class BaseRecommender(ABC):
         model_file = os.path.join(model_dir, "{}.pkl".format(timestamp))
 
         saved_model = copy.deepcopy(self)
-        pickle.dump(
-            saved_model, open(model_file, "wb"), protocol=pickle.HIGHEST_PROTOCOL
-        )
+        with open(model_file, "wb") as output:
+            pickle.dump(saved_model, output, protocol=pickle.HIGHEST_PROTOCOL)
         if self._verbose:
             print("{} model is saved to {}".format(self.name, model_file))
 
