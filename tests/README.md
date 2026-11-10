@@ -44,7 +44,7 @@ python -m pytest tests/serving -v
 python -m pytest tests/utils -v
 ```
 
-The current review results and verification scope are recorded in [REPO_REVIEW.md](../REPO_REVIEW.md). Run the command above to check your own checkout and environment.
+Run the command above to check your checkout and environment. The suite includes regression tests for failed-refit recovery as well as the dataset, metric, model, and serving contracts described below.
 
 ## Structure
 

@@ -1,8 +1,30 @@
+# Local editor settings and Python environments
+.vscode/
+.idea/
 .venv/
 .venv-*/
+.cache/
+
+# Python caches and test output
 .pytest_cache/
 __pycache__/
 *.py[cod]
-.idea/
-.cache/
+.coverage
+.coverage.*
+htmlcov/
+
+# Local datasets, model weights, generated output, and recovery backups
 /data/
+/output/
+/tmp/
+
+# Benchmark runs: keep compact summaries, not datasets, models, or raw logs.
+/benchmark/results/**
+!/benchmark/results/*/
+!/benchmark/results/*/metadata.json
+!/benchmark/results/*/results.json
+!/benchmark/results/*/numpy-config.txt
+!/benchmark/results/*/repo/
+!/benchmark/results/*/repo/table.txt
+!/benchmark/results/*/cornac/
+!/benchmark/results/*/cornac/table.txt

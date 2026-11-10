@@ -60,7 +60,7 @@ oop_project_9h53/
 │   ├── selected-run.json  # Pinned run ID and artifact hashes
 │   ├── update_report.py   # Generate shared LaTeX tables from the selected run
 │   ├── report/            # Generated benchmark table/data fragments
-│   └── results/           # Metrics, timings, splits, logs, and run metadata
+│   └── results/           # Tracked summaries; detailed generated files stay local
 ├── examples/              # Offline examples and local MovieLens/MF utilities
 ├── tests/                 # Unit and integration tests by layer
 ├── submission/            # Submitted report.pdf and slide.pdf
@@ -182,7 +182,7 @@ The submitted comparison uses the pinned run [`20261109T155557_675802Z`](benchma
 | Cornac | UserKNN | 0.7181 | 0.0003 | 0.0003 | 0.1411 | 5.6665 |
 | Cornac | MF | 0.7234 | 0.0430 | 0.0303 | 0.3099 | 0.6761 |
 
-Values are rounded for display; use the run's JSON for full precision. Matching configuration names do not make the UserKNN implementations equivalent. Timings describe one run on the recorded environment, with no separate warm-up; `Test (s)` includes ranking and metric computation over eligible users, not HTTP request latency. The pinned historical run retains its original source snapshot; new runs save configuration and Git metadata without copying source files.
+Values are rounded for display; use the run's JSON for full precision. Matching configuration names do not make the UserKNN implementations equivalent. Timings describe one run on the recorded environment, with no separate warm-up; `Test (s)` includes ranking and metric computation over eligible users, not HTTP request latency. New runs save configuration and Git metadata without copying source files. Git tracks compact summaries; generated splits, per-user scores, saved weights, and raw logs stay local.
 
 To validate the pinned artifact hashes and regenerate its shared LaTeX data:
 

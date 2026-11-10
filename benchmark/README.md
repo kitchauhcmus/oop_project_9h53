@@ -18,22 +18,25 @@ benchmark/
     └── <UTC-run-id>/
         ├── metadata.json     # Status, configuration, environment, and checks
         ├── results.json      # Full-precision metrics and timings for both sides
-        ├── splits.json       # Shared train/test interactions after filtering
+        ├── splits.json       # Local only: shared train/test interactions
         ├── numpy-config.txt  # NumPy build and BLAS information
         ├── repo/
         │   ├── table.txt     # Native Experiment result table
-        │   ├── stdout.log    # Captured Experiment output
-        │   ├── per-user.json
-        │   └── experiment/   # JSON/TXT exported by the repository's Experiment
+        │   ├── stdout.log    # Local only: captured Experiment output
+        │   ├── per-user.json # Local only: detailed scores
+        │   └── experiment/   # Local only: native JSON/TXT exports
         └── cornac/
             ├── table.txt
-            ├── per-user.json
-            └── CornacExp-*.log
+            ├── per-user.json # Local only: detailed scores
+            ├── <model>/      # Local only: saved model weights and metadata
+            └── CornacExp-*.log # Local only: native log
 ```
 
 Each run creates a new directory such as `20261109T155557_675802Z`. The timestamp is UTC.
 
-New runs record configuration, environment, Git commit/dirty state, dataset hashes, and results. They do not copy repository/Cornac source files or write `source-manifest.json`. Older run directories may still contain their original source snapshots.
+New runs record configuration, environment, Git commit/dirty state, dataset hashes, and results. They do not copy repository/Cornac source files or write `source-manifest.json`.
+
+Git keeps only `metadata.json`, `results.json`, `numpy-config.txt`, and each framework's `table.txt` from a run. Splits, per-user scores, model weights, native exports, logs, and any old source snapshots/manifests are ignored. These files remain available locally after running the benchmark but are not included in a fresh clone. The selected-result generator needs only the tracked metadata and aggregate results.
 
 
 ## Set up the environment
