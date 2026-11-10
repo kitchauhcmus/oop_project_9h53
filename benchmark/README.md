@@ -20,10 +20,6 @@ benchmark/
         ├── results.json      # Full-precision metrics and timings for both sides
         ├── splits.json       # Shared train/test interactions after filtering
         ├── numpy-config.txt  # NumPy build and BLAS information
-        ├── source/           # Source snapshot used for this run
-        │   ├── recsys/
-        │   ├── benchmark/
-        │   └── cornac/
         ├── repo/
         │   ├── table.txt     # Native Experiment result table
         │   ├── stdout.log    # Captured Experiment output
@@ -36,6 +32,8 @@ benchmark/
 ```
 
 Each run creates a new directory such as `20261109T155557_675802Z`. The timestamp is UTC.
+
+New runs record configuration, environment, Git commit/dirty state, dataset hashes, and results. They do not copy repository/Cornac source files or write `source-manifest.json`. Older run directories may still contain their original source snapshots.
 
 
 ## Set up the environment

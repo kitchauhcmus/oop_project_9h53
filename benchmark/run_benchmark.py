@@ -1,4 +1,4 @@
-"""Run the final six-model MovieLens benchmark and preserve its source snapshot."""
+"""Run the six-model MovieLens benchmark and save results and run metadata."""
 import os
 THREAD_KEYS = ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS",
                "VECLIB_MAXIMUM_THREADS", "NUMEXPR_NUM_THREADS", "BLIS_NUM_THREADS")
@@ -16,7 +16,6 @@ import json
 import math
 from pathlib import Path
 import platform
-import shutil
 import subprocess
 import sys
 import time
@@ -75,27 +74,8 @@ def main():
     print("FINAL RUN:", run, flush=True)
     started = datetime.now(timezone.utc)
     data_sha = sha(args.data)
-    source_paths = sorted((ROOT / "recsys").rglob("*.py")) + [
-        ROOT / "benchmark/run_benchmark.py", ROOT / "benchmark/requirements.txt"]
-    source_manifest = {}
-    for path in source_paths:
-        name = path.relative_to(ROOT).as_posix()
-        target = run / "source" / name
-        target.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copy2(path, target)
-        source_manifest[name] = sha(path)
-    cornac_root = Path(cornac.__file__).resolve().parent
-    for name in ("models/mf/recom_mf.py", "models/mf/backend_cpu.pyx",
-                 "models/knn/recom_knn.py", "models/knn/similarity.pyx",
-                 "eval_methods/base_method.py", "metrics/ranking.py"):
-        path = cornac_root / name
-        if path.exists():
-            target = run / "source/cornac" / name
-            target.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copy2(path, target)
     metadata = {"schema_version": 1, "status": "running", "started_at": started.isoformat(),
         "config": config, "source": str(args.data.resolve()), "dataset_sha256": data_sha,
-        "source_manifest": source_manifest,
         "environment": {"python": sys.version, "executable": sys.executable,
             "platform": platform.platform(), "processor": platform.processor(), "cpu_count": os.cpu_count(),
             "packages": {key: version(key) for key in ("numpy", "scipy", "cornac", "tqdm")},
@@ -189,13 +169,11 @@ def main():
         for key in ("AUC", "NDCG@10", "Recall@10"):
             np.testing.assert_allclose(results["repo"][0]["metrics"][key],
                                        results["cornac"][0]["metrics"][key], rtol=0, atol=1e-12)
-        assert all(sha(ROOT / name) == digest for name, digest in source_manifest.items())
         assert sha(args.data) == data_sha
-        metadata["checks"].update({"popularity_metrics_equal": True, "source_unchanged": True,
+        metadata["checks"].update({"popularity_metrics_equal": True,
                                    "dataset_file_unchanged": True})
         metadata.update(status="complete", finished_at=datetime.now(timezone.utc).isoformat())
         write_json(run / "metadata.json", metadata)
-        write_json(run / "source-manifest.json", source_manifest)
         print("COMPLETE:", run.name, flush=True)
     except BaseException as error:
         metadata.update(status="failed", error=repr(error))
