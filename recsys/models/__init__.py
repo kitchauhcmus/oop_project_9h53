@@ -2,10 +2,12 @@ from recsys.models.base import BaseRecommender
 from recsys.models.popularity import PopularityRecommender
 from recsys.models.matrix_factorization import MatrixFactorization
 from recsys.models.user_knn import UserKNNRecommender
+from recsys.models.global_avg import GlobalAvgRecommender
 
 __all__ = [
     "BaseRecommender",
     "PopularityRecommender",
     "MatrixFactorization",
     "UserKNNRecommender",
+    "GlobalAvgRecommender",
 ]

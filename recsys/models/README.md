@@ -12,6 +12,7 @@ File README.md này mô tả chi tiết về thiết kế hệ thống, thuật 
 | `popularity.py` | Mô hình gợi ý theo độ phổ biến (`PopularityRecommender` - tương đương `MostPop`). |Là mô hình đơn giản làm thước đo cơ sở để đánh giá xem các mô hình nâng cao hơn có thực sự hiệu quả không, đồng thời giải quyết bài toán Cold-Start. |
 | `user_knn.py` | Mô hình lọc cộng tác dựa trên láng giềng với độ đo Cosine Similarity. | Đại diện cho nhóm thuật toán gợi ý dựa trên bộ nhớ và sự tương đồng trực tiếp giữa những người dùng. |
 | `matrix_factorization.py` | Mô hình Phân rã ma trận (`MatrixFactorization`) tối ưu hóa bằng Stochastic Gradient Descent (SGD). | Đại diện cho nhóm khai phá đặc trưng ẩn, giải quyết triệt để độ thưa của dữ liệu. |
+| `global_avg.py` | `GlobalAvgRecommender` dự đoán bằng trung bình điểm toàn bộ tập huấn luyện, không cá nhân hóa. | Ví dụ mở rộng nhẹ, cùng baseline GlobalAvg có trong Cornac; xem [hướng dẫn và test](../docs/add-model.md). |
 
 ---
 

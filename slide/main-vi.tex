@@ -16,7 +16,7 @@ Nguyễn Xuân Hoàng \quad Nguyễn Châu Tuấn Kiệt\\
 Đặng Lê Hưng Thịnh \quad Ngô Phạm Hồng Thức
 \end{tabular}}
 \supervisorone{TS. Lê Trung Hoàng}
-\date{Thành phố Hồ Chí Minh, \BenchmarkDateVi{}}
+\date{Thành phố Hồ Chí Minh, ngày \number\day\space tháng \number\month\space năm \number\year}
 
 \begin{document}
 \begin{frame}[plain,noframenumbering]
@@ -44,4 +44,9 @@ Nguyễn Xuân Hoàng \quad Nguyễn Châu Tuấn Kiệt\\
 {\color{primaryblue}\LARGE\bfseries CẢM ƠN ĐÃ LẮNG NGHE!}\par\bigskip
 {\large Câu hỏi và thảo luận}
 \end{frame}
+% Phụ lục gồm đúng ba frame nội dung, không thêm trang phân cách tự động.
+\AtBeginPart{}
+\AtBeginSection[]{}
+\appendix
+\input{vi/appendices/01-extending-recsys}
 \end{document}

@@ -1,19 +1,21 @@
 \section{Phát biểu bài toán và kiến trúc hệ thống}
 
-\begin{frame}{1.1 Mục tiêu, Phạm vi \& Phân công nhiệm vụ}
+\begin{frame}{1.1. Mục tiêu và phạm vi}
     \begin{itemize}
-        \item Hệ thống sử dụng dữ liệu đánh giá phim\cite{movielens} để học sở thích và đưa ra gợi ý cho những người dùng đã có trong tập huấn luyện, với cấu trúc tham khảo theo Cornac\cite{cornac}
-        \item Đồ án tập trung vào việc vận dụng OOP để phân chia trách nhiệm giữa các thành phần để trình bày trực quan cấu trúc và dễ dàng mở rộng hệ thống. Trước mắt, phạm vi đồ án sẽ bao gồm: 
+        \item Hệ thống dùng dữ liệu đánh giá phim~\cite{movielens} để học sở thích và gợi ý cho người dùng đã có trong tập huấn luyện.
+        \item OOP phân chia trách nhiệm, xác định giao diện chung và hỗ trợ mở rộng hệ thống:
         \begin{itemize}
-            \item Dữ liệu tương tác với phim của nhiều người dùng gồm 4 kích thước: 100K, 1M, 2M, 20M
-            \item Ba mô hình gợi ý: Popularity-Based, UserKNN, Matrix Factorization
-            \item Ba độ đo đánh giá kết quả xếp hạng: AUC, NDCG, Recall 
-            \item Triển khai hệ thống với ba chức năng cơ bản: Recommend, Feedback, Evaluate
+            \item Bộ nạp hỗ trợ MovieLens \code{small}, 100K, 1M, 10M, 20M; benchmark chỉ dùng 100K.
+            \item Ba mô hình gợi ý: Popularity, UserKNN, phân rã ma trận (MF).
+            \item Ba độ đo đánh giá kết quả xếp hạng: AUC, NDCG, Recall
+            \item Dịch vụ FastAPI: gợi ý, ghi nhận phản hồi và đánh giá.
         \end{itemize}
     \end{itemize}
+    \medskip
+    Mục (item) là đối tượng được gợi ý; với MovieLens, mỗi mục là một phim.
 \end{frame}
 
-\begin{frame}{1.1 Mục tiêu, Phạm vi \& Phân công nhiệm vụ}
+\begin{frame}{1.1. Phân công nhiệm vụ}
     \begin{table}
         \begin{tabularx}{\linewidth}{
             @{}
@@ -27,16 +29,16 @@
             \textbf{MSSV} &
             \textbf{Phần phụ trách} \\
             \midrule
-            Nguyễn Xuân Hoàng & 25122021 & Hệ thống gợi ý (Recommendation Service) \\
-            Nguyễn Châu Tuấn Kiệt & 25122026 & Tầng đánh giá (Evaluation Layer) \\
-            Đặng Lê Hưng Thịnh & 25122042 & Tầng dữ liệu (Data Layer) \\
-            Ngô Phạm Hồng Thức & 25122044 & Tầng mô hình (Recommendation Models) \\
+            Nguyễn Xuân Hoàng & 25122021 & Trưởng nhóm và triển khai hệ thống \\
+            Nguyễn Châu Tuấn Kiệt & 25122026 & Tầng đánh giá \\
+            Đặng Lê Hưng Thịnh & 25122042 & Tầng dữ liệu \\
+            Ngô Phạm Hồng Thức & 25122044 & Các mô hình gợi ý \\
             \bottomrule
         \end{tabularx}
     \end{table}
 \end{frame}
 
-\begin{frame}{1.2 Kiến trúc hệ thống}
+\begin{frame}{1.2. Kiến trúc hệ thống}
     \centering
     \includegraphics[
         width=\linewidth,
@@ -52,13 +54,13 @@
         \resizebox{\textwidth}{!}{
         \begin{tabularx}{\linewidth}{l >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X}\toprule
         \textbf{Phương thức} & \textbf{Đầu vào} & \textbf{Đầu ra}\\\midrule
-        Reader.read & Tệp, định dạng, ký tự phân cách & Danh sách các thông tin dưới định dạng tuple\\
-        Dataset.build & Danh sách thông tin dưới định dạng UIR/UIRT & Đối tượng Dataset có cấu trúc được trình bày ở Chương 2\\
-        Model.fit & Tập training và tập xác thực & Mô hình đã huấn luyện\\
-        Model.rank & Chỉ số người dùng và các sản phẩm ứng viên & Danh sách đã xếp hạng; điểm theo thứ tự ứng viên đầu vào\\
-        Metric.compute & Giá trị thực tế và dự đoán & Giá trị độ đo cho một người dùng\\
-        BaseMethod.evaluate & Mô hình và danh sách độ đo & Các đối tượng Result cho tập test/validation\\
-        Experiment.run & Dữ liệu, cách đánh giá, danh sách mô hình và độ đo thực hiện & ExperimentResult và hiển thị bảng kết quả\\\bottomrule
+        \code{Reader.read} & Tệp, định dạng, ký tự phân cách & Danh sách bộ ba UIR hoặc bộ bốn UIRT\\
+        \code{Dataset.build} & Danh sách tương tác UIR/UIRT & Đối tượng \code{Dataset}\\
+        \code{BaseRecommender.fit} & Tập huấn luyện; tập xác thực tùy chọn & Chính đối tượng mô hình sau huấn luyện\\
+        \code{BaseRecommender.rank} & Chỉ số người dùng và các mục ứng viên & Danh sách đã xếp hạng; điểm theo thứ tự ứng viên đầu vào\\
+        \code{RankingMetric.compute} & Giá trị thực tế và dự đoán & Giá trị độ đo cho một người dùng\\
+        \code{BaseMethod.evaluate} & Mô hình và danh sách độ đo & \code{Result} cho tập kiểm thử/xác thực\\
+        \code{Experiment.run} & Cách đánh giá, mô hình và độ đo đã lưu khi khởi tạo & \code{ExperimentResult}; hiển thị bảng, ghi JSON/TXT\\\bottomrule
         \end{tabularx}
         }
     \end{table}

@@ -1,5 +1,4 @@
 """Dataset loaders."""
 
-from .movielens import load_feedback, load_movies
-
-__all__ = ["load_feedback", "load_movies"]
+from . import movielens, netflix
+from .netflix import NetflixPrizeDataset

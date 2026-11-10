@@ -18,7 +18,7 @@
     ]{figures/diagrams/03-recommender-classes.pdf}
 \end{frame}
 
-\begin{frame}{2.3. Các Lớp Đánh giá và Thực nghiệm}
+\begin{frame}{2.3. Các lớp đánh giá và thực nghiệm}
     \centering
     \includegraphics[
         width=\linewidth,
@@ -60,16 +60,17 @@
             @{}
         }
             \toprule
-            \textbf{Phương thức} & \textbf{Endpoint} & \textbf{Việc sẽ làm} \\
+            \textbf{Phương thức} & \textbf{Đường dẫn} & \textbf{Xử lý} \\
             \midrule
-            GET & /recommend & Xác thực raw user ID, tham số K, và remove\_seen; gọi hàm \texttt{recommend} \\
+            GET & \code{/recommend} & Kiểm tra ID người dùng gốc, K và \code{remove_seen}; gọi \code{recommend()} \\
             \addlinespace
-            POST & /feedback & Xác thực đánh giá; ghi thêm user/item/rating/UTC vào file CSV \\
+            POST & \code{/feedback} & Kiểm tra điểm hữu hạn; ghi ID người dùng, ID mục, điểm và thời gian UTC vào CSV \\
             \addlinespace
-            POST & /evaluate & Khởi tạo Dataset mục tiêu và các độ đo được cho phép; gọi hàm \texttt{eval} \\
+            POST & \code{/evaluate} & Tạo \code{Dataset} mục tiêu và độ đo được cho phép; gọi \code{BaseMethod.eval()} \\
             \bottomrule
         \end{tabularx}
     \end{table}
+    \small
 \end{frame}
 \begin{frame}{2.5. Triển khai hệ thống qua HTTP với FastAPI
 }
@@ -83,10 +84,11 @@
             404 & ID người dùng chưa biết khi yêu cầu gợi ý. \\
             503 & Mô hình hoặc tập huấn luyện chưa sẵn sàng. \\
             400 & Cấu hình độ đo hoặc dữ liệu đánh giá không sử dụng được. \\
+            500 & Lỗi tính toán hoặc lưu trữ nội bộ; chi tiết được ghi log. \\
             \bottomrule
         \end{tabular}
         \label{tab:ma_phan_hoi}
     \end{table}
 
-    Khi có lỗi, Serving trả về các mã HTTP như trong bảng.
+    Dịch vụ chuyển các lỗi tương ứng thành mã phản hồi HTTP.
 \end{frame}

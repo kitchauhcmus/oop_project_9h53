@@ -1,60 +1,94 @@
 \section{Hạn chế, hướng phát triển và kết luận}
 
-\begin{frame}{6.1. Giới hạn của Đồ án: Dữ liệu, Đánh giá và Mô hình}
+% Đối chiếu benchmark/selected-run.json, metadata/results của lần chạy được chọn
+% và mã nguồn recsys/{data,models,metrics,serving}. Số liệu dùng macro chung.
+\begin{frame}{6.1. Giới hạn của kết quả thực nghiệm}
     \begin{itemize}
-        \item \textbf{Phạm vi dữ liệu (Người dùng và phim đã biết): } Lọc bỏ ID chưa biết và bỏ qua user không có mẫu dương hợp lệ khi tính trung bình $\rightarrow$ kết quả chưa cho biết khả năng gợi ý cho người dùng hoặc phim mới. 
-        
-        \vspace{0.2cm}
-        \item \textbf{Tiêu chí đánh giá: } chỉ phản ánh chất lượng xếp hạng trên dữ liệu sẵn có; chưa đo độ đa dạng, tính mới, độ bao phủ hay mức độ hài lòng thực tế.
-        
-        \vspace{0.2cm}
-        \item \textbf{Mô hình UserKNN: } Lưu ma trận đánh giá và tương đồng dạng đặc tốn bộ nhớ $\mathcal{O}(UI + U^2)$; tập láng giềng cố định, dùng điểm gốc và mẫu số chuẩn hóa chung nên ưu tiên phim được nhiều láng giềng chấm điểm cao.
+        \item \textbf{Phạm vi kiểm chứng:} MovieLens 100K, một seed chia tập,
+        một lần đo mỗi mô hình. Chưa dùng tập xác thực để chọn siêu tham số;
+        chưa đo lặp hoặc chạy khởi động riêng để kiểm tra độ ổn định.
+
+        \medskip
+        \item \textbf{Người dùng và phim đã biết:} Lọc \BenchmarkDroppedRows{}
+        tương tác có ID mới, bỏ qua \BenchmarkSkippedUsers{} người dùng không
+        có mẫu dương hợp lệ. Kết quả trên \BenchmarkEligibleUsers{} người dùng
+        chưa phản ánh cold-start hay dự đoán theo thời gian.
+
+        \medskip
+        \item \textbf{Ý nghĩa độ đo:} AUC, NDCG@10 và Recall@10 phản ánh xếp hạng
+        ngoại tuyến. Chưa đo đa dạng, tính mới, độ bao phủ hoặc trải nghiệm thực tế.
+        Mẫu âm theo quy ước chưa đồng nghĩa với không thích.
+
+        \medskip
+        \item \textbf{Phạm vi đối sánh:} Hai bên dùng cùng dữ liệu đã chia và tham số
+        tương ứng, nhưng khác cách tính điểm UserKNN và khởi tạo/cập nhật MF.
+        Chênh lệch hiện tại chưa chứng minh ưu thế trong mọi điều kiện.
     \end{itemize}
 \end{frame}
 
-\begin{frame}{6.1. Giới hạn của Đồ án: Chi phí Tính toán và Hệ thống}
+\begin{frame}{6.1. Giới hạn về cài đặt và triển khai}
     \begin{itemize}
-        \item \textbf{Mô hình MF và Đánh giá: } thời gian huấn luyện cao; chi phí huấn luyện, chi phí tính điểm, xếp hạng và đánh giá chưa tối ưu
-        
-        \vspace{0.2cm}
-        \item \textbf{Dataset: } Ánh xạ ID và mảng tương tác có thể bị sửa trực tiếp; cần làm rõ sự khác biệt khi xử lý tương tác trùng giữa \texttt{Dataset.build()} và \texttt{RatioSplit}.
-        
-        \vspace{0.2cm}
-        \item \textbf{Serving: } Khóa bảo vệ tệp CSV chỉ có hiệu lực trong từng tiến trình; chưa có xác thực truy cập, quản lý phiên bản mô hình, tự động huấn luyện lại khi có phản hồi mới hay kiểm soát tính độc lập của dữ liệu đánh giá.
+        \item \textbf{MF và bộ đánh giá:} MF chạy SGD bằng Python,
+        huấn luyện lâu hơn Cornac khoảng \proseNumber[1]{\BenchmarkMFTrainingRatio} lần
+        trong phép đo \BenchmarkMFEpochs{} epoch. AUC tạo các mảng cặp
+        dương và âm. Xếp hạng vẫn sắp xếp toàn bộ ứng viên.
+
+        \medskip
+        \item \textbf{UserKNN:} Ma trận đánh giá và tương đồng dày đặc cần
+        bộ nhớ $\mathcal{O}(UI+U^2)$. Mô hình dùng điểm gốc, cùng nhóm láng giềng
+        và mẫu số chuẩn hóa chung cho mọi phim của một người dùng.
+
+        \medskip
+        \item \textbf{\code{Dataset}:} Ánh xạ ID và mảng tương tác có thể bị sửa,
+        làm lệch bộ đệm CSR/CSC.
+
+        \medskip
+        \item \textbf{Dịch vụ:} API trả 404 cho người dùng mới. Phản hồi chỉ
+        được lưu CSV, chưa tự cập nhật mô hình. Khóa ghi chỉ bảo vệ trong
+        từng tiến trình. Dịch vụ chưa có xác thực truy cập.
     \end{itemize}
 \end{frame}
 
 \begin{frame}{6.2. Hướng phát triển}
     \begin{itemize}
-        \item \textbf{Mở rộng kiểm chứng thực nghiệm}
-        \begin{itemize}
-            \item Thử nghiệm thêm bộ dữ liệu và nhiều \texttt{seed} chia tập, đo lặp và báo cáo độ phân tán.        
-        \end{itemize}
-        
-        \vspace{0.2cm}
-        \item \textbf{Tối ưu và đo lại chi phí tính toán}
-        \begin{itemize}
-            \item \textbf{MF:} Giảm chi phí mỗi bước cập nhật, hạn chế cấp phát mảng tạm, tối ưu vòng lặp SGD và đối chiếu với bản tham chiếu nhỏ.
-            \item \textbf{UserKNN \& Bộ đánh giá:} Chuyển sang cấu trúc ma trận thưa, tính \texttt{AUC} tiết kiệm bộ nhớ và tối ưu cách lấy Top-$K$.
-        \end{itemize}
+        \item \textbf{Mở rộng thực nghiệm:} Thêm bộ dữ liệu, nhiều seed và chia tập
+        theo thời gian, dùng tập xác thực để chọn siêu tham số. Đo lặp, báo cáo
+        trung bình và độ phân tán của chất lượng lẫn thời gian.
 
-        \vspace{0.2cm}
-        \item \textbf{Hoàn thiện quản lý dữ liệu và triển khai hệ thống}
-        \begin{itemize}
-            \item Thay lưu trữ CSV bằng cơ sở dữ liệu, bổ sung xác thực truy cập và quản lý phiên bản mô hình.
-            \item Xây dựng cơ chế gợi ý dự phòng và cập nhật mô hình cho user/item mới; đo độ trễ và độ bao phủ.
-        \end{itemize}
+        \medskip
+        \item \textbf{Tối ưu có đối chiếu:} Giảm cấp phát mảng và biên dịch vòng
+        SGD của MF. Thử cấu trúc thưa cho UserKNN và cách tính AUC tiết kiệm bộ nhớ.
+        So sánh với bản tham chiếu nhỏ và đo lại trên cùng dữ liệu.
+
+        \medskip
+        \item \textbf{Quản lý dữ liệu và mô hình:} Kiểm soát thay đổi \code{Dataset}
+        và làm mới bộ đệm, tách lưu phản hồi sang cơ sở dữ liệu. Bổ sung phiên bản
+        mô hình, lịch huấn luyện lại và dữ liệu đánh giá độc lập.
+
+        \medskip
+        \item \textbf{Hoàn thiện dịch vụ:} Bổ sung xác thực, phối hợp nhiều
+        tiến trình và gợi ý dự phòng cho người dùng mới. Đo độ trễ, độ bao phủ
+        và mức hài lòng khi sử dụng.
     \end{itemize}
 \end{frame}
 
 \begin{frame}{6.3. Kết luận}
     \begin{itemize}
-        \item \textbf{Quy trình gợi ý theo OOP: } Hệ thống hoàn chỉnh từ đọc/quản lý dữ liệu, huấn luyện, đánh giá xếp hạng đến phục vụ qua \texttt{FastAPI}; lớp cơ sở và giao diện chung giúp \texttt{Popularity}, \texttt{UserKNN} và \texttt{MF} dùng chung quy trình, dễ mở rộng và kiểm thử riêng.
-        
-        \vspace{0.2cm}
-        \item \textbf{Kết quả đối sánh thực nghiệm: } \texttt{UserKNN} của đồ án đạt kết quả Top-$K$ cao hơn \texttt{Cornac} trong cấu hình thực nghiệm; \texttt{MF} có cả ba độ đo thấp hơn Cornac MF và thời gian huấn luyện dài hơn trong lần chạy cuối cùng. Vòng lặp Python có thể góp phần tạo chênh lệch thời gian.
-        
-        \vspace{0.2cm}
-        \item \textbf{Định hướng tiếp theo: } Thiết kế đáp ứng mục tiêu tổ chức quy trình theo OOP; bước tiếp theo tập trung mở rộng điều kiện thực nghiệm, tối ưu hiệu năng và hoàn thiện dịch vụ thực tế.
+        \item \textbf{Kết quả xây dựng:} Hoàn thành quy trình từ đọc và quản lý
+        dữ liệu đến huấn luyện, đánh giá, xuất kết quả và API FastAPI.
+        Giao diện chung giúp ba mô hình dùng lại quy trình và được kiểm thử riêng.
+
+        \medskip
+        \item \textbf{Đối sánh có thể kiểm tra lại:} Hai \texttt{Experiment}
+        dùng cùng dữ liệu đã chia, đã đối chiếu ánh xạ ID và mảng tương tác.
+        \medskip
+        \item \textbf{Popularity và UserKNN:} Popularity khớp MostPop ở cả ba
+        độ đo. UserKNN của đồ án cao hơn Popularity và Cornac UserKNN ở cả ba
+        độ đo trong cấu hình đã xét. Hai cách cài đặt UserKNN khác nhau.
+
+        \medskip
+        \item \textbf{MF và ưu tiên tiếp theo:} Với \BenchmarkMFEpochs{} epoch,
+        MF của đồ án thấp hơn Cornac MF và Popularity ở cả ba độ đo, đồng thời
+        huấn luyện lâu hơn Cornac. Cần kiểm chứng thêm cấu hình và tối ưu vòng SGD.
     \end{itemize}
 \end{frame}

@@ -1,10 +1,16 @@
-% Báo cáo tiếng Việt. Biên dịch từ thư mục report; xem README.md.
+% Báo cáo tiếng Việt. Biên dịch từ thư mục report hoặc dùng vi/build.ps1.
 \documentclass[vietnamese]{reportDoCS2025}
 
 \usepackage[T5]{fontenc}
 \usepackage{lmodern}
 \usepackage{anyfontsize}
 \usepackage{needspace}
+\newcommand{\code}[1]{\texttt{\detokenize{#1}}}
+% Vietnamese decimals in prose; retain benchmark values and table formatting.
+\newcommand{\proseNumber}[2][2]{%
+    \num[output-decimal-marker={,},group-digits=false,round-mode=places,round-precision=#1]{#2}}
+\newcommand{\proseCount}[1]{%
+    \num[input-ignore={,},group-separator={\,},group-minimum-digits=4]{#1}}
 \titlespacing*{\chapter}{0pt}{-24pt}{1.0em}
 \setlength{\emergencystretch}{2em}
 \renewcommand{\partname}{Phần}
@@ -18,15 +24,19 @@
 \supervisors{TS. Lê Trung Hoàng}
 \renewcommand{\coverlogo}{\includegraphics[width=6cm]{logos/hcmus.png}}
 \addbibresource{vi/biblio.bib}
+% Dùng cùng nguồn số liệu với slide, kể cả phần tóm tắt trước các chương.
+\input{../benchmark/report/results}
 
 \begin{document}
 \cover
 \pageNumber
-{\linespread{1.2}\selectfont\contents}
+{\linespread{1.1}\selectfont\contents}
 \listTables
 \listImages
 \input{vi/symbol_lists}
 \input{vi/summary}
 \input{vi/sample_chapter}
 \insertbibliography
+\startappendix
+\input{vi/appendices/01-extending-recsys}
 \end{document}

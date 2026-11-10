@@ -1,26 +1,37 @@
+"""Domain exceptions, independent of HTTP status codes and FastAPI.
+
+Serving translates expected errors according to the operation being performed.
+An unexpected model or storage failure remains a server error.
+"""
+
+
 class RecSysException(Exception):
-    """Lớp ngoại lệ cơ sở cho toàn hệ thống gợi ý."""
-    pass
+    """Base class for the project's domain exceptions."""
+
 
 class DataError(RecSysException):
-    """Lỗi khi dữ liệu rỗng, thiếu hoặc sai định dạng."""
-    pass
+    """Required data is missing, empty, or invalid."""
+
 
 class InvalidParameterError(RecSysException):
-    """Lỗi khi tham số cấu hình hoặc tham số truy vấn không hợp lệ."""
-    pass
+    """A model configuration or query parameter is invalid."""
+
 
 class ModelNotFittedError(RecSysException):
-    """Lỗi khi gọi dự đoán/gợi ý trước khi huấn luyện mô hình."""
-    pass
+    """An operation requires a fitted model and its training data."""
+
 
 class UnknownEntityError(RecSysException):
-    """Lỗi khi truy vấn User hoặc Item không tồn tại trong tập huấn luyện."""
-    pass
-
-class RecommendationError(Exception):
-    """Lỗi trong quá trình Recommend"""
+    """A requested user or item is absent from the training data."""
 
 
-class DataFormatError(RecommendationError, ValueError):
-    """Lỗi khi Data không đúng Format"""
+class RecommendationError(RecSysException):
+    """A recommendation operation failed; retained as a compatibility base."""
+
+
+class DataFormatError(DataError, RecommendationError, ValueError):
+    """An interaction row is malformed; also catchable as ValueError."""
+
+
+class EvaluationDataError(DataError, ValueError):
+    """Evaluation input violates the protocol; also catchable as ValueError."""

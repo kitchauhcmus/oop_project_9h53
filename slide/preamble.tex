@@ -5,6 +5,12 @@
 \usepackage{lmodern}
 \usepackage{amsmath,amssymb,mathtools}
 \usepackage{graphicx,tabularx,booktabs,array}
+\usepackage{siunitx}
+\newcommand{\code}[1]{\texttt{\detokenize{#1}}}
+\newcommand{\proseNumber}[2][2]{%
+    \num[output-decimal-marker={,},group-digits=false,round-mode=places,round-precision=#1]{#2}}
+\newcommand{\proseCount}[1]{%
+    \num[input-ignore={,},group-separator={\,},group-minimum-digits=4]{#1}}
 \usepackage{tikz,pgfplots}
 \pgfplotsset{compat=1.18}
 \usetikzlibrary{arrows.meta,positioning}

@@ -2,60 +2,60 @@
 \label{chap:results}
 
 \section{Định nghĩa độ đo và cách tổng hợp}
-Với người dùng $u$, gọi $P_u$ là tập sản phẩm được xem là mẫu dương trong
-tập cần đánh giá, $N_u$ là tập sản phẩm được dùng làm mẫu âm theo quy tắc
-đánh giá và $L_u^K$ là danh sách K sản phẩm có điểm dự đoán cao nhất.
+Với người dùng $u$, gọi $P_u$ là tập mục được xem là mẫu dương trong
+tập cần đánh giá, $N_u$ là tập mục được dùng làm mẫu âm theo quy tắc
+đánh giá và $L_u^K$ là danh sách K mục có điểm dự đoán cao nhất.
 Ở cả ba độ đo, giá trị hợp lệ càng cao thì kết quả càng tốt.
 
 \subsection{Recall@K}
 \begin{equation}
 \operatorname{Recall@K}(u)=\frac{|P_u\cap L_u^K|}{|P_u|}.
 \end{equation}
-Recall đo tỷ lệ sản phẩm dương xuất hiện trong danh sách gợi ý của người
-dùng. Ví dụ, mô hình xếp các sản phẩm theo thứ tự A,B,C,D,E,
+Recall đo tỷ lệ mẫu dương xuất hiện trong danh sách gợi ý của người
+dùng. Ví dụ, mô hình xếp các mục theo thứ tự A,B,C,D,E,
 trong đó A,C,E là mẫu dương. Với K=3, danh sách Top-3 chứa hai mẫu dương
-là A và C, nên Recall@3 bằng $2/3\approx0.6667$.
+là A và C, nên Recall@3 bằng $2/3\approx0{,}6667$.
 
 \subsection{NDCG@K}
 Thực nghiệm dùng mức độ liên quan nhị phân: mẫu dương có giá trị 1, các
-sản phẩm còn lại có giá trị 0. Gọi $rel_{u,j}$ là mức độ liên quan của
-sản phẩm ở vị trí $j$, ta có:
+mục còn lại có giá trị 0. Gọi $rel_{u,j}$ là mức độ liên quan của
+mục ở vị trí $j$, ta có:
 \begin{align}
 \operatorname{DCG@K}(u)&=\sum_{j=1}^{\min(K,|L_u|)}
 \frac{2^{rel_{u,j}}-1}{\log_2(j+1)},\\
 \operatorname{NDCG@K}(u)&=\frac{\operatorname{DCG@K}(u)}{\operatorname{IDCG@K}(u)}.
 \end{align}
 IDCG là DCG của danh sách lý tưởng, trong đó các mẫu dương đứng đầu.
-Ở ví dụ trên, DCG@3 bằng 1.5, IDCG@3 xấp xỉ 2.1309 và NDCG@3 xấp xỉ
-0.7039. Do điểm đóng góp giảm theo vị trí, NDCG đánh giá cao danh sách
-đưa các sản phẩm liên quan lên những vị trí đầu.
+Ở ví dụ trên, DCG@3 bằng $1{,}5$, IDCG@3 xấp xỉ $2{,}1309$ và NDCG@3
+xấp xỉ $0{,}7039$. Do điểm đóng góp giảm theo vị trí, NDCG đánh giá cao danh sách
+đưa các mẫu dương lên những vị trí đầu.
 
 \subsection{AUC và cách xử lý điểm bằng nhau}
 Với điểm dự đoán $s(u,i)$, AUC trong mã nguồn được tính bằng cách so sánh
-từng cặp sản phẩm dương--âm:
+từng cặp dương--âm:
 \begin{equation}
 \operatorname{AUC}(u)=\frac{1}{|P_u||N_u|}
 \sum_{i\in P_u}\sum_{j\in N_u}\mathbb{I}[s(u,i)>s(u,j)].
 \end{equation}
-Một cặp được cộng điểm khi sản phẩm dương có điểm dự đoán cao hơn sản
-phẩm âm. Trong các cách cài đặt dùng ở lần chạy này, hai sản phẩm bằng
-điểm đóng góp 0, thay vì 0.5. Tiếp tục ví dụ trên, giả sử điểm giảm dần
+Một cặp được cộng điểm khi mẫu dương có điểm dự đoán cao hơn mẫu âm.
+Trong các cách cài đặt dùng ở lần chạy này, các cặp có điểm dự đoán bằng
+nhau (hòa điểm) đóng góp 0 thay vì $0{,}5$. Tiếp tục ví dụ trên, giả sử điểm giảm dần
 theo A,B,C,D,E và không có điểm bằng nhau; các mẫu âm là B,D. Có ba trong
-sáu cặp thỏa điều kiện, nên AUC bằng 0.5. AUC xét toàn bộ ứng viên đủ
-điều kiện, không chỉ các sản phẩm trong Top-K.
+sáu cặp thỏa điều kiện, nên AUC bằng $0{,}5$. AUC xét toàn bộ ứng viên đủ
+điều kiện, không chỉ các mục trong Top-K.
 
 \subsection{Trung bình theo người dùng và giá trị không xác định}
-ranking\_eval tính từng độ đo cho mỗi người dùng đủ điều kiện, sau đó lấy
+\texttt{ranking\_eval} tính từng độ đo cho mỗi người dùng đủ điều kiện, sau đó lấy
 trung bình với trọng số bằng nhau. Như vậy, mỗi người dùng đóng góp như
 nhau vào kết quả, thay vì gộp tất cả tương tác để tính một lần. Người dùng
-không có mẫu dương hợp lệ trong tập đích được bỏ qua. AUC có thể nhận NaN
+không có mẫu dương hợp lệ trong tập đích được bỏ qua. AUC có thể nhận \texttt{NaN}
 khi thiếu mẫu dương hoặc mẫu âm để so sánh; nếu một giá trị được tính là
-NaN, trung bình cũng có thể nhận NaN. Khi xuất JSON, giá trị không xác
-định được ghi thành null, không đổi thành số không. Trong thực nghiệm
+\texttt{NaN}, trung bình cũng có thể nhận \texttt{NaN}. Khi xuất JSON, giá trị không xác
+định được ghi thành \texttt{null}, không đổi thành số không. Trong thực nghiệm
 này, cả ba độ đo đều được tính trên cùng \BenchmarkEligibleUsers{} người dùng.
 
-\section{Kết quả đo được}
-Bảng~\ref{tab:benchmark} lấy số liệu từ lần benchmark cuối cùng, chạy vào
+\section{Kết quả thực nghiệm}
+Bảng~\ref{tab:benchmark} lấy số liệu từ lần benchmark được chọn, chạy vào
 \BenchmarkDateVi{}. Toàn bộ bảng, biểu đồ và nhận xét trong báo cáo
 sử dụng duy nhất lần chạy này.
 Hồ sơ được chọn nằm tại:
@@ -64,6 +64,8 @@ Hai bên dùng các tập dữ liệu đã chia và lưu trong hồ sơ; mỗi t
 huấn luyện và đánh giá các mô hình của mình. Chương trình so sánh được viết riêng,
 không thay đổi logic của đồ án. Cornac được cài riêng để đối chiếu, không
 phải thành phần trong quy trình chạy của đồ án~\cite{cornac}.
+Chương trình gọi \texttt{Experiment} của mỗi thư viện với mô hình, độ đo và bộ
+đánh giá tương ứng, giữ nguyên quy trình đánh giá của từng thư viện.
 \begin{table}[H]\centering\small
 \caption{Kết quả với cấu hình trong Bảng~\ref{tab:configuration}.}
 \label{tab:benchmark}
@@ -84,12 +86,20 @@ Hệ thống & Mô hình & Huấn luyện & Kiểm thử\\\midrule
 \end{table}
 
 Các giá trị độ đo trong bảng được làm tròn đến sáu chữ số thập phân; tệp
-JSON đi kèm giữ đầy đủ độ chính xác. Bảng lấy trực tiếp hai trường
-Train (s) và Test (s) do từng hệ thống ghi nhận; đây không phải tổng
+JSON đi kèm giữ đầy đủ độ chính xác. Các bảng giữ dấu chấm thập phân
+theo đầu ra của chương trình; phần diễn giải dùng dấu phẩy và làm tròn
+thời gian đến hai chữ số thập phân. Bảng thời gian lấy trực tiếp hai
+trường \texttt{Train (s)} và \texttt{Test (s)} do từng hệ thống ghi nhận; đây không phải tổng
 thời gian thực thi toàn bộ chương trình.
 Thời gian chạy phụ thuộc
 vào phần cứng và tải hệ thống, nên một lần đo chưa đủ để kết luận về độ
 ổn định hay so sánh hiệu năng trên các nền tảng khác nhau.
+\texttt{Train (s)} đo lời gọi \code{fit()}; \texttt{Test (s)} gồm tính điểm,
+xếp hạng và tính các độ đo cho các người dùng đủ điều kiện, bao gồm các
+thao tác chuẩn bị phát sinh bên trong bộ đánh giá. Các cột này không bao
+gồm đọc tệp và chia tập trước khi đánh giá, cũng không phải độ trễ một
+yêu cầu gợi ý trên API. Hai quy trình có thể có chi phí đánh giá khác nhau ngay cả
+khi mô hình cho cùng thứ tự điểm.
 
 \begin{figure}[H]\centering
 \begin{tikzpicture}
@@ -142,41 +152,40 @@ Popularity ở cả ba độ đo trong lần chạy này. Trước khi huấn lu
 hệ thống được đối chiếu ánh xạ ID và toàn bộ mảng tương tác của tập
 huấn luyện, kiểm thử. Sự trùng khớp của mô hình cơ sở hỗ trợ kiểm tra
 quy trình; chưa đủ để khẳng định hai bộ đánh giá tương đương với mọi mô hình.
+Ngoài ra, cách giải quyết điểm hòa khi lấy Top-K có thể khác: đồ án sắp
+xếp toàn bộ ứng viên, còn Cornac dùng phân hoạch rồi sắp xếp phần Top-K
+khi nhận giới hạn K. Các độ đo trong hồ sơ phản ánh nguyên trạng hành vi
+của mỗi thư viện.
 
 \subsection{Hai cách cài đặt UserKNN}
-UserKNN của đồ án đạt NDCG@10 bằng \BenchmarkNativeKNNNdcg{} và Recall@10
-bằng \BenchmarkNativeKNNRecall{}, cao hơn Cornac trong cấu hình đã nêu.
+UserKNN của đồ án đạt NDCG@10 bằng \proseNumber[6]{\BenchmarkNativeKNNNdcg} và Recall@10
+bằng \proseNumber[6]{\BenchmarkNativeKNNRecall}, cao hơn Cornac trong cấu hình đã nêu.
+UserKNN của đồ án cũng cao hơn Cornac UserKNN về AUC trong cùng lần chạy.
 Hai bên khác cách tính cosine, chọn láng giềng và chuẩn hóa điểm như
 trình bày ở Mục~\ref{sec:userknn-setup}; các khác biệt này có thể góp phần
 tạo ra chênh lệch kết quả.
-Cách tính điểm của UserKNN trong đồ án giúp giải thích thứ tự gợi ý:
-mô hình dùng cùng một nhóm láng giềng cho mọi sản phẩm và cùng một mẫu
-số chuẩn hóa đối với mỗi người dùng. Vì vậy, thứ tự gợi ý phụ thuộc
-vào tổng điểm đánh giá có trọng số mà các sản phẩm nhận được từ nhóm
-láng giềng. Những phim được nhiều người trong nhóm đánh giá cao có xu
-hướng đứng đầu danh sách. Recall@10 đo tỷ lệ phim liên quan được tìm
-thấy trong 10 vị trí đầu, còn NDCG@10 đánh giá thêm vị trí xuất hiện của
-các phim đó. Do đó, nếu những phim được nhóm láng giềng cùng đánh giá
-cao cũng là các phim liên quan trong tập kiểm thử, cách tính này có thể
-mang lại kết quả Top-10 tốt. Mẫu số chung không tự làm tăng độ đo;
-cần thay đổi riêng từng thành phần để xác định mức ảnh hưởng đến chênh lệch với Cornac.
+Với mỗi người dùng, đồ án dùng một nhóm láng giềng và mẫu số chung cho
+mọi phim. Thứ tự gợi ý vì vậy phụ thuộc tổng điểm có trọng số từ nhóm,
+có thể ưu tiên phim được nhiều láng giềng đánh giá cao. Khi các phim đó
+cũng là mẫu dương trong tập kiểm thử, mô hình có thể đạt kết quả tốt ở các độ đo Top-10. Mẫu số chung
+không tự làm tăng độ đo; cần thay đổi riêng từng thành phần để xác
+định mức ảnh hưởng đến chênh lệch với Cornac.
 \subsection{Hai cách cài đặt MF}
-MF của đồ án đạt AUC \BenchmarkNativeMFAuc{}, NDCG@10 \BenchmarkNativeMFNdcg{}
-và Recall@10 \BenchmarkNativeMFRecall{}. Cornac lần lượt đạt
-\BenchmarkCornacMFAuc{}, \BenchmarkCornacMFNdcg{} và \BenchmarkCornacMFRecall{}.
+MF của đồ án đạt AUC \proseNumber[6]{\BenchmarkNativeMFAuc}, NDCG@10 \proseNumber[6]{\BenchmarkNativeMFNdcg}
+và Recall@10 \proseNumber[6]{\BenchmarkNativeMFRecall}. Cornac lần lượt đạt
+\proseNumber[6]{\BenchmarkCornacMFAuc}, \proseNumber[6]{\BenchmarkCornacMFNdcg} và \proseNumber[6]{\BenchmarkCornacMFRecall}.
 Cả ba độ đo của MF trong đồ án đều thấp hơn Cornac MF trong lần chạy
-cuối cùng. Cả hai mô hình MF đều thấp hơn Popularity ở cả ba độ đo.
+được chọn. Cả hai mô hình MF đều thấp hơn Popularity ở cả ba độ đo.
 Khác biệt về bộ sinh số ngẫu nhiên, độ lệch chuẩn khởi tạo và thứ tự
 cập nhật có thể góp phần tạo ra chênh lệch; thực nghiệm chưa tách riêng
 mức ảnh hưởng của từng yếu tố.
 
-Thời gian huấn luyện của đồ án là \BenchmarkNativeMFTrain{} giây, so với
-\BenchmarkCornacMFTrain{} giây của Cornac, chênh khoảng
-\BenchmarkMFTrainingRatio{} lần trong phép đo hiện tại. Cả hai dùng CPU
+MF của đồ án huấn luyện trong \proseNumber{\BenchmarkNativeMFTrain} giây;
+Cornac mất \proseNumber{\BenchmarkCornacMFTrain} giây. Tỷ số thời gian
+khoảng \proseNumber[1]{\BenchmarkMFTrainingRatio} lần trong lần đo này. Cả hai dùng CPU
 và cùng số epoch. Đồ án thực hiện 8 triệu cập nhật tương tác trong vòng
 lặp Python, với nhiều phép tính NumPy nhỏ; Cornac thực hiện cập nhật trong
 vòng lặp Cython đã biên dịch. Khác biệt về cách thực thi là một yếu tố
 giải thích chênh lệch thời gian, nhưng phép đo tổng thời gian chưa tách
-riêng chi phí của từng thao tác. Để cải thiện, có thể giảm cấp phát mảng
-tạm và xem xét biên dịch vòng SGD, sau đó đo lại với cùng số epoch,
-cấu hình và dữ liệu.
+riêng chi phí của từng thao tác. Hướng tối ưu và cách kiểm chứng được
+trình bày ở Chương~\ref{chap:limitations}.
