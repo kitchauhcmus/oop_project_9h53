@@ -1,4 +1,3 @@
-import recsys
 from recsys.datasets import movielens
 from recsys.eval_methods import RatioSplit
 from recsys.models import PopularityRecommender as PR

@@ -44,34 +44,30 @@ The appendix examples also implement a Netflix Prize loader, Precision@K, and a 
 ```text
 oop_project_9h53/
 ├── recsys/
-│   ├── data/              # Reader, Dataset, mappings, sparse matrices, persistence
-│   ├── datasets/          # MovieLens and Netflix Prize loaders
-│   ├── docs/              # English dataset/metric/model extension guides
-│   ├── eval_methods/      # BaseMethod, RatioSplit, ranking evaluation
-│   ├── experiment/        # Experiment runner and result tables/exports
-│   ├── metrics/           # AUC, NDCG, Recall, and Precision
-│   ├── models/            # BaseRecommender, Popularity, UserKNN, MF, GlobalAvg
-│   ├── serving/           # FastAPI application
-│   ├── utils/             # Random state, indexing, download and cache helpers
-│   └── exceptions.py      # Domain exceptions
+│   ├── data/                   # Reader, Dataset, mappings, sparse matrices, persistence
+│   ├── datasets/               # MovieLens and Netflix Prize loaders
+│   ├── docs/                   # dataset/metric/model extension guides
+│   ├── eval_methods/           # BaseMethod, RatioSplit, ranking evaluation
+│   ├── experiment/             # Experiment runner and result tables/exports
+│   ├── metrics/                # AUC, NDCG, Recall, and Precision
+│   ├── models/                 # BaseRecommender, Popularity, UserKNN, MF, GlobalAvg
+│   ├── serving/                # FastAPI application
+│   ├── utils/                  # Random state, indexing, download and cache helpers
+│   └── exceptions.py           # Domain exceptions
 ├── benchmark/
-│   ├── run_benchmark.py   # Two native Experiment pipelines on identical splits
-│   ├── requirements.txt   # Additional Cornac benchmark dependency
-│   ├── selected-run.json  # Pinned run ID and artifact hashes
-│   ├── update_report.py   # Generate shared LaTeX tables from the selected run
-│   ├── report/            # Generated benchmark table/data fragments
-│   └── results/           # Tracked summaries; detailed generated files stay local
-├── examples/              # Offline examples and local MovieLens/MF utilities
-├── tests/                 # Unit and integration tests by layer
-├── submission/            # Submitted report.pdf and slide.pdf
-├── data/                  # Ignored local datasets, models, feedback, and results
-├── main.py                # Main MovieLens 100K workflow
-├── requirements.txt       # Runtime dependencies
-└── requirements-test.txt  # Additional test dependencies
+│   ├── benchmark.py            # Two native Experiment pipelines on identical splits
+│   ├── selected-run.json       # Pinned run ID and artifact hashes
+│   ├── report/                 # Generated benchmark table/data fragments
+│   └── results/                # Tracked summaries; detailed generated files stay local
+├── examples/                   # Offline examples and local MovieLens/MF utilities
+├── tests/                      # Unit and integration tests by layer
+├── submission/                 # Submitted report.pdf and slide.pdf
+├── data/                       # Ignored local datasets, models, feedback, and results
+├── main.py                     # Main MovieLens 100K workflow
+├── requirements.txt            # Runtime dependencies
+├── requirements-benchmark.txt  # Benchmark dependencies
+└── requirements-test.txt       # Additional test dependencies
 ```
-
-The current submission contains compiled PDFs. The LaTeX source directories are not part of the current working tree. `benchmark/report/` contains benchmark fragments, not a standalone report document.
-
 ## Setup
 
 ```powershell
@@ -98,7 +94,6 @@ The evaluation example prints a table and writes reports to `data/experiment/`. 
 
 ```python
 #main.py
-import recsys
 from recsys.datasets import movielens
 from recsys.eval_methods import RatioSplit
 from recsys.models import PopularityRecommender as PR
