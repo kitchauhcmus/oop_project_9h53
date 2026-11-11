@@ -9,11 +9,9 @@ The current runner uses **MovieLens 100K and 100 MF epochs**. Run all commands b
 ```text
 benchmark/
 ├── README.md
-├── run_benchmark.py           # Run both native Experiment pipelines
+├── benchmark.py              # Run both native Experiment pipelines
 ├── requirements.txt          # Additional Cornac benchmark dependency
 ├── selected-run.json         # Pinned run and SHA-256 hashes
-├── update_report.py          # Validate selection and generate LaTeX data
-├── report/                   # Generated benchmark fragments
 └── results/
     └── <UTC-run-id>/
         ├── metadata.json     # Status, configuration, environment, and checks
@@ -34,19 +32,13 @@ benchmark/
 
 Each run creates a new directory such as `20261109T155557_675802Z`. The timestamp is UTC.
 
-New runs record configuration, environment, Git commit/dirty state, dataset hashes, and results. They do not copy repository/Cornac source files or write `source-manifest.json`.
-
 Git keeps only `metadata.json`, `results.json`, `numpy-config.txt`, and each framework's `table.txt` from a run. Splits, per-user scores, model weights, native exports, logs, and any old source snapshots/manifests are ignored. These files remain available locally after running the benchmark but are not included in a fresh clone. The selected-result generator needs only the tracked metadata and aggregate results.
 
 
 ## Set up the environment
 
-Use a separate Python 3.12 environment, matching the recorded benchmark interpreter:
-
 ```powershell
-py -3.12 -m venv .venv-benchmark
-.\.venv-benchmark\Scripts\Activate.ps1
-python -m pip install -r requirements.txt -r benchmark/requirements.txt
+python -m pip install -r requirements.txt -r requirements-benchmark.txt
 ```
 
 Cornac is required even to display the runner's `--help`, because it is imported when the module starts. The benchmark dependencies are separate from the additional pytest/HTTPX test requirements.
@@ -54,8 +46,6 @@ Cornac is required even to display the runner's `--help`, because it is imported
 ## Selected result
 
 [`selected-run.json`](selected-run.json) pins `20261109T155557_675802Z` and the SHA-256 hashes of its metadata/results. Read the final tables in [repo/table.txt](results/20261109T155557_675802Z/repo/table.txt) and [cornac/table.txt](results/20261109T155557_675802Z/cornac/table.txt), or use [results.json](results/20261109T155557_675802Z/results.json) for full precision. New benchmark runs do not automatically change this selection.
-
-`python benchmark/update_report.py` validates the pinned hashes and regenerates `benchmark/report/` from the selected artifacts. It does not rerun models or compile the submitted PDFs.
 
 ## Prepare the dataset
 
@@ -75,10 +65,10 @@ With the environment activated:
 
 ```powershell
 # Explicitly select a local file inside the repository.
-python benchmark/run_benchmark.py --data data/movielens/100K/u.data
+python benchmark/benchmark.py --data data/movielens/100K/u.data
 
 # Show supported arguments.
-python benchmark/run_benchmark.py --help
+python benchmark/benchmark.py --help
 ```
 
 The terminal prints the output directory, progress, result records, and a final `COMPLETE` message. Each native Experiment's printed table is captured in its `stdout.log` and saved separately as `table.txt`. MF training in the repository uses a Python SGD loop and can take several minutes depending on the machine and system load.
