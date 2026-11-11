@@ -57,7 +57,6 @@ oop_project_9h53/
 ├── benchmark/
 │   ├── benchmark.py            # Two native Experiment pipelines on identical splits
 │   ├── selected-run.json       # Pinned run ID and artifact hashes
-│   ├── report/                 # Generated benchmark table/data fragments
 │   └── results/                # Tracked summaries; detailed generated files stay local
 ├── examples/                   # Offline examples and local MovieLens/MF utilities
 ├── tests/                      # Unit and integration tests by layer
