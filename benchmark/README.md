@@ -10,7 +10,6 @@ The current runner uses **MovieLens 100K and 100 MF epochs**. Run all commands b
 benchmark/
 ├── README.md
 ├── benchmark.py              # Run both native Experiment pipelines
-├── requirements.txt          # Additional Cornac benchmark dependency
 ├── selected-run.json         # Pinned run and SHA-256 hashes
 └── results/
     └── <UTC-run-id>/
