@@ -74,16 +74,10 @@ The current submission contains compiled PDFs. The LaTeX source directories are 
 
 ## Setup
 
-The benchmark environment was verified with Python 3.12.12. The following Windows PowerShell commands use Python 3.12:
-
 ```powershell
-py -3.12 -m venv .venv
-.\.venv\Scripts\Activate.ps1
 python -m pip install --upgrade pip
-python -m pip install -r requirements.txt -r requirements-test.txt
+python -m pip install -r requirements.txt
 ```
-
-On other platforms, create a virtual environment with your Python 3.12 interpreter and activate it using the platform's usual command. If PowerShell activation is unavailable, invoke `.\.venv\Scripts\python.exe` directly in place of `python`.
 
 Runtime dependencies include NumPy, SciPy, tqdm, certifi, FastAPI, Uvicorn, and Pydantic. Tests additionally use pytest and HTTPX. Cornac is only needed for the comparison benchmark.
 
@@ -100,7 +94,43 @@ python -m examples.example_models
 
 The evaluation example prints a table and writes reports to `data/experiment/`. The model example prints predictions and recommendations.
 
-### MovieLens 100K workflow
+### Example usage with MovieLens 100K
+
+```python
+#main.py
+import recsys
+from recsys.datasets import movielens
+from recsys.eval_methods import RatioSplit
+from recsys.models import PopularityRecommender as PR
+from recsys.models import MatrixFactorization as MF
+from recsys.models import UserKNNRecommender as UserKNN
+from recsys.metrics import AUC, NDCG, Recall
+from recsys.experiment import Experiment
+
+# Load MovieLens 100K and create an 80/20 split.
+ml_100k = movielens.load_feedback()
+rs = RatioSplit(
+    data=ml_100k,
+    test_size=0.2,
+    rating_threshold=4.0,
+    seed=123,
+)
+
+# Initialize the project models.
+mf = MF(k_factors=10, n_epochs=100, random_state=42)
+pr = PR()
+knn = UserKNN(k_neighbors=10)
+models = [mf, pr, knn]
+
+# Evaluate every model with the same ranking metrics.
+metrics = [Recall(k=10), NDCG(k=10), AUC()]
+experiment = Experiment(eval_method=rs, models=models, metrics=metrics)
+experiment.run()
+
+# Save every fitted model.
+for model in models:
+    model.save()
+```
 
 ```powershell
 python main.py
@@ -114,57 +144,12 @@ On first use, `movielens.load_feedback()` downloads MovieLens 100K over verified
 | Experiment JSON and text | `data/experiment/evaluation-<timestamp>.json` and `.txt` |
 | Saved models | `data/model_weights/<model-name>/<timestamp>.pkl` |
 
-The main example and Cornac benchmark have separate configurations. In particular, the benchmark uses 20 neighbors and model seed 123; its results should not be inferred from `main.py`.
-
-To use a local MovieLens 100K file with the configurable example:
-
-```powershell
-python -m examples.movielens_experiment --data "C:\data\ml-100k\u.data" --iterations 1 --output data/local-experiment
-```
-
-That example uses 70/10/20 train/validation/test splits. It writes Experiment exports under `<output>/experiment/` and a summary to `<output>/ratio-results.json`.
-
-For a standalone timing measurement of the current MF implementation:
-
-```powershell
-python -m examples.benchmark_mf_training --data data/movielens/100K/u.data --epochs 100 --repeats 3
-```
-
-This measures Python/NumPy SGD and writes `data/benchmarks/mf-training.json`. It does not use a Numba backend or replace the Cornac comparison.
-
-### Basic Python usage
-
-```python
-from recsys.eval_methods import BaseMethod
-from recsys.experiment import Experiment
-from recsys.metrics import NDCG, Recall
-from recsys.models import PopularityRecommender
-
-evaluation = BaseMethod.from_splits(
-    train_data=[("u1", "a", 5), ("u2", "b", 4)],
-    test_data=[("u1", "b", 5), ("u2", "a", 5)],
-    rating_threshold=4.0,
-    exclude_unknowns=True,
-)
-model = PopularityRecommender()
-results = Experiment(
-    eval_method=evaluation,
-    models=[model],
-    metrics=[NDCG(k=10), Recall(k=10)],
-    show_validation=False,
-).run()
-print(model.recommend("u1", top_k=10, remove_seen=True))
-saved_path = model.save()
-```
-
 ## Repository vs. Cornac
 
-The benchmark runs each framework's own `Experiment`, evaluator, models, and metrics on the same prepared train/test interactions. Use a separate environment:
+The benchmark runs each framework's own `Experiment`, evaluator, models, and metrics on the same prepared train/test interactions.
 
 ```powershell
-py -3.12 -m venv .venv-benchmark
-.\.venv-benchmark\Scripts\Activate.ps1
-python -m pip install -r requirements.txt -r benchmark/requirements.txt
+python -m pip install -r requirements.txt -r requirements-benchmark.txt
 python -c "from recsys.datasets import movielens; movielens.load_feedback(variant='100K')"
 python benchmark/run_benchmark.py --data data/movielens/100K/u.data
 ```
@@ -182,13 +167,7 @@ The submitted comparison uses the pinned run [`20261109T155557_675802Z`](benchma
 | Cornac | UserKNN | 0.7181 | 0.0003 | 0.0003 | 0.1411 | 5.6665 |
 | Cornac | MF | 0.7234 | 0.0430 | 0.0303 | 0.3099 | 0.6761 |
 
-Values are rounded for display; use the run's JSON for full precision. Matching configuration names do not make the UserKNN implementations equivalent. Timings describe one run on the recorded environment, with no separate warm-up; `Test (s)` includes ranking and metric computation over eligible users, not HTTP request latency. New runs save configuration and Git metadata without copying source files. Git tracks compact summaries; generated splits, per-user scores, saved weights, and raw logs stay local.
-
-To validate the pinned artifact hashes and regenerate its shared LaTeX data:
-
-```powershell
-python benchmark/update_report.py
-```
+Values are rounded for display; use the run's JSON for full precision. Matching configuration names do not make the UserKNN implementations equivalent. Timings describe one run on the recorded environment, with no separate warm-up; `Test (s)` includes ranking and metric computation over eligible users. New runs save configuration and Git metadata without copying source files. Git tracks compact summaries; generated splits, per-user scores, saved weights, and raw logs stay local.
 
 ## Recommendation Service
 
