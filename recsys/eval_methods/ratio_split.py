@@ -3,6 +3,33 @@ from numbers import Integral, Real
 from .base_method import BaseMethod
 from ..utils import safe_indexing
 
+
+def _size_to_count(size, name, data_size):
+    if size is None:
+        return 0
+    if isinstance(size, bool) or not isinstance(size, Real) or not isfinite(size) or size < 0:
+        raise ValueError(f'{name} must be a finite non-negative number')
+    if size < 1:
+        return ceil(size * data_size)
+    if size != int(size):
+        raise ValueError(f'{name} must be a whole interaction count when >= 1')
+    return int(size)
+
+
+def _check_unique_pairs(data):
+    pairs = {(row[0], row[1]) for row in data}
+    if len(pairs) != len(data):
+        raise ValueError('Duplicate user-item pairs must be resolved before splitting')
+
+
+def _group_split_bounds(size, test_size, val_size):
+    """Keep one training row per group and allocate test before validation."""
+    n_test = min(_size_to_count(test_size, 'test_size', size), size - 1)
+    test_start = size - n_test
+    n_val = min(_size_to_count(val_size, 'val_size', size), test_start - 1)
+    return test_start - n_val, test_start
+
+
 class RatioSplit(BaseMethod):
     """Chia ngẫu nhiên tương tác theo tỷ lệ train, validation và test."""
 
@@ -26,9 +53,7 @@ class RatioSplit(BaseMethod):
             raise ValueError('data must be a non-empty sized collection')
         if 'data_size' in kwargs and kwargs.pop('data_size') != actual_data_size:
             raise ValueError('data_size must equal len(data)')
-        pairs = [(row[0], row[1]) for row in data]
-        if len(set(pairs)) != len(pairs):
-            raise ValueError('Duplicate user-item pairs must be resolved before splitting')
+        _check_unique_pairs(data)
         super().__init__(data=data, rating_threshold=rating_threshold, seed=seed, exclude_unknowns=exclude_unknowns, **kwargs)
         self.train_size, self.val_size, self.test_size = self.validate_size(
             val_size=val_size, test_size=test_size, data_size=actual_data_size,
@@ -44,19 +69,8 @@ class RatioSplit(BaseMethod):
         if isinstance(data_size, bool) or not isinstance(data_size, Integral) or data_size <= 0:
             raise ValueError('data_size must be a positive integer')
 
-        def interaction_count(size, name):
-            if size is None:
-                return 0
-            if isinstance(size, bool) or not isinstance(size, Real) or not isfinite(size) or size < 0:
-                raise ValueError(f'{name} must be a finite non-negative number')
-            if size < 1:
-                return ceil(size * data_size)
-            if size != int(size):
-                raise ValueError(f'{name} must be a whole interaction count when >= 1')
-            return int(size)
-
-        val_size = interaction_count(val_size, 'val_size')
-        test_size = interaction_count(test_size, 'test_size')
+        val_size = _size_to_count(val_size, 'val_size', data_size)
+        test_size = _size_to_count(test_size, 'test_size', data_size)
         val_test_size = val_size + test_size
         if val_test_size >= data_size:
             raise ValueError(f'val_size + test_size ({val_test_size}) should be smaller than data_size={data_size}')
