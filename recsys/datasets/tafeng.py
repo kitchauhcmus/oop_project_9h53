@@ -9,7 +9,7 @@ from pathlib import Path
 from ..data import Reader
 from ..utils.download import cached_file
 
-_URL = "https://static.preferred.ai/hieudo/basket.zip"
+_URL = "https://static.preferred.ai/cornac/datasets/tafeng/basket.zip"
 _RELATIVE_PATH = Path("tafeng") / "basket.txt"
 _ARCHIVE_MEMBER = "tafeng/basket.txt"
 _VALID_FORMATS = {"UBIT", "UBITJSON"}

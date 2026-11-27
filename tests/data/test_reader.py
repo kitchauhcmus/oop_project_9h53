@@ -3,7 +3,7 @@ from pathlib import Path
 
 import pytest
 
-from recsys.data import RatingReader, Reader
+from recsys.data import RatingReader, Reader, ubit_parser, ubitjson_parser
 from recsys.exceptions import DataFormatError
 
 
@@ -114,4 +114,84 @@ def test_rating_reader_compatibility_api(tmp_path):
     assert RatingReader(sep="\t").get_data(path) == [("u", "i", 5.0, 123)]
     with pytest.raises(ValueError, match="file_path"):
         RatingReader().get_data()
+
+
+def test_ubit_and_ubitjson_parsers_direct():
+    assert ubit_parser(["u1", "b1", "i1", "100"]) == ("u1", "b1", "i1", 100)
+    assert ubitjson_parser(["u1", "b1", "i1", "100", '{"price": 50, "qty": 2}']) == (
+        "u1", "b1", "i1", 100, {"price": 50, "qty": 2},
+    )
+    assert ubitjson_parser(["u1", "b1", "i1", "100", "{'price': 50}"]) == (
+        "u1", "b1", "i1", 100, {"price": 50},
+    )
+    assert ubitjson_parser(["u1", "b1", "i1", "100", "[1, 2]"]) == (
+        "u1", "b1", "i1", 100, [1, 2],
+    )
+    with pytest.raises(ValueError, match="4 fields"):
+        ubit_parser(["u1", "b1", "i1"])
+    with pytest.raises(ValueError, match="5 fields"):
+        ubitjson_parser(["u1", "b1", "i1", "100"])
+
+
+@pytest.mark.parametrize("fmt", ["UBIT", "ubit"])
+def test_reads_ubit_headerless_and_named_columns(tmp_path, fmt):
+    tsv_path = tmp_path / "baskets.tsv"
+    tsv_path.write_text("u1\tb1\ti1\t100\n\nu2\tb2\ti2\t200\n", encoding="utf-8")
+    assert Reader().read(tsv_path, fmt=fmt, sep="\t") == [
+        ("u1", "b1", "i1", 100),
+        ("u2", "b2", "i2", 200),
+    ]
+
+    header_path = tmp_path / "baskets_header.tsv"
+    header_path.write_text(
+        "timestamp\titem_id\tbasket_id\tuser_id\n100\ti1\tb1\tu1\n",
+        encoding="utf-8",
+    )
+    assert Reader().read(header_path, fmt=fmt, sep="\t") == [("u1", "b1", "i1", 100)]
+
+
+@pytest.mark.parametrize("fmt", ["UBITJson", "ubitjson"])
+def test_reads_ubitjson_headerless_and_named_columns(tmp_path, fmt):
+    tsv_path = tmp_path / "baskets_json.tsv"
+    tsv_path.write_text(
+        'u1\tb1\ti1\t100\t{"qty": 1, "price": 25}\n'
+        "u2\tb2\ti2\t200\t{'qty': 3, 'price': 10}\n",
+        encoding="utf-8",
+    )
+    assert Reader().read(tsv_path, fmt=fmt, sep="\t") == [
+        ("u1", "b1", "i1", 100, {"qty": 1, "price": 25}),
+        ("u2", "b2", "i2", 200, {"qty": 3, "price": 10}),
+    ]
+
+    header_path = tmp_path / "baskets_json_header.tsv"
+    header_path.write_text(
+        "timestamp\tmetadata\titem\tbasket\tuser\n"
+        '100\t{"cat": "grocery"}\ti1\tb1\tu1\n',
+        encoding="utf-8",
+    )
+    assert Reader().read(header_path, fmt=fmt, sep="\t") == [
+        ("u1", "b1", "i1", 100, {"cat": "grocery"}),
+    ]
+
+
+@pytest.mark.parametrize(
+    "row, fmt",
+    [
+        ("u1\tb1\ti1", "UBIT"),
+        ("\tb1\ti1\t100", "UBIT"),
+        ("u1\tN/A\ti1\t100", "UBIT"),
+        ("u1\tb1\tnull\t100", "UBIT"),
+        ("u1\tb1\ti1\tbad_ts", "UBIT"),
+        ("u1\tb1\ti1\t100", "UBITJson"),
+        ("u1\tb1\ti1\t100\t", "UBITJson"),
+        ("u1\tb1\ti1\t100\t{broken", "UBITJson"),
+        ("u1\tb1\ti1\t100\t12345", "UBITJson"),
+    ],
+)
+def test_invalid_ubit_and_ubitjson_rows_raise_data_format_error(tmp_path, row, fmt):
+    path = tmp_path / "bad_basket.tsv"
+    path.write_text(row + "\n", encoding="utf-8")
+    with pytest.raises(DataFormatError, match=r"bad_basket\.tsv:1"):
+        Reader().read(path, fmt=fmt, sep="\t")
+
 
