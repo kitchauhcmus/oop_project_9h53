@@ -5,7 +5,7 @@ import pytest
 
 from recsys.data import Dataset
 from recsys.exceptions import DataError, InvalidParameterError, ModelNotFittedError, UnknownEntityError
-from recsys.models import MatrixFactorization, PopularityRecommender, UserKNNRecommender
+from recsys.models import BPR, MatrixFactorization, NMF, PopularityRecommender, UserKNNRecommender
 
 
 def model_factories():
@@ -13,6 +13,8 @@ def model_factories():
         lambda: PopularityRecommender(),
         lambda: UserKNNRecommender(k_neighbors=1),
         lambda: MatrixFactorization(k_factors=1, n_epochs=1),
+        lambda: NMF(k_factors=1, n_epochs=1),
+        lambda: BPR(k_factors=1, n_epochs=1),
     ]
 
 
@@ -135,4 +137,37 @@ def test_invalid_matrix_factorization_configuration(kwargs):
 def test_invalid_knn_configuration(k_neighbors):
     with pytest.raises(InvalidParameterError):
         UserKNNRecommender(k_neighbors=k_neighbors)
+
+
+@pytest.mark.parametrize(
+    "kwargs",
+    [
+        {"k_factors": 0},
+        {"k_factors": True},
+        {"n_epochs": 0},
+        {"reg": -0.1},
+        {"random_state": "invalid"},
+    ],
+)
+def test_invalid_nmf_configuration(kwargs):
+    with pytest.raises(InvalidParameterError):
+        NMF(**kwargs)
+
+
+@pytest.mark.parametrize(
+    "kwargs",
+    [
+        {"k_factors": 0},
+        {"learning_rate": 0},
+        {"reg": -0.1},
+        {"n_epochs": 0},
+        {"use_bias": "yes"},
+        {"rating_threshold": np.nan},
+        {"batch_size": 0},
+        {"random_state": True},
+    ],
+)
+def test_invalid_bpr_configuration(kwargs):
+    with pytest.raises(InvalidParameterError):
+        BPR(**kwargs)
 
