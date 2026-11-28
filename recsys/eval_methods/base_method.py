@@ -1,4 +1,6 @@
 from collections import OrderedDict
+from math import ceil, isfinite
+from numbers import Integral, Real
 import time
 import warnings
 import numpy as np
@@ -224,6 +226,62 @@ class BaseMethod:
     @property
     def _dataset_format(self):
         return self.fmt
+
+    @staticmethod
+    def _size_to_count(size, name, data_size):
+        """Convert a split fraction or count to an integer count."""
+        if size is None:
+            return 0
+        if isinstance(size, bool) or not isinstance(size, Real) or not isfinite(size) or size < 0:
+            raise ValueError(f'{name} must be a finite non-negative number')
+        if size < 1:
+            return ceil(size * data_size)
+        if size != int(size):
+            raise ValueError(f'{name} must be a whole interaction count when >= 1')
+        return int(size)
+
+    @staticmethod
+    def validate_size(val_size, test_size, data_size):
+        """Return train, validation, and test counts with a non-empty training split."""
+        if isinstance(data_size, bool) or not isinstance(data_size, Integral) or data_size <= 0:
+            raise ValueError('data_size must be a positive integer')
+
+        val_count = BaseMethod._size_to_count(val_size, 'val_size', data_size)
+        test_count = BaseMethod._size_to_count(test_size, 'test_size', data_size)
+        holdout_count = val_count + test_count
+        if holdout_count >= data_size:
+            raise ValueError(
+                f'val_size + test_size ({holdout_count}) should be smaller than data_size={data_size}'
+            )
+        return int(data_size - holdout_count), int(val_count), int(test_count)
+
+    @staticmethod
+    def _check_unique_pairs(data):
+        """Reject duplicate user-item pairs before splitting interactions."""
+        pairs = {(row[0], row[1]) for row in data}
+        if len(pairs) != len(data):
+            raise ValueError('Duplicate user-item pairs must be resolved before splitting')
+
+    @staticmethod
+    def _group_split_bounds(size, test_size, val_size):
+        """Keep one training entry per group and allocate test before validation."""
+        n_test = min(BaseMethod._size_to_count(test_size, 'test_size', size), size - 1)
+        test_start = size - n_test
+        n_val = min(BaseMethod._size_to_count(val_size, 'val_size', size), test_start - 1)
+        return test_start - n_val, test_start
+
+    @staticmethod
+    def _extract_timestamp(row):
+        """Read an integer timestamp from the fourth field of a row."""
+        try:
+            value = row[3]
+            timestamp = int(value)
+            if (isinstance(value, bool) or not isinstance(value, (Real, str))
+                    or (not isinstance(value, str) and value != timestamp)):
+                raise ValueError
+        except (IndexError, TypeError, ValueError, OverflowError) as error:
+            raise ValueError('Each timestamped interaction must have an integer timestamp') from error
+        return timestamp
 
     def _reset(self):
         """Đặt lại bộ sinh số ngẫu nhiên và trạng thái tập kiểm tra."""

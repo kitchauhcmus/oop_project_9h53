@@ -4,19 +4,6 @@ from numbers import Integral, Real
 from operator import itemgetter
 
 from .base_method import BaseMethod
-from .ratio_split import RatioSplit, _check_unique_pairs
-
-
-def _interaction_timestamp(row):
-    try:
-        value = row[3]
-        timestamp = int(value)
-        if (isinstance(value, bool) or not isinstance(value, (Real, str))
-                or (not isinstance(value, str) and value != timestamp)):
-            raise ValueError
-    except (IndexError, TypeError, ValueError, OverflowError) as error:
-        raise ValueError('Each timestamped interaction must have an integer timestamp') from error
-    return timestamp
 
 
 class TimestampSplit(BaseMethod):
@@ -35,9 +22,9 @@ class TimestampSplit(BaseMethod):
         interactions = [] if data is None else list(data)
         if not interactions:
             raise ValueError('data must contain UIRT interactions')
-        _check_unique_pairs(interactions)
+        self._check_unique_pairs(interactions)
         super().__init__(data=interactions, fmt='UIRT', **kwargs)
-        ordered = sorted(((_interaction_timestamp(row), row) for row in interactions), key=itemgetter(0))
+        ordered = sorted(((self._extract_timestamp(row), row) for row in interactions), key=itemgetter(0))
         timestamps, rows = zip(*ordered)
 
         if val_timestamp is not None or test_timestamp is not None:
@@ -51,7 +38,7 @@ class TimestampSplit(BaseMethod):
             if val_timestamp is not None and val_timestamp >= test_timestamp:
                 raise ValueError('val_timestamp must be smaller than test_timestamp')
         else:
-            n_train, n_val, n_test = RatioSplit.validate_size(
+            n_train, n_val, n_test = self.validate_size(
                 val_size, 0.2 if test_size is None else test_size, len(rows),
             )
             if not n_test:

@@ -4,8 +4,6 @@ import warnings
 import numpy as np
 
 from .base_method import BaseMethod, _check_known_ids
-from .ratio_split import _group_split_bounds
-from .timestamp_split import _interaction_timestamp
 from ..experiment.result import Result
 from ..metrics import RatingMetric
 
@@ -34,7 +32,7 @@ class NextBasketEvaluation(BaseMethod):
         train, test, validation = {}, {}, {}
         for user, user_baskets in baskets.items():
             size = len(user_baskets)
-            val_start, test_start = _group_split_bounds(size, test_size, val_size)
+            val_start, test_start = self._group_split_bounds(size, test_size, val_size)
             train[user] = user_baskets[:val_start]
             if test_start < size:
                 test[user] = user_baskets[test_start:]
@@ -61,7 +59,7 @@ class NextBasketEvaluation(BaseMethod):
             user, basket_id, item = row[:3]
             if basket_id is None or (isinstance(basket_id, str) and not basket_id.strip()):
                 raise ValueError('Each basket row must have a basket ID')
-            timestamp = _interaction_timestamp(row) if num_fields >= 4 else 0
+            timestamp = self._extract_timestamp(row) if num_fields >= 4 else 0
             previous_time, items = groups[user].setdefault(basket_id, (timestamp, {}))
             items[item] = None
             groups[user][basket_id] = (max(previous_time, timestamp), items)
