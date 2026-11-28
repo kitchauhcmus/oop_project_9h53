@@ -6,17 +6,19 @@ Folder `recsys/data` chịu trách nhiệm đưa dữ liệu tương tác thô (
 
 | File | Vai trò |
 | :--- | :--- |
-| `__init__.py` | Công bố API công khai: `Dataset`, `Reader`, `RatingReader`. |
-| `reader.py` | Đọc file tương tác có tiêu đề hoặc không có tiêu đề; hỗ trợ CSV và các dấu phân cách như tab, `::`. |
+| `__init__.py` | Công bố API công khai: `Dataset`, `Reader`, `RatingReader`, `ubit_parser`, `ubitjson_parser`. |
+| `reader.py` | Đọc file tương tác (`UIR`, `UIRT`, `UBIT`, `UBITJson`) có tiêu đề hoặc không có tiêu đề; hỗ trợ CSV và các dấu phân cách như tab, `::`. |
 | `dataset.py` | Lưu tương tác dưới dạng mảng NumPy, tạo ánh xạ ID thô sang ID số nguyên, cung cấp ma trận thưa và các thao tác tiện ích cho mô hình. |
 | `cache.py` | Cầu nối tương thích ngược: tái xuất các hàm cache từ `recsys.utils.download`. Mã mới nên cân nhắc import trực tiếp từ `recsys.utils`. |
 
 ## 2. Đọc dữ liệu với `Reader`
 
-Dữ liệu đầu ra là danh sách tuple theo một trong hai định dạng:
+Dữ liệu đầu ra là danh sách tuple theo một trong bốn định dạng:
 
 - `UIR`: `(user_id, item_id, rating)`.
 - `UIRT`: `(user_id, item_id, rating, timestamp)`.
+- `UBIT`: `(user_id, basket_id, item_id, timestamp)` — phân tích bởi `ubit_parser`.
+- `UBITJson`: `(user_id, basket_id, item_id, timestamp, extra_data)` — phân tích bởi `ubitjson_parser` (hỗ trợ JSON chuẩn và dict literal).
 
 Ví dụ với file CSV MovieLens có tiêu đề:
 

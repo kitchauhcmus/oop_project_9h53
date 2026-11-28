@@ -6,9 +6,10 @@ Folder `recsys/datasets` cung cấp hàm nạp MovieLens và ví dụ mở rộn
 
 | File | Vai trò |
 | :--- | :--- |
-| `__init__.py` | Công bố module `movielens`, `netflix` và lớp `NetflixPrizeDataset`. |
+| `__init__.py` | Công bố module `movielens`, `netflix`, `tafeng` và lớp `NetflixPrizeDataset`. |
 | `movielens.py` | Khai báo thông tin các phiên bản MovieLens, tải/đọc ratings và metadata phim. |
 | `netflix.py` | Ví dụ phụ lục: `load_feedback()` dùng Reader đọc CSV Netflix Prize; lớp con mỏng dùng lại `Dataset.build()`. |
+| `tafeng.py` | Nạp dữ liệu giao dịch giỏ hàng Ta Feng Grocery (`load_basket`) theo định dạng `UBIT` / `UBITJson`. |
 
 ## 2. Các hàm công khai
 
@@ -83,3 +84,18 @@ dataset = NetflixPrizeDataset.from_feedback(path="data/netflix.sample.csv", seed
 ```
 
 CSV dùng dấu phẩy và thứ tự UIR hoặc UIRT (timestamp nguyên). Tệp Kaggle `combined_data_*.txt` có khối `MovieID:` nên cần chuyển trước. Xem [hướng dẫn mở rộng dataset](../docs/add-dataset.md) cho ví dụ chuyển đổi, Experiment và kiểm thử. Bản tải tùy chọn từ mirror Cornac có small/original, mặc định small; mirror trả HTTP 403 trong phiên kiểm tra này, nên ví dụ bắt buộc dùng file cục bộ. Reader nạp file vào bộ nhớ.
+
+## 7. Ta Feng Grocery (`tafeng.load_basket`)
+
+```python
+from recsys.datasets import tafeng
+
+baskets = tafeng.load_basket(fmt="UBITJson", path="data/tafeng/basket.txt")
+print(baskets[0])  # (user_id, basket_id, item_id, timestamp, extra_dict)
+```
+
+Chữ ký: `load_basket(fmt="UBITJson", reader=None, *, path=None, cache_dir=None, timeout=60)`.
+
+- `fmt`: `"UBIT"` hoặc `"UBITJson"` (không phân biệt chữ hoa/thường).
+- `path`: đọc file cục bộ phân tách bằng tab; nếu bỏ qua sẽ tải và giải nén `tafeng/basket.txt` từ mirror Cornac vào cache.
+- Tái sử dụng `recsys.data.Reader` và `recsys.utils.download.cached_file`.
