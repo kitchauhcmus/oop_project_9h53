@@ -95,10 +95,15 @@ class AUC(RankingMetric):
         """Tính điểm metric từ các item liên quan và dự đoán của model."""
         gt_pos_mask = np.isin(item_indices, gt_pos)
         gt_neg_mask = np.logical_not(gt_pos_mask) if gt_neg is None else np.isin(item_indices, gt_neg)
-        pos_scores = pd_scores[gt_pos_mask]
-        neg_scores = pd_scores[gt_neg_mask]
+        scores = np.asarray(pd_scores)
+        pos_scores = scores[gt_pos_mask]
+        neg_scores = scores[gt_neg_mask]
         if len(pos_scores) == 0 or len(neg_scores) == 0:
             return float('nan')
-        ui_scores = np.repeat(pos_scores, len(neg_scores))
-        uj_scores = np.tile(neg_scores, len(pos_scores))
-        return (ui_scores > uj_scores).sum() / len(uj_scores)
+        valid_pos = pos_scores[~np.isnan(pos_scores)]
+        valid_neg = neg_scores[~np.isnan(neg_scores)]
+        if len(valid_pos) == 0 or len(valid_neg) == 0:
+            return 0.0
+        sorted_neg = np.sort(valid_neg)
+        greater_count = np.searchsorted(sorted_neg, valid_pos, side='left').sum()
+        return float(greater_count / (len(pos_scores) * len(neg_scores)))

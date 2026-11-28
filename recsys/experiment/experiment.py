@@ -3,7 +3,7 @@ from numbers import Integral
 from pathlib import Path
 from datetime import datetime
 from .result import ExperimentResult
-from ..metrics.ranking import RankingMetric
+from ..metrics import RankingMetric, RatingMetric
 from ..utils import get_cache_dir
 
 class Experiment:
@@ -46,8 +46,8 @@ class Experiment:
             raise ValueError('metrics have to be an array but {}'.format(type(input_metrics)))
         valid_metrics = []
         for metric in input_metrics:
-            if not isinstance(metric, RankingMetric):
-                raise ValueError('Only recsys.metrics.RankingMetric instances are supported')
+            if not isinstance(metric, (RankingMetric, RatingMetric)):
+                raise ValueError('Only RankingMetric or RatingMetric instances are supported')
             valid_metrics.append(metric)
         return valid_metrics
 
