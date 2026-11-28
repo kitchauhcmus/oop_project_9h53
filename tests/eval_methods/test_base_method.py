@@ -3,8 +3,8 @@ import unittest
 import math
 from recsys.eval_methods import BaseMethod
 from recsys.data import Dataset, Reader
-from recsys.metrics import NDCG, AUC, Recall
-from recsys.models import MatrixFactorization, PopularityRecommender
+from recsys.metrics import NDCG, AUC, Recall, MAE, MSE, RMSE
+from recsys.models import GlobalAvgRecommender, MatrixFactorization, PopularityRecommender
 from recsys.exceptions import EvaluationDataError
 
 class TestBaseMethod(unittest.TestCase):
@@ -158,6 +158,35 @@ class TestBaseMethod(unittest.TestCase):
                 result, val_result = method.evaluate(PopularityRecommender(), [Recall(2)])
                 self.assertIsNone(val_result)
                 self.assertEqual(result.metric_avg_results['Recall@2'], 1.0)
+
+    def test_rating_only_accepts_a_model_with_scalar_scores(self):
+        class ScalarModel:
+            name = 'ScalarModel'
+
+            def fit(self, train_set, val_set):
+                self.mean = train_set.global_mean
+
+            def score(self, user_idx, item_idx):
+                return self.mean
+
+        method = BaseMethod.from_splits([('u', 'a', 3), ('v', 'b', 3)], [('u', 'b', 1)])
+        result, _ = method.evaluate(ScalarModel(), [MAE()])
+        self.assertEqual(result.metric_avg_results['MAE'], 2)
+
+    def test_mixed_metrics_with_validation(self):
+        method = BaseMethod.from_splits(
+            [('u', 'a', 3), ('v', 'b', 3), ('v', 'c', 3), ('w', 'd', 3)],
+            [('u', 'b', 1), ('u', 'c', 5), ('v', 'a', 4)],
+            [('u', 'd', 2)], rating_threshold=2, exclude_unknowns=True,
+        )
+        result, validation = method.evaluate(GlobalAvgRecommender(), [RMSE(), MSE(), MAE(), Recall(2)])
+        self.assertAlmostEqual(result.metric_avg_results['RMSE'], math.sqrt(3))
+        self.assertAlmostEqual(result.metric_avg_results['MSE'], 3)
+        self.assertAlmostEqual(result.metric_avg_results['MAE'], 5 / 3)
+        self.assertIn('Recall@2', result.metric_avg_results)
+        self.assertEqual(result.metric_user_results['RMSE'], {0: 2, 1: 1})
+        self.assertEqual(validation.metric_avg_results['MAE'], 1)
+
 
 if __name__ == '__main__':
     unittest.main()

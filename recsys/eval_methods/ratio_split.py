@@ -1,7 +1,6 @@
-from math import ceil, isfinite
-from numbers import Integral, Real
 from .base_method import BaseMethod
 from ..utils import safe_indexing
+
 
 class RatioSplit(BaseMethod):
     """Chia ngẫu nhiên tương tác theo tỷ lệ train, validation và test."""
@@ -26,42 +25,12 @@ class RatioSplit(BaseMethod):
             raise ValueError('data must be a non-empty sized collection')
         if 'data_size' in kwargs and kwargs.pop('data_size') != actual_data_size:
             raise ValueError('data_size must equal len(data)')
-        pairs = [(row[0], row[1]) for row in data]
-        if len(set(pairs)) != len(pairs):
-            raise ValueError('Duplicate user-item pairs must be resolved before splitting')
+        self._check_unique_pairs(data)
         super().__init__(data=data, rating_threshold=rating_threshold, seed=seed, exclude_unknowns=exclude_unknowns, **kwargs)
         self.train_size, self.val_size, self.test_size = self.validate_size(
             val_size=val_size, test_size=test_size, data_size=actual_data_size,
         )
         self._split()
-
-    @staticmethod
-    def validate_size(
-        val_size,  # Tỷ lệ validation nếu < 1; từ 1 trở lên là số tương tác.
-        test_size,  # Tỷ lệ test nếu < 1; từ 1 trở lên là số tương tác.
-        data_size,  # Tổng số tương tác dùng để tính kích thước các tập.
-    ):
-        if isinstance(data_size, bool) or not isinstance(data_size, Integral) or data_size <= 0:
-            raise ValueError('data_size must be a positive integer')
-
-        def interaction_count(size, name):
-            if size is None:
-                return 0
-            if isinstance(size, bool) or not isinstance(size, Real) or not isfinite(size) or size < 0:
-                raise ValueError(f'{name} must be a finite non-negative number')
-            if size < 1:
-                return ceil(size * data_size)
-            if size != int(size):
-                raise ValueError(f'{name} must be a whole interaction count when >= 1')
-            return int(size)
-
-        val_size = interaction_count(val_size, 'val_size')
-        test_size = interaction_count(test_size, 'test_size')
-        val_test_size = val_size + test_size
-        if val_test_size >= data_size:
-            raise ValueError(f'val_size + test_size ({val_test_size}) should be smaller than data_size={data_size}')
-        train_size = data_size - (val_size + test_size)
-        return (int(train_size), int(val_size), int(test_size))
 
     def _split(self):
         if self.test_size == 0:
