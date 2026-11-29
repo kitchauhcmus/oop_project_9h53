@@ -1,4 +1,5 @@
 import numpy as np
+from scipy.sparse import csr_matrix, diags
 from typing import Any
 from recsys.models.base import BaseRecommender
 from recsys.exceptions import InvalidParameterError
@@ -10,8 +11,9 @@ class UserKNNRecommender(BaseRecommender):
         if not isinstance(k_neighbors, int) or isinstance(k_neighbors, bool) or k_neighbors <= 0:
             raise InvalidParameterError(f"k_neighbors phải là số nguyên dương, nhận được: {k_neighbors}")
         self._k_neighbors = k_neighbors
-        self._R: np.ndarray = np.array([])
-        self._sim_matrix: np.ndarray = np.array([])
+        self._R: csr_matrix | None = None
+        self._R_norm: csr_matrix | None = None
+        self._R_norm_T: csr_matrix | None = None
 
     @property
     def k_neighbors(self) -> int:
@@ -19,27 +21,33 @@ class UserKNNRecommender(BaseRecommender):
 
     def _fit_internal(self, train_set: Any) -> None:
         n_users, n_items = train_set.num_users, train_set.num_items
-        self._R = np.zeros((n_users, n_items), dtype=np.float32)
-
         u_indices, i_indices, ratings = self._extract_triplets(train_set)
-        self._R[u_indices, i_indices] = ratings
+        self._R = csr_matrix(
+            (ratings.astype(np.float32, copy=False), (u_indices, i_indices)),
+            shape=(n_users, n_items),
+            dtype=np.float32,
+        )
 
-        norms = np.linalg.norm(self._R, axis=1, keepdims=True)
-        norms[norms == 0.0] = 1.0
-        R_normalized = self._R / norms
-
-        self._sim_matrix = np.dot(R_normalized, R_normalized.T)
-        np.fill_diagonal(self._sim_matrix, 0.0)
+        norms = np.sqrt(np.asarray(self._R.multiply(self._R).sum(axis=1)).ravel())
+        inv_norms = np.where(norms > 0.0, 1.0 / np.where(norms > 0.0, norms, 1.0), 0.0).astype(np.float32)
+        self._R_norm = (diags(inv_norms, dtype=np.float32) @ self._R).tocsr()
+        self._R_norm_T = self._R_norm.T.tocsr()
 
     def _score_all_items(self, inner_uid: int) -> np.ndarray:
-        user_sims = self._sim_matrix[inner_uid]
-        k = min(self._k_neighbors, len(user_sims))
+        n_users, n_items = self._R.shape
+        k = min(self._k_neighbors, n_users)
         if k == 0:
-            return np.zeros(self._R.shape[1], dtype=np.float32)
+            return np.zeros(n_items, dtype=np.float32)
 
-        top_k_users = np.argsort(user_sims)[::-1][:k]
+        user_sims = (self._R_norm[inner_uid] @ self._R_norm_T).toarray().ravel()
+        user_sims[inner_uid] = 0.0
+
+        if k < n_users:
+            top_k_users = np.argpartition(user_sims, -k)[-k:]
+        else:
+            top_k_users = np.arange(n_users)
         top_k_sims = user_sims[top_k_users]
 
         sim_sum = float(np.sum(np.abs(top_k_sims))) + 1e-8
-        scores = np.dot(top_k_sims, self._R[top_k_users]) / sim_sum
-        return scores.astype(np.float32)
+        scores = np.asarray(top_k_sims @ self._R[top_k_users], dtype=np.float32).ravel() / sim_sum
+        return scores.astype(np.float32, copy=False)

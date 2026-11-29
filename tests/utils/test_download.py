@@ -35,7 +35,8 @@ def test_download_streams_to_destination(monkeypatch, tmp_path):
     download._download("https://example.test/file", destination, timeout=9)
     assert destination.read_bytes() == b"payload"
     assert not destination.with_name("file.bin.part").exists()
-    assert calls[0][0] == "https://example.test/file"
+    assert calls[0][0].full_url == "https://example.test/file"
+    assert calls[0][0].get_header("User-agent") == "Mozilla/5.0"
     assert calls[0][1]["timeout"] == 9
     context = calls[0][1]["context"]
     assert context.verify_mode == ssl.CERT_REQUIRED

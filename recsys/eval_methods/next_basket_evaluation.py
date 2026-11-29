@@ -104,23 +104,26 @@ class NextBasketEvaluation(BaseMethod):
         candidates = np.arange(train_set.num_items)
         per_user = {metric.name: {} for metric in ranking_metrics}
         rank_basket = getattr(model, 'rank_basket', None)
+        use_basket_rank = callable(rank_basket)
         for user, targets in test_set.baskets.items():
             history = list(train_set.baskets[user])
             if val_set is not None:
                 history.extend(basket for basket in val_set.baskets.get(user, ()) if basket)
             scores = [[] for _ in ranking_metrics]
+            static_ranking = None
             for basket in targets:
                 if not basket:
                     continue
                 positives = np.asarray(basket, dtype=int)
-                negatives = np.setdiff1d(candidates, positives, assume_unique=True)
-                if callable(rank_basket):
+                if use_basket_rank:
                     ranked, predictions = rank_basket(user, candidates, tuple(history))
                 else:
-                    ranked, predictions = model.rank(user_idx=user, item_indices=candidates)
+                    if static_ranking is None:
+                        static_ranking = model.rank(user_idx=user, item_indices=candidates)
+                    ranked, predictions = static_ranking
                 for metric, values in zip(ranking_metrics, scores):
                     values.append(metric.compute(
-                        gt_pos=positives, gt_neg=negatives, pd_rank=ranked,
+                        gt_pos=positives, gt_neg=None, pd_rank=ranked,
                         pd_scores=predictions, item_indices=candidates,
                     ))
                 history.append(basket)
