@@ -1,5 +1,5 @@
 from recsys.datasets import movielens
-from recsys.eval_methods import RatioSplit
+from recsys.eval_methods import RatioSplit, TimestampSplit
 from recsys.models import PopularityRecommender as PR
 from recsys.models import MatrixFactorization as MF
 from recsys.models import UserKNNRecommender as UserKNN

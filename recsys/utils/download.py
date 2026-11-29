@@ -1,7 +1,7 @@
 import ssl
 from pathlib import Path, PurePosixPath
 from urllib.error import URLError
-from urllib.request import urlopen
+from urllib.request import Request, urlopen
 from zipfile import BadZipFile, ZipFile
 
 import certifi
@@ -20,8 +20,9 @@ def _download(url, destination, timeout):
     # Use certifi because some Python installations (notably the project's
     # Windows/Python 3.14 environment) do not locate a usable system CA store.
     ssl_context = ssl.create_default_context(cafile=certifi.where())
+    request = Request(url, headers={"User-Agent": "Mozilla/5.0"})
     try:
-        with urlopen(url, timeout=timeout, context=ssl_context) as response, temporary.open("wb") as output:
+        with urlopen(request, timeout=timeout, context=ssl_context) as response, temporary.open("wb") as output:
             while True:
                 chunk = response.read(1024 * 1024)
                 if not chunk:
