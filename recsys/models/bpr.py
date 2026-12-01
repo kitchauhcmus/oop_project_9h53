@@ -1,11 +1,12 @@
+import warnings
 from numbers import Integral, Real
-from pathlib import Path
 from typing import Any
 
 import numpy as np
 
 from recsys.exceptions import DataError, InvalidParameterError
 from recsys.models.base import BaseRecommender
+from recsys.models.early_stopping import EarlyStopping
 
 
 class BPR(BaseRecommender):
@@ -23,9 +24,11 @@ class BPR(BaseRecommender):
         random_state: int | None = 42,
         name: str = "BPR",
         verbose: bool = False,
+        early_stopping: bool = False,
+        patience: int = 3,
+        min_delta: float = 0.0,
     ) -> None:
-        self._validate_name_and_verbose(name, verbose)
-        super().__init__(name=name, verbose=bool(verbose))
+        super().__init__(name=name, verbose=verbose)
         self._validate_params(
             k_factors,
             learning_rate,
@@ -36,6 +39,7 @@ class BPR(BaseRecommender):
             batch_size,
             random_state,
         )
+        self._validate_early_stopping(early_stopping, patience, min_delta)
 
         self._k: int = int(k_factors)
         self._lr: float = float(learning_rate)
@@ -47,24 +51,15 @@ class BPR(BaseRecommender):
         )
         self._batch_size: int = int(batch_size)
         self._random_state: int | None = None if random_state is None else int(random_state)
+        self._early_stopping: bool = bool(early_stopping)
+        self._patience: int = int(patience)
+        self._min_delta: float = float(min_delta)
 
         self._P: np.ndarray = np.array([], dtype=np.float32)
         self._Q: np.ndarray = np.array([], dtype=np.float32)
         self._i_bias: np.ndarray = np.array([], dtype=np.float32)
-
-    @staticmethod
-    def _validate_name_and_verbose(name: str, verbose: bool) -> None:
-        if (
-            not isinstance(name, str)
-            or not name.strip()
-            or name in {".", ".."}
-            or "/" in name
-            or "\\" in name
-            or Path(name).name != name
-        ):
-            raise InvalidParameterError("name phải là chuỗi tên model hợp lệ và không chứa ký tự đường dẫn.")
-        if not isinstance(verbose, (bool, np.bool_)):
-            raise InvalidParameterError("verbose phải là kiểu boolean.")
+        self._best_epoch: int | None = None
+        self._epochs_run: int = 0
 
     @staticmethod
     def _validate_params(
@@ -192,6 +187,46 @@ class BPR(BaseRecommender):
         Q = rng.normal(0.0, 0.05, size=(n_items, self._k)).astype(np.float64)
         i_bias = np.zeros(n_items, dtype=np.float64)
 
+        val_pairs: tuple[np.ndarray, np.ndarray, np.ndarray] | None = None
+        if self._early_stopping and n_items > 1:
+            val_triplets = self._validation_triplets()
+            if val_triplets is not None:
+                vu, vi, vr = val_triplets
+                if self._rating_threshold is not None:
+                    mask = vr >= self._rating_threshold
+                    vu, vi = vu[mask], vi[mask]
+                if len(vu) > 0:
+                    val_rng = np.random.default_rng(
+                        None if self._random_state is None else self._random_state + 1
+                    )
+                    vj = np.empty(len(vu), dtype=np.int64)
+                    for idx_v, (u_v, i_v) in enumerate(zip(vu.tolist(), vi.tolist())):
+                        pos_set = user_pos_sets[u_v]
+                        chosen = int(val_rng.integers(0, n_items))
+                        for _ in range(20):
+                            if chosen != i_v and chosen not in pos_set:
+                                break
+                            chosen = int(val_rng.integers(0, n_items))
+                        if chosen == i_v:
+                            chosen = (i_v + 1) % n_items
+                        vj[idx_v] = chosen
+                    val_pairs = (vu, vi, vj)
+
+        stopper = (
+            EarlyStopping(patience=self._patience, min_delta=self._min_delta, higher_better=True)
+            if val_pairs is not None
+            else None
+        )
+        if self._early_stopping and stopper is None:
+            warnings.warn(
+                "early_stopping=True but no validation data; training all epochs",
+                RuntimeWarning,
+                stacklevel=2,
+            )
+
+        self._best_epoch = None
+        self._epochs_run = 0
+
         n_samples = len(train_u)
         with np.errstate(over="ignore", invalid="ignore"):
             if n_samples > 0:
@@ -203,7 +238,7 @@ class BPR(BaseRecommender):
                 use_bias = self._use_bias
                 batch_size = self._batch_size
 
-                for _ in range(self._n_epochs):
+                for epoch_idx in range(self._n_epochs):
                     rng.shuffle(order)
                     for start in range(0, n_samples, batch_size):
                         batch_idx = order[start : start + batch_size]
@@ -254,6 +289,33 @@ class BPR(BaseRecommender):
                             bj = i_bias[j_batch]
                             np.add.at(i_bias, i_batch, i_scale * (weights - reg * bi))
                             np.add.at(i_bias, j_batch, j_scale * (-weights - reg * bj))
+
+                    self._epochs_run = epoch_idx + 1
+                    if stopper is not None:
+                        vu, vi, vj = val_pairs
+                        x_ui = np.einsum("ij,ij->i", P[vu], Q[vi])
+                        x_uj = np.einsum("ij,ij->i", P[vu], Q[vj])
+                        if use_bias:
+                            x_ui = x_ui + i_bias[vi]
+                            x_uj = x_uj + i_bias[vj]
+                        val_auc = float(np.mean(x_ui > x_uj))
+                        if self._verbose:
+                            print(f"[{self._name}] epoch={self._epochs_run} val_auc={val_auc:.6f}")
+                        should_stop = stopper.update(
+                            val_auc,
+                            self._epochs_run,
+                            lambda: {"P": P, "Q": Q, "i_bias": i_bias},
+                        )
+                        if should_stop:
+                            break
+                    elif self._verbose:
+                        print(f"[{self._name}] epoch={self._epochs_run}/{self._n_epochs}")
+
+                if stopper is not None and stopper.best_state is not None:
+                    P = stopper.best_state["P"]
+                    Q = stopper.best_state["Q"]
+                    i_bias = stopper.best_state["i_bias"]
+                    self._best_epoch = stopper.best_epoch
 
             P_f32 = P.astype(np.float32)
             Q_f32 = Q.astype(np.float32)

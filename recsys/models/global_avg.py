@@ -9,8 +9,8 @@ from ..exceptions import DataError
 class GlobalAvgRecommender(BaseRecommender):
     """Predict the training-rating mean for every known user-item pair."""
 
-    def __init__(self, name="GlobalAvgRecommender"):
-        super().__init__(name=name)
+    def __init__(self, name="GlobalAvgRecommender", verbose: bool = False):
+        super().__init__(name=name, verbose=verbose)
         self._mean = 0.0
 
     def _fit_internal(self, train_set):
