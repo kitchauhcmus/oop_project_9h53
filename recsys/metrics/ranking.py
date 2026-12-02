@@ -1,6 +1,13 @@
 from abc import ABC, abstractmethod
+from functools import lru_cache
+from numbers import Integral, Real
+
 import numpy as np
-from numbers import Integral
+
+
+@lru_cache(maxsize=32)
+def _position_discounts(length):
+    return np.log2(np.arange(length) + 2)
 
 class RankingMetric(ABC):
     """Lớp trừu tượng quy định giao diện chung cho các metric xếp hạng."""
@@ -47,7 +54,7 @@ class NDCG(RankingMetric):
             truncated_pd_rank = pd_rank
         ranked_scores = np.isin(truncated_pd_rank, gt_pos).astype(int)
         gain = 2 ** ranked_scores - 1
-        discounts = np.log2(np.arange(len(ranked_scores)) + 2)
+        discounts = _position_discounts(len(ranked_scores))
         return np.sum(gain / discounts)
 
     def compute(
@@ -79,10 +86,15 @@ class Recall(RankingMetric):
         return np.sum(np.isin(top_items, gt_pos)) / len(gt_pos)
 
 class AUC(RankingMetric):
-    """Đo tỷ lệ cặp có điểm positive cao hơn negative; hòa điểm tính là 0."""
+    """Compare positive and negative scores, with optional credit for ties."""
 
-    def __init__(self):
-        super().__init__(name='AUC')
+    def __init__(self, tie_weight=0.0):
+        if (isinstance(tie_weight, (bool, np.bool_)) or not isinstance(tie_weight, Real)
+                or not 0 <= tie_weight <= 1):
+            raise ValueError('tie_weight must be a number between 0 and 1')
+        self.tie_weight = float(tie_weight)
+        name = 'AUC' if not self.tie_weight else f'AUC(tie_weight={self.tie_weight})'
+        super().__init__(name=name)
 
     def compute(
         self,
@@ -105,5 +117,9 @@ class AUC(RankingMetric):
         if len(valid_pos) == 0 or len(valid_neg) == 0:
             return 0.0
         sorted_neg = np.sort(valid_neg)
-        greater_count = np.searchsorted(sorted_neg, valid_pos, side='left').sum()
-        return float(greater_count / (len(pos_scores) * len(neg_scores)))
+        lower = np.searchsorted(sorted_neg, valid_pos, side='left')
+        wins = lower.sum()
+        if self.tie_weight:
+            upper = np.searchsorted(sorted_neg, valid_pos, side='right')
+            wins += self.tie_weight * (upper - lower).sum()
+        return float(wins / (len(pos_scores) * len(neg_scores)))

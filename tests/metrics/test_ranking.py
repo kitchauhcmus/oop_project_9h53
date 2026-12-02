@@ -99,5 +99,16 @@ class TestRanking(unittest.TestCase):
         pd_scores = np.array([0.1, 0.4, 0.35, 0.8])
         auc_score = auc.compute(item_indices, pd_scores, gt_pos, gt_neg)
         self.assertEqual(0.5, auc_score)
+
+    def test_auc_optional_tie_weight(self):
+        candidates = [0, 1, 2]
+        scores = [0.5, 0.5, 0.2]
+        self.assertEqual(AUC().compute(candidates, scores, [0]), 0.5)
+        self.assertEqual(AUC(tie_weight=0.5).compute(candidates, scores, [0]), 0.75)
+        for weight in (-0.1, 1.1, '0.5', np.nan):
+            with self.subTest(weight=weight), self.assertRaises(ValueError):
+                AUC(tie_weight=weight)
+
+
 if __name__ == '__main__':
     unittest.main()

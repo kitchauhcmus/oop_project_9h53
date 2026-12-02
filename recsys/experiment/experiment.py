@@ -18,8 +18,8 @@ class Experiment:
         save_dir=None,  # JSON/TXT root; None uses data/experiment.
     ):
         self.eval_method = eval_method
-        self.models = self._validate_models(models)
         self.metrics = self._validate_metrics(metrics)
+        self.models = self._validate_models(models, self.metrics)
         self.show_validation = show_validation
         self.save_dir = save_dir
         self.result = None
@@ -27,15 +27,20 @@ class Experiment:
         self.output_file = None
 
     @staticmethod
-    def _validate_models(input_models):
+    def _validate_models(input_models, metrics):
         if not hasattr(input_models, '__len__'):
             raise ValueError('models have to be an array but {}'.format(type(input_models)))
         if not input_models:
             raise ValueError('At least one model is required')
+        required = ['fit']
+        if any(isinstance(metric, RankingMetric) for metric in metrics):
+            required.append('rank')
+        if any(isinstance(metric, RatingMetric) for metric in metrics):
+            required.append('score')
         for model in input_models:
             if not isinstance(getattr(model, 'name', None), str) or not model.name:
                 raise ValueError('Every model must have a non-empty name')
-            for method in ('fit', 'rank'):
+            for method in required:
                 if not callable(getattr(model, method, None)):
                     raise ValueError(f'Model {model.name} must implement {method}()')
         return list(input_models)
@@ -81,16 +86,21 @@ class Experiment:
         seed = getattr(self.eval_method, 'seed', None)
         if isinstance(seed, Integral):
             seed = int(seed)  # Chuyển số nguyên NumPy thành kiểu JSON hỗ trợ.
+        threshold = getattr(self.eval_method, 'rating_threshold', None)
+        exclude_unknowns = getattr(self.eval_method, 'exclude_unknowns', None)
         report = {
             'schema_version': 1,
             'evaluation_method': type(self.eval_method).__name__,
-            'rating_threshold': getattr(self.eval_method, 'rating_threshold', None),
-            'exclude_unknowns': getattr(self.eval_method, 'exclude_unknowns', None),
+            'rating_threshold': None if threshold is None else float(threshold),
+            'exclude_unknowns': None if exclude_unknowns is None else bool(exclude_unknowns),
             'seed': seed,
             'undefined_value': None,
             'test': self.result.to_records(),
             'validation': self.val_result.to_records() if self.val_result is not None else [],
         }
+        split_by = getattr(self.eval_method, 'split_by', None)
+        if split_by is not None:
+            report['split_by'] = split_by
         self.output_file.write_text(json.dumps(report, ensure_ascii=False, indent=2,
                                                allow_nan=False), encoding='utf-8')
         self.output_file.with_suffix('.txt').write_text(output, encoding='utf-8')

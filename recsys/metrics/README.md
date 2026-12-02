@@ -1,6 +1,6 @@
-# Ranking Metrics
+# Ranking and Rating Metrics
 
-The metric layer measures ranking quality with AUC, NDCG@K, Recall@K, and Precision@K. Each metric scores one user's predictions through a common interface; the evaluation-method layer collects those scores across users.
+The metric layer measures ranking quality with AUC, NDCG@K, Recall@K, and Precision@K, and rating prediction error with MAE, MSE, and RMSE. The evaluation method supplies the predictions and decides how to aggregate the results.
 
 ## What this layer contains
 
@@ -9,6 +9,7 @@ recsys/metrics/
 ├── __init__.py   # Public metric exports
 ├── ranking.py    # RankingMetric, AUC, NDCG, and Recall
 ├── precision.py  # Precision@K extension example
+├── rating.py     # RatingMetric, MAE, MSE, and RMSE
 └── README.md     # Architecture, scoring rules, and usage documentation
 ```
 
@@ -37,7 +38,11 @@ Its constructor validates K immediately. Concrete subclasses implement the scori
 
 ### `AUC`
 
-`AUC.compute()` measures the fraction of positive-negative pairs where the positive has a strictly higher predicted score. It uses candidate item IDs and their corresponding scores, not a Top-K cutoff. Tied scores contribute zero in this implementation.
+`AUC.compute()` compares predicted scores for positive-negative item pairs across all candidates. Each pair with a higher positive score counts as one. Ties count as zero by default. Use `AUC(tie_weight=0.5)` for half credit on ties.
+
+### `RatingMetric`, `MAE`, `MSE`, and `RMSE`
+
+`RatingMetric.compute()` takes one-dimensional arrays of observed and predicted ratings in matching order. `MAE` averages the absolute errors, `MSE` averages the squared errors, and `RMSE` takes the square root of MSE. All three accept optional `weights` and set `higher_better=False`. In a `RatioSplit` or `TimestampSplit` experiment, pass rating and ranking metrics in the same list, for example `[Recall(k=10), MAE(), MSE(), RMSE()]`.
 
 Metric constructors create configuration; they do not calculate evaluation results. Dataset preparation, positive-item selection, and user averaging belong to [Evaluation Methods](../eval_methods/README.md). [Experiment](../experiment/README.md) collects model results and exports reports.
 
@@ -85,12 +90,12 @@ Metric configuration: AUC(), NDCG(k=10), Recall(k=10)
 
 ### Ground truth and prediction inputs
 
-The evaluation method defines positives using `rating >= rating_threshold`. Metrics receive the resulting IDs rather than raw ratings; NDCG uses binary relevance here, not the original 1-to-5 rating as a graded gain.
+For interaction rankings, the evaluation method defines positives using `rating >= rating_threshold`. Basket ranking uses the items in the target basket as positives. NDCG uses binary relevance in both cases.
 
 | Input | Meaning | Used by |
 | --- | --- | --- |
-| `gt_pos` | IDs of ground-truth positive items for one user | All metrics |
-| `pd_rank` | Predicted item IDs, ordered from highest to lowest score | Recall and NDCG |
+| `gt_pos` | IDs of ground-truth positive items for one user | All ranking metrics |
+| `pd_rank` | Predicted item IDs, ordered from highest to lowest score | Recall, NDCG, and Precision |
 | `item_indices` | Candidate item IDs in the scoring order | AUC |
 | `pd_scores` | Scores in exactly the same order as `item_indices` | AUC |
 | `gt_neg` | Optional negative item IDs; omitted means candidates outside `gt_pos` | AUC |
@@ -101,7 +106,7 @@ Items treated as computational negatives are not necessarily items the user actu
 
 ### Per-user calculation and aggregation
 
-Each `compute()` call returns one score for one user. The surrounding `ranking_eval()` loop stores those scores separately for each metric and computes a user-level mean. Metric classes do not fit models, build datasets, or average all users themselves.
+For ranking metrics, the evaluation method stores scores per user and computes their mean. For rating metrics, it computes per-user scores and applies the same metric to all held-out ratings for the aggregate. For example, aggregate RMSE is the square root of the overall mean squared error.
 
 The evaluation loop skips users without eligible target positives. If no users can be scored, it warns and returns undefined averages. An undefined score for a scored user can propagate into the mean.
 
@@ -131,7 +136,7 @@ An evaluation or experiment receives a collection of metric objects. It combines
 
 - Models generate rankings and prediction scores.
 - Evaluation methods define ground truth, candidates, and aggregation.
-- Metrics calculate one user's ranking quality.
+- Metrics calculate ranking quality or rating prediction error from the supplied data.
 - Result and experiment objects package, display, and export the scores.
 
 ## Design patterns used
@@ -227,7 +232,7 @@ NDCG rewards putting positives near the top. `dcg_score()` calculates discounted
 AUC uses all supplied positive and negative candidate scores, regardless of K:
 
 ```text
-AUC = count(score(positive) > score(negative))
+AUC = (count(score(positive) > score(negative)) + tie_weight × count(tied pairs))
       / (number of positives × number of negatives)
 ```
 
@@ -237,25 +242,27 @@ The example has `3 × 2 = 6` pairs. A outranks B and D, and C outranks D, giving
 AUC = 3 / 6 = 0.5
 ```
 
-Tied scores contribute **zero**, not half a win. With only one positive and one negative with equal scores, this implementation returns AUC `0.0`.
+With one equal-score positive-negative pair, `AUC()` returns `0.0` and `AUC(tie_weight=0.5)` returns `0.5`. `tie_weight` must be between 0 and 1 inclusive.
 
 For valid rankings without duplicate item IDs, the three measures are between 0 and 1, and higher is better. An undefined score is different from a valid zero.
 
 ## Configuration
 
 ```python
-from recsys.metrics import AUC, NDCG, Recall
+from recsys.metrics import AUC, MAE, MSE, NDCG, Precision, Recall, RMSE
 
-metrics = [AUC(), NDCG(k=10), Recall(k=10)]
+metrics = [AUC(), NDCG(k=10), Recall(k=10), Precision(k=10), MAE(), MSE(), RMSE()]
 ```
 
 | Constructor | Default | Description |
 | --- | --- | --- |
 | `Recall(k=-1)` | Full ranking | Recall over Top-K, or all ranked items with `k=-1` |
 | `NDCG(k=-1)` | Full ranking | NDCG over Top-K, or all ranked items with `k=-1` |
-| `AUC()` | All supplied candidates | Pairwise positive-negative score comparison; no cutoff argument |
+| `Precision(k=-1)` | Full ranking | Precision over Top-K, or all ranked items with `k=-1` |
+| `AUC(tie_weight=0.0)` | All supplied candidates | Pairwise score comparison with an optional tie weight |
+| `MAE()`, `MSE()`, `RMSE()` | All supplied ratings | Error over corresponding true and predicted ratings |
 
-The provided metrics set `higher_better=True`. Their result names are `Recall@K`, `NDCG@K`, and `AUC`; using `k=-1` keeps `-1` in the Recall/NDCG name.
+Ranking metrics set `higher_better=True`. Recall, NDCG, and Precision include K in their names, including `-1` for the full ranking. AUC with a nonzero tie weight includes the weight in its result name.
 
 ### Multiple K values
 
@@ -302,7 +309,8 @@ The tests verify:
 - DCG and NDCG calculations;
 - Recall at different cutoffs;
 - AUC with aligned candidate scores;
-- AUC with ties or no comparable positive-negative pairs.
+- AUC with both tie conventions or no comparable positive-negative pairs;
+- MAE, MSE, and RMSE on aligned rating arrays.
 
 The complete repository suite can be run with:
 
@@ -312,4 +320,4 @@ python -m pytest tests -q
 
 ## Cornac comparison scope
 
-Matching metric names across libraries does not guarantee matching scores. A comparison must use the same positives, candidate universe, cutoff, tie convention, and user-aggregation policy. In particular, disclose the strict AUC tie rule when comparing this implementation with another framework.
+When comparing libraries, align the ground truth, candidates, cutoffs, tie weight, and aggregation. Record the selected AUC tie weight in the report.

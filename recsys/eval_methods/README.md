@@ -1,15 +1,18 @@
 # Evaluation Methods
 
-The evaluation-method layer prepares training, test, and optional validation datasets, fits a project recommender, and measures its ranking quality. It provides random splitting through `RatioSplit` and evaluation of predefined splits through `BaseMethod.from_splits()`.
+The evaluation-method layer prepares train, test, and optional validation datasets, fits a recommender, and computes metrics. It supports random interaction splits, chronological interaction splits, predefined splits, and basket evaluation.
 
 ## What this layer contains
 
 ```text
 recsys/eval_methods/
-├── __init__.py      # Public evaluation-method exports
-├── base_method.py   # Dataset preparation, ranking evaluation, and results
-├── ratio_split.py   # Random interaction splitting and size validation
-└── README.md        # Architecture and usage documentation
+├── __init__.py                   # Public evaluation-method exports
+├── base_method.py               # Dataset preparation and evaluation helpers
+├── ratio_split.py               # Random interaction splitting
+├── timestamp_split.py           # Chronological interaction splitting
+├── next_basket_evaluation.py     # Predict the last basket from earlier baskets
+├── within_basket_evaluation.py   # Predict hidden items in a partial basket
+└── _basket_ranking.py            # Shared internal basket scoring
 ```
 
 ### `BaseMethod`
@@ -21,23 +24,38 @@ Its responsibilities are:
 - build train, test, and optional validation datasets;
 - reject user-item pairs shared by different splits;
 - keep internal IDs consistent without mutating training mappings;
-- validate and normalize ranking metrics;
+- validate and normalize ranking and rating metrics;
 - coordinate model fitting, evaluation, and timing;
 - return aggregate and per-user results for one model.
 
 `total_users` and `total_items` are properties returning the sizes of the evaluation mappings. With unknown entities retained, these totals can exceed the training dataset's counts.
 
+`validate_size()` converts split sizes to counts. `_check_unique_pairs()` validates interaction rows, `_check_split_overlap()` checks interaction splits, and `_extract_timestamp()` parses timestamps. `TimestampSplit._resolve_cutoffs()` handles chronological boundaries.
+
 ### `RatioSplit`
 
 `RatioSplit` inherits from `BaseMethod`. Its constructor validates the interactions and split sizes, initializes the shared evaluation state through `super().__init__()`, and calls `_split()` to prepare datasets immediately.
 
-Creating a `RatioSplit` prepares data; fitting starts when `evaluate()` is called.
+Creating a split prepares the data. Fitting starts when `evaluate()` is called.
 
-### Ranking helpers
+### `TimestampSplit`
+
+Use `TimestampSplit` with `(user, item, rating, timestamp)` rows. Pass `test_timestamp` and optionally `val_timestamp`, or pass `test_size` and `val_size` to choose cutoffs from the sorted rows. Rows at a cutoff go into the later split, so ties may change the realized split sizes. Both interaction splitters accept ranking and rating metrics in the same run.
+
+### `NextBasketEvaluation`
+
+Use basket rows in `UBI`, `UBIT`, or `UBITJson` format. The default `split_by='basket'` holds out recent baskets per user and keeps at least one basket for training. `split_by='user'` assigns entire user histories to disjoint splits. Basket order follows timestamps when supplied and input order otherwise. Evaluation scores the last basket per user in the target split using the user's earlier baskets. It calls the model's `rank_basket()` when implemented and uses ordinary ranking as a fallback.
+
+### `WithinBasketEvaluation`
+
+Use the same split options as `NextBasketEvaluation`. The evaluator reveals the first half of the target basket as context, withholds the rest as ground truth, and removes the visible items from the candidates. It skips baskets with fewer than two items. It calls `rank_within_basket()` when implemented and supports the ordinary ranking fallback.
+
+Both basket evaluators accept ranking metrics. With `exclude_unknowns=True` they filter held-out items against the training catalog. User-based splits keep held-out users so models that support new users can be evaluated.
+
+### Evaluation helpers
 
 - `ranking_eval()` constructs candidate items, calls the fitted model's `rank()`, and calculates each metric for each eligible user.
-- `pos_items()` is a local helper inside `ranking_eval()`. It selects items whose ratings reach the positive threshold.
-- `_check_known_ids()` rejects evaluation IDs outside the training range when unknown entities have not been filtered out.
+- `rating_eval()` compares the held-out ratings with the fitted model's `score()` predictions. It returns a score over all held-out ratings and individual user scores for each metric.
 
 Dataset construction belongs to [Data](../data/README.md), scoring belongs to the model layer, and metric formulas belong to [Metrics](../metrics/README.md). [Experiment](../experiment/README.md) coordinates multiple models and exports their results.
 
@@ -96,15 +114,15 @@ An internal user ID from `0` to `train_set.num_users - 1` identifies a known tra
 
 New datasets and mappings are assigned to the evaluation object only after every build succeeds. If rebuilding fails, the previously prepared datasets and mappings remain available. `Dataset.build()` handles duplicate interactions within an individual split; `RatioSplit` requires duplicate user-item pairs to be resolved before random splitting.
 
-### Fitting versus scoring
+### Fitting and scoring
 
 `evaluate()` fits a model, scores test data, optionally scores validation data, and adds execution times. It returns `(test_result, validation_result)`; the second value is `None` when validation is absent or disabled.
 
-`eval()` is a static method for scoring an already fitted model. One call evaluates one target dataset supplied as `test_set`. The training and optional validation datasets support ID checks and candidate filtering; they are not additional targets in that call.
+`eval()` scores an already fitted model. One call evaluates the target dataset supplied as `test_set`. The training and optional validation datasets provide context for candidate selection or basket history.
 
 `_reset()` resets the evaluation generator and test-dataset state. It does not change the prepared split or reset model weights. Each model's `fit()` controls training behavior.
 
-### Candidate selection and aggregation
+### Candidate selection and aggregation for interactions
 
 For each user present in the target dataset:
 
@@ -241,7 +259,7 @@ evaluation = BaseMethod.from_splits(
 
 Use `val_data=validation_rows` when a separate validation split is available. For multi-model runs and report export, pass the prepared method to [Experiment](../experiment/README.md).
 
-## Configuration
+## Interaction split configuration
 
 | Argument | Required | Default | Description |
 | --- | --- | --- | --- |
@@ -273,9 +291,9 @@ print(test_result.metric_avg_results)   # {metric name: average, plus timings}
 print(test_result.metric_user_results)  # {metric name: {internal user ID: score}}
 ```
 
-`ranking_eval()` returns `(avg_results, user_results)`. Both lists have one entry per supplied metric, in the same order. Each entry in `user_results` is a dictionary of internal user IDs to scores. `BaseMethod.eval()` converts these lists into name-keyed mappings inside a `Result`.
+`ranking_eval()` and `rating_eval()` each return `(avg_results, user_results)`. Both lists have one entry per supplied metric, in the same order. Each entry in `user_results` maps internal user IDs to scores. `BaseMethod.eval()` converts these lists into name-keyed mappings inside a `Result`.
 
-`organize_metrics()` expands configurations such as `NDCG([5, 10])`, removes repeated K values within that configuration, and sorts the resulting metrics by name. `evaluate()` calls it automatically. A direct `BaseMethod.eval()` call must receive an already normalized `ranking_metrics` list and an already fitted model.
+`organize_metrics()` expands configurations such as `NDCG([5, 10])`, removes repeated K values within that configuration, and sorts the resulting metrics by name. `evaluate()` calls it automatically. A direct `eval()` call takes a fitted model, a normalized `ranking_metrics` list, and an optional `rating_metrics` list. For basket evaluators the rating list must be empty.
 
 Test results include `Train (s)` and `Test (s)`. Validation results include `Time (s)`. JSON conversion and report files are handled by the experiment layer.
 
@@ -288,8 +306,9 @@ The layer rejects:
 - duplicate user-item pairs before random splitting;
 - user-item pairs shared between predefined splits, even before unknown filtering;
 - missing prepared datasets when `evaluate()` is called;
-- metric collections that are not lists or contain non-`RankingMetric` objects;
-- unknown evaluation users/items when filtering is disabled and ranking would exceed training IDs.
+- metric collections that are not lists of `RankingMetric` or `RatingMetric` objects;
+- rating metrics supplied to either basket evaluator;
+- unknown evaluation IDs outside the training range for regular interaction evaluation when filtering is disabled.
 
 Dataset parsing/building, model fitting, and metric errors propagate to the caller. Invalid configuration is reported as an error; undefined metric values remain `NaN` rather than being replaced with a successful score of zero.
 
@@ -308,8 +327,8 @@ The tests verify:
 - predefined splits and optional validation datasets;
 - preservation of previous datasets after a failed rebuild;
 - protection of training mappings from unknown evaluation IDs;
-- UIRT timestamps and integration with the project's CSV reader;
-- metric normalization and evaluation results;
+- chronological cutoffs, tied timestamps, and integration with the project's CSV reader;
+- mixed ranking/rating results, metric validation, and basket ranking;
 - missing datasets and users without positive target items.
 
 The complete repository suite can be run with:
