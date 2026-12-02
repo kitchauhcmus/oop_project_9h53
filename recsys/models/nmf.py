@@ -1,5 +1,5 @@
+import warnings
 from numbers import Integral, Real
-from pathlib import Path
 from typing import Any
 
 import numpy as np
@@ -7,6 +7,7 @@ from scipy.sparse import csr_matrix
 
 from recsys.exceptions import DataError, InvalidParameterError
 from recsys.models.base import BaseRecommender
+from recsys.models.early_stopping import EarlyStopping
 
 
 class NMF(BaseRecommender):
@@ -22,32 +23,33 @@ class NMF(BaseRecommender):
         random_state: int | None = 42,
         name: str = "NMF",
         verbose: bool = False,
+        early_stopping: bool = False,
+        patience: int = 3,
+        min_delta: float = 0.0,
+        use_bias: bool = False,
+        bias_reg: float = 10.0,
     ) -> None:
-        self._validate_name_and_verbose(name, verbose)
-        super().__init__(name=name, verbose=bool(verbose))
-        self._validate_params(k_factors, n_epochs, reg, random_state)
+        super().__init__(name=name, verbose=verbose)
+        self._validate_params(k_factors, n_epochs, reg, random_state, use_bias, bias_reg)
+        self._validate_early_stopping(early_stopping, patience, min_delta)
 
         self._k: int = int(k_factors)
         self._n_epochs: int = int(n_epochs)
         self._reg: float = float(reg)
         self._random_state: int | None = None if random_state is None else int(random_state)
+        self._early_stopping: bool = bool(early_stopping)
+        self._patience: int = int(patience)
+        self._min_delta: float = float(min_delta)
+        self._use_bias: bool = bool(use_bias)
+        self._bias_reg: float = float(bias_reg)
 
         self._P: np.ndarray = np.array([], dtype=np.float32)
         self._Q: np.ndarray = np.array([], dtype=np.float32)
-
-    @staticmethod
-    def _validate_name_and_verbose(name: str, verbose: bool) -> None:
-        if (
-            not isinstance(name, str)
-            or not name.strip()
-            or name in {".", ".."}
-            or "/" in name
-            or "\\" in name
-            or Path(name).name != name
-        ):
-            raise InvalidParameterError("name phải là chuỗi tên model hợp lệ và không chứa ký tự đường dẫn.")
-        if not isinstance(verbose, (bool, np.bool_)):
-            raise InvalidParameterError("verbose phải là kiểu boolean.")
+        self._mu: float = 0.0
+        self._u_bias: np.ndarray = np.array([], dtype=np.float32)
+        self._i_bias: np.ndarray = np.array([], dtype=np.float32)
+        self._best_epoch: int | None = None
+        self._epochs_run: int = 0
 
     @staticmethod
     def _validate_params(
@@ -55,6 +57,8 @@ class NMF(BaseRecommender):
         n_epochs: int,
         reg: float,
         random_state: int | None,
+        use_bias: Any = False,
+        bias_reg: Any = 10.0,
     ) -> None:
         if isinstance(k_factors, (bool, np.bool_)) or not isinstance(k_factors, Integral) or k_factors <= 0:
             raise InvalidParameterError("k_factors phải là số nguyên dương.")
@@ -66,6 +70,15 @@ class NMF(BaseRecommender):
             isinstance(random_state, (bool, np.bool_)) or not isinstance(random_state, Integral)
         ):
             raise InvalidParameterError("random_state phải là số nguyên hoặc None.")
+        if not isinstance(use_bias, (bool, np.bool_)):
+            raise InvalidParameterError("use_bias phải là kiểu boolean.")
+        if (
+            isinstance(bias_reg, (bool, np.bool_))
+            or not isinstance(bias_reg, Real)
+            or not np.isfinite(bias_reg)
+            or bias_reg < 0
+        ):
+            raise InvalidParameterError("bias_reg phải là số thực hữu hạn không âm.")
 
     @classmethod
     def _prepare_triplets(cls, train_set: Any) -> tuple[np.ndarray, np.ndarray, np.ndarray, int, int]:
@@ -155,23 +168,104 @@ class NMF(BaseRecommender):
 
         reg = self._reg
         eps = self._EPS
+        use_bias = self._use_bias
+        bias_reg = self._bias_reg
+
+        mu = float(np.mean(R_csr.data, dtype=np.float64)) if use_bias else 0.0
+        bu = np.zeros(n_users, dtype=np.float64)
+        bi = np.zeros(n_items, dtype=np.float64)
+        if use_bias:
+            u_deg = np.bincount(csr_u, minlength=n_users).astype(np.float64)
+            i_deg = np.bincount(csr_i, minlength=n_items).astype(np.float64)
+            target_csr = R_csr.copy()
+        else:
+            u_deg = np.array([], dtype=np.float64)
+            i_deg = np.array([], dtype=np.float64)
+            target_csr = R_csr
+
+        val_triplets = self._validation_triplets() if self._early_stopping else None
+        stopper = (
+            EarlyStopping(patience=self._patience, min_delta=self._min_delta, higher_better=False)
+            if val_triplets is not None
+            else None
+        )
+        if self._early_stopping and stopper is None:
+            warnings.warn(
+                "early_stopping=True but no validation data; training all epochs",
+                RuntimeWarning,
+                stacklevel=2,
+            )
+
+        self._best_epoch = None
+        self._epochs_run = 0
 
         with np.errstate(over="ignore", invalid="ignore"):
-            for _ in range(self._n_epochs):
-                R_hat.data[:] = np.einsum("ij,ij->i", P[csr_u], Q[csr_i])
-                P *= (R_csr @ Q) / ((R_hat @ Q) + reg * P + eps)
+            for epoch_idx in range(self._n_epochs):
+                if use_bias:
+                    pq = np.einsum("ij,ij->i", P[csr_u], Q[csr_i])
+                    res_u = R_csr.data - mu - bi[csr_i] - pq
+                    bu = np.bincount(csr_u, weights=res_u, minlength=n_users) / np.maximum(
+                        bias_reg + u_deg, eps
+                    )
+                    res_i = R_csr.data - mu - bu[csr_u] - pq
+                    bi = np.bincount(csr_i, weights=res_i, minlength=n_items) / np.maximum(
+                        bias_reg + i_deg, eps
+                    )
+                    target_csr.data[:] = np.maximum(R_csr.data - mu - bu[csr_u] - bi[csr_i], 0.0)
 
                 R_hat.data[:] = np.einsum("ij,ij->i", P[csr_u], Q[csr_i])
-                Q *= (R_csr.T @ P) / ((R_hat.T @ P) + reg * Q + eps)
+                P *= (target_csr @ Q) / ((R_hat @ Q) + reg * P + eps)
+
+                R_hat.data[:] = np.einsum("ij,ij->i", P[csr_u], Q[csr_i])
+                Q *= (target_csr.T @ P) / ((R_hat.T @ P) + reg * Q + eps)
+
+                self._epochs_run = epoch_idx + 1
+                if stopper is not None:
+                    val_u, val_i, val_r = val_triplets
+                    val_pred = np.einsum("ij,ij->i", P[val_u], Q[val_i])
+                    if use_bias:
+                        val_pred = val_pred + mu + bu[val_u] + bi[val_i]
+                    val_rmse = float(np.sqrt(np.mean((val_r - val_pred) ** 2)))
+                    if self._verbose:
+                        print(f"[{self._name}] epoch={self._epochs_run} val_rmse={val_rmse:.6f}")
+                    should_stop = stopper.update(
+                        val_rmse,
+                        self._epochs_run,
+                        lambda: {"P": P, "Q": Q, "bu": bu, "bi": bi},
+                    )
+                    if should_stop:
+                        break
+                elif self._verbose:
+                    print(f"[{self._name}] epoch={self._epochs_run}/{self._n_epochs}")
+
+            if stopper is not None and stopper.best_state is not None:
+                P = stopper.best_state["P"]
+                Q = stopper.best_state["Q"]
+                bu = stopper.best_state["bu"]
+                bi = stopper.best_state["bi"]
+                self._best_epoch = stopper.best_epoch
 
             P_f32 = P.astype(np.float32)
             Q_f32 = Q.astype(np.float32)
+            bu_f32 = bu.astype(np.float32)
+            bi_f32 = bi.astype(np.float32)
 
-        if not (np.isfinite(P_f32).all() and np.isfinite(Q_f32).all()):
+        if not (
+            np.isfinite(P_f32).all()
+            and np.isfinite(Q_f32).all()
+            and np.isfinite(bu_f32).all()
+            and np.isfinite(bi_f32).all()
+        ):
             raise DataError("Trọng số mô hình NMF bị tràn số (NaN/Inf) sau khi huấn luyện.")
 
         self._P = P_f32
         self._Q = Q_f32
+        self._mu = float(mu)
+        self._u_bias = bu_f32
+        self._i_bias = bi_f32
 
     def _score_all_items(self, inner_uid: int) -> np.ndarray:
-        return np.dot(self._Q, self._P[inner_uid]).astype(np.float32)
+        scores = np.dot(self._Q, self._P[inner_uid])
+        if getattr(self, "_use_bias", False):
+            scores = scores + float(getattr(self, "_mu", 0.0)) + self._u_bias[inner_uid] + self._i_bias
+        return scores.astype(np.float32)

@@ -5,8 +5,8 @@ from recsys.exceptions import InvalidParameterError
 
 class PopularityRecommender(BaseRecommender):
     """Mô hình gợi ý theo độ phổ biến"""
-    def __init__(self, name: str = "PopularityRecommender"):
-        super().__init__(name=name)
+    def __init__(self, name: str = "PopularityRecommender", verbose: bool = False):
+        super().__init__(name=name, verbose=verbose)
         self._item_popularity_scores: np.ndarray = np.array([])
 
     def _fit_internal(self, train_set: Any) -> None:
@@ -23,7 +23,7 @@ class PopularityRecommender(BaseRecommender):
         if not isinstance(top_k, int) or isinstance(top_k, bool) or top_k <= 0:
             raise InvalidParameterError("Tham số top_k phải là số nguyên dương.")
         k = min(top_k, self._train_set.num_items)
-        top_indices = np.argsort(self._item_popularity_scores)[::-1][:k]
+        top_indices = self._top_k_indices(self._item_popularity_scores, k)
         return [
             (self._to_raw_iid(int(idx)), float(self._item_popularity_scores[idx]))
             for idx in top_indices

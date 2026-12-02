@@ -1,4 +1,7 @@
 from abc import ABC, abstractmethod
+from datetime import datetime
+from numbers import Integral, Real
+import os
 from pathlib import Path
 import pickle
 import numpy as np
@@ -11,11 +14,41 @@ class BaseRecommender(ABC):
     """
     Lớp cơ sở trừu tượng cho mọi mô hình gợi ý (Recommendation Models).
     """
-    def __init__(self, name: str, verbose=False):
+    def __init__(self, name: str, verbose: bool = False):
+        self._validate_name_and_verbose(name, verbose)
         self._name = name
         self._is_fitted: bool = False
         self._train_set: Any = None
-        self._verbose = verbose
+        self._val_set: Any = None
+        self._verbose: bool = bool(verbose)
+
+    @staticmethod
+    def _validate_name_and_verbose(name: Any, verbose: Any) -> None:
+        if (
+            not isinstance(name, str)
+            or not name.strip()
+            or name in {".", ".."}
+            or "/" in name
+            or "\\" in name
+            or Path(name).name != name
+        ):
+            raise InvalidParameterError("name phải là chuỗi tên model hợp lệ và không chứa ký tự đường dẫn.")
+        if not isinstance(verbose, (bool, np.bool_)):
+            raise InvalidParameterError("verbose phải là kiểu boolean.")
+
+    @staticmethod
+    def _validate_early_stopping(early_stopping: Any, patience: Any, min_delta: Any) -> None:
+        if not isinstance(early_stopping, (bool, np.bool_)):
+            raise InvalidParameterError("early_stopping phải là kiểu boolean.")
+        if isinstance(patience, (bool, np.bool_)) or not isinstance(patience, Integral) or patience < 1:
+            raise InvalidParameterError("patience phải là số nguyên >= 1.")
+        if (
+            isinstance(min_delta, (bool, np.bool_))
+            or not isinstance(min_delta, Real)
+            or not np.isfinite(min_delta)
+            or min_delta < 0
+        ):
+            raise InvalidParameterError("min_delta phải là số thực hữu hạn không âm.")
 
     @property
     def name(self) -> str:
@@ -96,6 +129,91 @@ class BaseRecommender(ABC):
         u_indices, i_indices, _ = self._extract_triplets(self._train_set)
         return set(i_indices[u_indices == inner_uid].tolist())
 
+    @staticmethod
+    def _top_k_indices(scores: np.ndarray, k: int) -> np.ndarray:
+        if len(scores) == 0 or k <= 0:
+            return np.empty(0, dtype=np.int64)
+        if k >= len(scores):
+            return np.argsort(-scores, kind="stable")
+        part = np.argpartition(-scores, k - 1)[:k]
+        return part[np.argsort(-scores[part], kind="stable")]
+
+    @staticmethod
+    def _rank_candidates(
+        all_scores: np.ndarray,
+        item_indices: List[int] | np.ndarray | None,
+    ) -> Tuple[np.ndarray, np.ndarray]:
+        if item_indices is None:
+            ranked_items = np.argsort(all_scores)[::-1]
+            return ranked_items, all_scores
+        sub_indices = np.asarray(item_indices, dtype=np.int32)
+        sub_scores = all_scores[sub_indices]
+        ranked_order = np.argsort(sub_scores)[::-1]
+        return sub_indices[ranked_order], sub_scores
+
+    def _validate_user_idx(self, user_idx: Any, allow_none: bool = False) -> int | None:
+        if user_idx is None:
+            if allow_none:
+                return None
+            raise UnknownEntityError(f"user_idx={user_idx} nằm ngoài phạm vi.")
+        if (
+            isinstance(user_idx, (bool, np.bool_))
+            or not isinstance(user_idx, (int, np.integer))
+            or user_idx < 0
+            or user_idx >= self._train_set.num_users
+        ):
+            raise UnknownEntityError(f"user_idx={user_idx} nằm ngoài phạm vi.")
+        return int(user_idx)
+
+    def _validate_item_indices(self, item_indices: Any) -> np.ndarray:
+        if item_indices is None:
+            return np.arange(self._train_set.num_items, dtype=np.int32)
+        arr = np.asarray(item_indices)
+        if arr.size == 0:
+            return np.empty(0, dtype=np.int64)
+        if arr.dtype.kind not in {"i", "u"}:
+            raise UnknownEntityError("item_indices phải chứa các chỉ số nguyên hợp lệ.")
+        indices = arr.astype(np.int64, copy=False).ravel()
+        if np.any(indices < 0) or np.any(indices >= self._train_set.num_items):
+            raise UnknownEntityError("item_indices chứa phần tử nằm ngoài phạm vi.")
+        return indices
+
+    def _validation_triplets(self) -> Tuple[np.ndarray, np.ndarray, np.ndarray] | None:
+        val_set = getattr(self, "_val_set", None)
+        if val_set is None:
+            return None
+        try:
+            u_raw, i_raw, r_raw = self._extract_triplets(val_set)
+        except (DataError, AttributeError, TypeError, ValueError):
+            return None
+        u_arr = np.asarray(u_raw)
+        i_arr = np.asarray(i_raw)
+        r_arr = np.asarray(r_raw)
+        if u_arr.size == 0 or i_arr.size == 0 or r_arr.size == 0:
+            return None
+        if u_arr.ndim != 1 or i_arr.ndim != 1 or r_arr.ndim != 1:
+            return None
+        if not (len(u_arr) == len(i_arr) == len(r_arr)):
+            return None
+        if u_arr.dtype.kind not in {"i", "u"} or i_arr.dtype.kind not in {"i", "u"} or r_arr.dtype.kind == "b":
+            return None
+        try:
+            u = u_arr.astype(np.int64, copy=False)
+            i = i_arr.astype(np.int64, copy=False)
+            r = r_arr.astype(np.float64, copy=False)
+        except (TypeError, ValueError):
+            return None
+        mask = (
+            (u >= 0)
+            & (u < self._train_set.num_users)
+            & (i >= 0)
+            & (i < self._train_set.num_items)
+            & np.isfinite(r)
+        )
+        if not np.any(mask):
+            return None
+        return u[mask], i[mask], r[mask]
+
     def fit(self, train_set: Any, val_set: Any = None) -> "BaseRecommender":
         if train_set is None:
             raise DataError("Tập dữ liệu huấn luyện không được phép None.")
@@ -110,7 +228,11 @@ class BaseRecommender(ABC):
         # until training completes successfully, even if an earlier fit succeeded.
         self._is_fitted = False
         self._train_set = train_set
-        self._fit_internal(train_set)
+        self._val_set = val_set
+        try:
+            self._fit_internal(train_set)
+        finally:
+            self._val_set = None
         self._is_fitted = True
         return self
 
@@ -124,9 +246,8 @@ class BaseRecommender(ABC):
 
     def score(self, user_idx: int, item_idx: int | None = None) -> np.ndarray | float:
         self._check_fitted()
-        if isinstance(user_idx, (bool, np.bool_)) or not isinstance(user_idx, (int, np.integer)) or user_idx < 0 or user_idx >= self._train_set.num_users:
-            raise UnknownEntityError(f"user_idx={user_idx} nằm ngoài phạm vi.")
-        all_scores = self._score_all_items(int(user_idx))
+        inner_uid = self._validate_user_idx(user_idx, allow_none=False)
+        all_scores = self._score_all_items(inner_uid)
         if item_idx is None:
             return all_scores
         if isinstance(item_idx, (bool, np.bool_)) or not isinstance(item_idx, (int, np.integer)) or item_idx < 0 or item_idx >= self._train_set.num_items:
@@ -140,13 +261,7 @@ class BaseRecommender(ABC):
     ) -> Tuple[np.ndarray, np.ndarray]:
         self._check_fitted()
         all_scores = self.score(user_idx, item_idx=None).copy()
-        if item_indices is None:
-            ranked_items = np.argsort(all_scores)[::-1]
-            return ranked_items, all_scores
-        sub_indices = np.asarray(item_indices, dtype=np.int32)
-        sub_scores = all_scores[sub_indices]
-        ranked_order = np.argsort(sub_scores)[::-1]
-        return sub_indices[ranked_order], sub_scores
+        return self._rank_candidates(all_scores, item_indices)
 
     def predict(self, raw_uid: str, raw_iid: str) -> float:
         self._check_fitted()
@@ -175,7 +290,7 @@ class BaseRecommender(ABC):
                 scores[seen_iid] = -np.inf
 
         k = min(top_k, self._train_set.num_items)
-        top_indices = np.argsort(scores)[::-1][:k]
+        top_indices = self._top_k_indices(scores, k)
 
         results = []
         for idx in top_indices:
@@ -187,19 +302,14 @@ class BaseRecommender(ABC):
     def save(self, save_dir=None) -> str:
         if save_dir is None:
             save_dir = get_cache_dir() / "model_weights"
-        import os
-        from datetime import datetime
-        import pickle
-        import copy
 
         model_dir = os.path.join(save_dir, self.name)
         os.makedirs(model_dir, exist_ok=True)
         timestamp = datetime.now().strftime("%Y-%m-%d_%H-%M-%S-%f")
         model_file = os.path.join(model_dir, "{}.pkl".format(timestamp))
 
-        saved_model = copy.deepcopy(self)
         with open(model_file, "wb") as output:
-            pickle.dump(saved_model, output, protocol=pickle.HIGHEST_PROTOCOL)
+            pickle.dump(self, output, protocol=pickle.HIGHEST_PROTOCOL)
         if self._verbose:
             print("{} model is saved to {}".format(self.name, model_file))
 

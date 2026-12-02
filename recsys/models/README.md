@@ -8,9 +8,16 @@ Tầng model huấn luyện các thuật toán gợi ý trên dữ liệu tươn
 recsys/models/
 ├── __init__.py               # Công bố API công khai của tầng model
 ├── base.py                   # BaseRecommender: vòng đời, tính điểm, lưu/tải, và adapter
+├── base_sequential.py        # BaseNextBasketRecommender, BaseNextItemRecommender, BaseWithinBasketRecommender
+├── early_stopping.py         # EarlyStopping theo dõi validation metric qua từng epoch
 ├── popularity.py             # PopularityRecommender: baseline theo tần suất item
 ├── user_knn.py               # UserKNNRecommender: lọc cộng tác dựa trên Cosine Similarity
 ├── matrix_factorization.py   # MatrixFactorization: nhân tố ẩn tối ưu bằng SGD và bias
+├── nmf.py                    # NMF: phân rã ma trận không âm (tùy chọn use_bias)
+├── bpr.py                    # BPR: xếp hạng cặp đôi Bayesian Personalized Ranking
+├── upcf.py                   # UPCF: Next-Basket dựa trên User-wise Popularity + CF
+├── fpmc.py                   # FPMC: Next-Item dựa trên Factorized Personalized Markov Chains
+├── basket_item_knn.py        # BasketItemKNN: Within-Basket dựa trên đồng xuất hiện giỏ hàng
 ├── global_avg.py             # GlobalAvgRecommender: baseline trung bình toàn cục (ví dụ mở rộng)
 └── README.md                 # Tài liệu kiến trúc, thuật toán và cách sử dụng
 ```
@@ -18,9 +25,16 @@ recsys/models/
 | File | Nhiệm vụ cốt lõi | Vai trò trong kiến trúc |
 | :--- | :--- | :--- |
 | `base.py` | Lớp cơ sở trừu tượng `BaseRecommender`. Quản lý toàn bộ vòng đời mô hình: `fit`, `score`, `rank`, `predict`, `recommend`, `save`, `load`. | Nền tảng của mọi thuật toán. Đảm bảo giao diện thống nhất và tương thích kép với `Dataset` tự viết lẫn `cornac.data.Dataset`. |
+| `base_sequential.py` | Các lớp cơ sở cho Next-Basket (`rank_basket`), Next-Item (`rank_next_item`), và Within-Basket (`rank_within_basket`). | Chuẩn hóa giao diện mở rộng mà không làm ảnh hưởng static ranking cache của các model cũ. |
+| `early_stopping.py` | Lớp tiện ích `EarlyStopping` theo dõi validation loss/metric và lưu trạng thái tốt nhất. | Dùng chung cho các model lặp (`MatrixFactorization`, `NMF`, `BPR`). |
 | `popularity.py` | `PopularityRecommender` — gợi ý theo độ phổ biến của item. | Baseline nhanh nhất, giải quyết bài toán Cold-Start. Thước đo nền để đánh giá các thuật toán phức tạp hơn. |
-| `user_knn.py` | `UserKNNRecommender` — lọc cộng tác dựa trên bộ nhớ với Cosine Similarity. | Đại diện cho nhóm thuật toán dựa trên sự tương đồng trực tiếp giữa người dùng. |
-| `matrix_factorization.py` | `MatrixFactorization` — phân rã ma trận với bias, tối ưu bằng SGD. | Đại diện cho nhóm khai phá đặc trưng ẩn, xử lý tốt độ thưa của dữ liệu. |
+| `user_knn.py` | `UserKNNRecommender` — lọc cộng tác dựa trên bộ nhớ với Cosine Similarity thưa (CSR). | Đại diện cho nhóm thuật toán dựa trên sự tương đồng trực tiếp giữa người dùng. |
+| `matrix_factorization.py` | `MatrixFactorization` — phân rã ma trận với bias, tối ưu bằng SGD / mini-batch SGD. | Đại diện cho nhóm khai phá đặc trưng ẩn, xử lý tốt độ thưa của dữ liệu. |
+| `nmf.py` | `NMF` — phân rã ma trận không âm với cập nhật nhân, tùy chọn `use_bias` và early stopping. | Dự đoán rating không âm; `use_bias=True` giúp ổn định Top-10 trên tập thưa. |
+| `bpr.py` | `BPR` — tối ưu hóa xếp hạng cặp đôi (pairwise ranking) trên dữ liệu ngầm/ngưỡng hóa. | Phù hợp cho bài toán Top-K ranking trên dữ liệu phản hồi ẩn. |
+| `upcf.py` | `UPCF` — User-wise Popularity + Collaborative Filtering cho bài toán Next-Basket. | Khai thác lịch sử giỏ hàng cá nhân và láng giềng qua `rank_basket()`. |
+| `fpmc.py` | `FPMC` — Factorized Personalized Markov Chains thuần NumPy cho bài toán Next-Item. | Kết hợp sở thích dài hạn và chuyển tiếp tuần tự $i_t \to i_{t+1}$. |
+| `basket_item_knn.py` | `BasketItemKNN` — ItemKNN trên ma trận đồng xuất hiện giỏ hàng cho bài toán Within-Basket. | Gợi ý bổ sung sản phẩm còn thiếu dựa trên giỏ hàng hiện tại (`current_basket`). |
 | `global_avg.py` | `GlobalAvgRecommender` — dự đoán bằng trung bình điểm toàn tập huấn luyện. | Ví dụ mở rộng phụ lục; xem [hướng dẫn thêm model](../docs/add-model.md). |
 
 ---
@@ -322,11 +336,23 @@ Model đã lưu bao gồm cả dataset huấn luyện và ánh xạ ID. Không c
 | Model | Siêu tham số | Mặc định | Mô tả |
 | :--- | :--- | :--- | :--- |
 | `UserKNNRecommender` | `k_neighbors` | `20` | Số láng giềng gần nhất dùng để dự đoán |
-| `MatrixFactorization` | `k_factors` | `10` | Số chiều không gian ẩn K |
-| `MatrixFactorization` | `n_epochs` | `100` | Số lần duyệt toàn bộ tương tác huấn luyện |
+| `MatrixFactorization` | `k_factors` | `20` | Số chiều không gian ẩn K |
 | `MatrixFactorization` | `learning_rate` | `0.01` | Tốc độ học SGD (γ) |
-| `MatrixFactorization` | `reg_lambda` | `0.02` | Hệ số điều chuẩn L2 (λ) |
-| `MatrixFactorization` | `random_state` | `None` | Seed để khởi tạo tham số có thể tái lập |
+| `MatrixFactorization` | `reg` | `0.02` | Hệ số điều chuẩn L2 (λ) |
+| `MatrixFactorization` | `n_epochs` | `15` | Số lần duyệt toàn bộ tương tác huấn luyện |
+| `MatrixFactorization` | `use_bias` | `True` | Bật/tắt bias toàn cục, user và item |
+| `MatrixFactorization` | `random_state` | `42` | Seed để khởi tạo tham số có thể tái lập |
+| `MatrixFactorization` | `batch_size` | `None` | `None` dùng SGD từng mẫu; số nguyên dương bật mini-batch vector hóa |
+| `MatrixFactorization` | `early_stopping` / `patience` / `min_delta` | `False` / `3` / `0.0` | Dừng sớm theo validation RMSE khi có `val_set` |
+| `NMF` | `k_factors` / `n_epochs` / `reg` / `random_state` | `15` / `50` / `0.02` / `42` | Phân rã không âm bằng multiplicative updates |
+| `NMF` | `use_bias` / `bias_reg` | `False` / `10.0` | Tùy chọn bias thu gọn (shrinkage) giúp ổn định Top-K trên dữ liệu thưa |
+| `NMF` | `early_stopping` / `patience` / `min_delta` | `False` / `3` / `0.0` | Dừng sớm theo validation RMSE |
+| `BPR` | `k_factors` / `learning_rate` / `reg` / `n_epochs` | `20` / `0.01` / `0.01` / `50` | Huấn luyện pairwise BPR-MF |
+| `BPR` | `use_bias` / `rating_threshold` / `batch_size` / `random_state` | `True` / `None` / `256` / `42` | Bias item, ngưỡng lọc positive và kích thước batch |
+| `BPR` | `early_stopping` / `patience` / `min_delta` | `False` / `3` / `0.0` | Dừng sớm theo sampled validation AUC |
+| `UPCF` | `recency` / `locality` / `asymmetry` / `popularity_weight` / `k_neighbors` | `1` / `1.0` / `0.25` / `0.5` / `None` | Trọng số gần đây, lũy thừa tương đồng, độ bất đối xứng, tỷ lệ UP vs CF |
+| `FPMC` | `k_factors` / `learning_rate` / `reg` / `n_epochs` / `batch_size` / `random_state` | `20` / `0.05` / `0.01` / `30` / `256` / `42` | Nhân tố MF + Markov transition tối ưu bằng BPR |
+| `BasketItemKNN` | `k_neighbors` | `None` | Giới hạn Top-K item tương đồng mỗi hàng (hoặc giữ toàn bộ khi `None`) |
 
 ---
 

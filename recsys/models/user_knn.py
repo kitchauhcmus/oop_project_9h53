@@ -1,3 +1,4 @@
+from numbers import Integral
 import numpy as np
 from scipy.sparse import csr_matrix, diags
 from typing import Any
@@ -6,11 +7,11 @@ from recsys.exceptions import InvalidParameterError
 
 class UserKNNRecommender(BaseRecommender):
     """Mô hình Lọc cộng tác User-based KNN sử dụng độ đo Cosine Similarity."""
-    def __init__(self, k_neighbors: int = 20, name: str = "UserKNNRecommender"):
-        super().__init__(name=name)
-        if not isinstance(k_neighbors, int) or isinstance(k_neighbors, bool) or k_neighbors <= 0:
+    def __init__(self, k_neighbors: int = 20, name: str = "UserKNNRecommender", verbose: bool = False):
+        super().__init__(name=name, verbose=verbose)
+        if isinstance(k_neighbors, (bool, np.bool_)) or not isinstance(k_neighbors, Integral) or k_neighbors <= 0:
             raise InvalidParameterError(f"k_neighbors phải là số nguyên dương, nhận được: {k_neighbors}")
-        self._k_neighbors = k_neighbors
+        self._k_neighbors = int(k_neighbors)
         self._R: csr_matrix | None = None
         self._R_norm: csr_matrix | None = None
         self._R_norm_T: csr_matrix | None = None
