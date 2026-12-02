@@ -12,21 +12,6 @@ from ..exceptions import EvaluationDataError
 from ..utils import get_rng
 
 
-class _EmptyEvaluationDataset(Dataset):
-    """A held-out split with no interactions left after filtering unknown IDs."""
-
-    def __init__(self, uid_map, iid_map, fmt, seed):
-        self.uid_map, self.iid_map = uid_map, iid_map
-        self.num_users, self.num_items = len(uid_map), len(iid_map)
-        self.num_ratings = 0
-        self.uir_tuple = (np.empty(0, dtype=np.int64), np.empty(0, dtype=np.int64),
-                          np.empty(0, dtype=np.float64))
-        self.timestamps = np.empty(0, dtype=np.int64) if fmt.upper() == 'UIRT' else None
-        self.max_rating = self.min_rating = self.global_mean = float('nan')
-        self.seed, self.rng = seed, get_rng(seed)
-        self._csr_matrix = self._csc_matrix = None
-
-
 def _check_known_ids(train_set: Dataset, dataset: Dataset):
     """
     Báo lỗi nếu tập đánh giá có user/item chưa xuất hiện trong train.
@@ -190,10 +175,6 @@ def ranking_eval(
 class BaseMethod:
     """Chuẩn bị dữ liệu và đánh giá model trên tập kiểm tra, tập xác thực."""
 
-    _allow_pair_overlap = False
-    _allow_empty_eval = False
-
-
     def __init__(
         self,
         data=None,  # Dữ liệu tương tác đầu vào để chia và đánh giá.
@@ -222,10 +203,6 @@ class BaseMethod:
     @property
     def total_items(self):
         return len(self.global_iid_map)
-
-    @property
-    def _dataset_format(self):
-        return self.fmt
 
     @staticmethod
     def _size_to_count(size, name, data_size):
@@ -263,14 +240,6 @@ class BaseMethod:
             raise ValueError('Duplicate user-item pairs must be resolved before splitting')
 
     @staticmethod
-    def _group_split_bounds(size, test_size, val_size):
-        """Keep one training entry per group and allocate test before validation."""
-        n_test = min(BaseMethod._size_to_count(test_size, 'test_size', size), size - 1)
-        test_start = size - n_test
-        n_val = min(BaseMethod._size_to_count(val_size, 'val_size', size), test_start - 1)
-        return test_start - n_val, test_start
-
-    @staticmethod
     def _extract_timestamp(row):
         """Read an integer timestamp from the fourth field of a row."""
         try:
@@ -304,16 +273,11 @@ class BaseMethod:
         return sorted(organized, key=lambda metric: metric.name)
 
     def _build_evaluation_dataset(self, data, uid_map, iid_map):
-        uid_map, iid_map = uid_map.copy(), iid_map.copy()
-        fmt = self._dataset_format
-        try:
-            return Dataset.build(data=data, fmt=fmt, global_uid_map=uid_map, global_iid_map=iid_map,
-                                 seed=self.seed, exclude_unknowns=self.exclude_unknowns)
-        except ValueError as error:
-            # Dataset.build validates rows before filtering and rejects an empty result.
-            if not self._allow_empty_eval or error.args != ('data is empty after filtering',):
-                raise
-            return _EmptyEvaluationDataset(uid_map, iid_map, fmt, self.seed)
+        return Dataset.build(
+            data=data, fmt=self.fmt, global_uid_map=uid_map.copy(),
+            global_iid_map=iid_map.copy(), seed=self.seed,
+            exclude_unknowns=self.exclude_unknowns,
+        )
 
     def build_datasets(
         self,
@@ -326,20 +290,19 @@ class BaseMethod:
         if test_data is None or len(test_data) == 0:
             raise ValueError('test_data is required but None or empty!')
         # So sánh ID gốc trước khi tạo Dataset hoặc lọc unknown.
-        if not self._allow_pair_overlap:
-            split_pairs = {}
-            for name, rows in (('train', train_data), ('test', test_data), ('validation', val_data)):
-                if rows is None:
-                    continue
-                pairs = {(row[0], row[1]) for row in rows}
-                for other_name, other_pairs in split_pairs.items():
-                    if pairs & other_pairs:
-                        raise ValueError(f'{name} and {other_name} contain overlapping user-item pairs')
-                split_pairs[name] = pairs
+        split_pairs = {}
+        for name, rows in (('train', train_data), ('test', test_data), ('validation', val_data)):
+            if rows is None:
+                continue
+            pairs = {(row[0], row[1]) for row in rows}
+            for other_name, other_pairs in split_pairs.items():
+                if pairs & other_pairs:
+                    raise ValueError(f'{name} and {other_name} contain overlapping user-item pairs')
+            split_pairs[name] = pairs
         # Tạo bằng ánh xạ mới; nếu có lỗi, các Dataset cũ vẫn nguyên vẹn.
         uid_map, iid_map = OrderedDict(), OrderedDict()
         train_set = Dataset.build(
-            data=train_data, fmt=self._dataset_format, global_uid_map=uid_map,
+            data=train_data, fmt=self.fmt, global_uid_map=uid_map,
             global_iid_map=iid_map, seed=self.seed, exclude_unknowns=False,
         )
         # Build the complete evaluation namespace separately from train_set.
@@ -384,10 +347,13 @@ class BaseMethod:
         for metric, average, per_user in zip(rating_metrics, averages, users):
             metric_avg_results[metric.name] = average
             metric_user_results[metric.name] = per_user
-        avg_results, user_results = ranking_eval(model=model, metrics=ranking_metrics, train_set=train_set, test_set=test_set, val_set=val_set, rating_threshold=rating_threshold, exclude_unknowns=exclude_unknowns)
-        for i, mt in enumerate(ranking_metrics):
-            metric_avg_results[mt.name] = avg_results[i]
-            metric_user_results[mt.name] = user_results[i]
+        averages, users = ranking_eval(
+            model, ranking_metrics, train_set, test_set, val_set,
+            rating_threshold, exclude_unknowns,
+        )
+        for metric, average, per_user in zip(ranking_metrics, averages, users):
+            metric_avg_results[metric.name] = average
+            metric_user_results[metric.name] = per_user
         return Result(model.name, metric_avg_results, metric_user_results)
 
     def evaluate(
@@ -407,9 +373,8 @@ class BaseMethod:
         evaluation_options = dict(
             model=model, train_set=self.train_set, rating_threshold=self.rating_threshold,
             exclude_unknowns=self.exclude_unknowns, ranking_metrics=ranking_metrics,
+            rating_metrics=rating_metrics,
         )
-        if rating_metrics:
-            evaluation_options['rating_metrics'] = rating_metrics
         self._reset()
         start = time.time()
         model.fit(self.train_set, self.val_set)

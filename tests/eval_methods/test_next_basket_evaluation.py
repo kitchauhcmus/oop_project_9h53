@@ -1,10 +1,9 @@
-from math import isnan
 import unittest
 
 import numpy as np
 
 from recsys.eval_methods import NextBasketEvaluation
-from recsys.exceptions import EvaluationDataError
+from recsys.exceptions import UnknownEntityError
 from recsys.metrics import RMSE, Recall
 from recsys.models import PopularityRecommender
 
@@ -23,29 +22,41 @@ class HistoryModel(PopularityRecommender):
 
 
 class TestNextBasketEvaluation(unittest.TestCase):
-    rows = [('u', 'fourth', 'b', 40), ('u', 'third', 'a', 30), ('u', 'first', 'b', 10),
+    def test_users_are_disjoint_and_only_last_basket_is_ranked(self):
+        rows = [
+            ('u', 'fourth', 'b', 40), ('u', 'third', 'a', 30), ('u', 'first', 'b', 10),
             ('u', 'second', 'b', 20), ('u', 'first', 'a', 10), ('u', 'third', 'unknown', 30),
-            ('v', 'first', 'c', 5), ('u', 'first', 'a', 10)]
-
-    def test_rank_each_basket_with_only_earlier_history(self):
-        rows = [(*row, {'quantity': 1}) for row in self.rows]
-        method = NextBasketEvaluation(rows, fmt='UBITJson', test_size=2, val_size=1)
+            ('v', 'first', 'b', 10), ('v', 'second', 'b', 20),
+            ('w', 'first', 'a', 10), ('w', 'first', 'b', 10), ('w', 'second', 'c', 20),
+        ]
+        rows = [(*row, {'quantity': 1}) for row in rows]
+        method = NextBasketEvaluation(rows, fmt='UBITJson', test_size=1, val_size=1, seed=0)
         model = HistoryModel()
         test, validation = method.evaluate(model, [Recall(1)])
         self.assertEqual(test.metric_avg_results['Recall@1'], 1)
         self.assertEqual(validation.metric_avg_results['Recall@1'], 1)
         self.assertEqual(method.train_set.num_ratings, 3)
+        for dataset, user in ((method.train_set, 'w'), (method.test_set, 'u'), (method.val_set, 'v')):
+            self.assertEqual(set(dataset.baskets), {dataset.uid_map[user]})
         a, b = (method.train_set.iid_map[item] for item in ('a', 'b'))
-        self.assertEqual(model.histories, [((b, a), (b,)), ((b, a), (b,), (a,)), ((b, a),)])
+        self.assertEqual(model.histories, [((b, a), (b,), (a,)), ((b,),)])
         with self.assertRaisesRegex(ValueError, 'requires ranking'):
             method.evaluate(model, [RMSE()])
 
     def test_unknown_only_target(self):
-        rows = [('u', 'first', 'a'), ('u', 'last', 'new')]
-        method = NextBasketEvaluation(rows)
-        with self.assertWarnsRegex(RuntimeWarning, 'No baskets'):
-            result, _ = method.evaluate(PopularityRecommender(), [Recall(1)])
-        self.assertTrue(isnan(result.metric_avg_results['Recall@1']))
-        method = NextBasketEvaluation(rows, exclude_unknowns=False)
-        with self.assertRaises(EvaluationDataError):
-            method.evaluate(PopularityRecommender(), [Recall(1)])
+        rows = [('u', 'test', 'new'), ('v', 'train', 'a')]
+        with self.assertRaisesRegex(ValueError, 'empty after filtering'):
+            NextBasketEvaluation(rows, seed=0)
+        method = NextBasketEvaluation(rows, exclude_unknowns=False, seed=0)
+        result, _ = method.evaluate(PopularityRecommender(), [Recall()])
+        self.assertEqual(result.metric_avg_results['Recall@-1'], 1)
+
+    def test_evaluation_uses_popularity_for_a_new_user(self):
+        rows = [('u', 'test', 'a'), ('v', 'train', 'a'),
+                ('w', 'train', 'a'), ('w', 'train', 'b')]
+        method = NextBasketEvaluation(rows, seed=0)
+        model = PopularityRecommender()
+        result, _ = method.evaluate(model, [Recall(1)])
+        self.assertEqual(result.metric_avg_results['Recall@1'], 1)
+        with self.assertRaises(UnknownEntityError):
+            model.rank(method.test_set.uid_map['u'])

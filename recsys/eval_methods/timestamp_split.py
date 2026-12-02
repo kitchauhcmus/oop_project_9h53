@@ -2,6 +2,7 @@ from bisect import bisect_left
 from math import isfinite
 from numbers import Integral, Real
 from operator import itemgetter
+import warnings
 
 from .base_method import BaseMethod
 
@@ -12,8 +13,6 @@ class TimestampSplit(BaseMethod):
     All rows at a cutoff timestamp belong to the later split. Requested sizes
     may therefore change when multiple rows have the same timestamp.
     """
-
-    _allow_empty_eval = True
 
     def __init__(self, data, val_timestamp=None, test_timestamp=None,
                  test_size=None, val_size=None, fmt='UIRT', **kwargs):
@@ -49,9 +48,11 @@ class TimestampSplit(BaseMethod):
 
         test_start = bisect_left(timestamps, test_timestamp)
         val_start = test_start if val_timestamp is None else bisect_left(timestamps, val_timestamp)
-        empty_validation = val_timestamp is not None and val_start == test_start
-        if val_start == 0 or test_start == len(rows) or empty_validation:
-            raise ValueError('Timestamp cutoffs must leave every requested split non-empty')
+        if val_start == 0 or test_start == len(rows):
+            raise ValueError('Timestamp cutoffs must leave train and test non-empty')
+        if val_timestamp is not None and val_start == test_start:
+            warnings.warn('No interactions in the validation window; val_set will be None.',
+                          stacklevel=2)
         self.val_timestamp = val_timestamp
         self.test_timestamp = test_timestamp
         self.train_size = val_start
