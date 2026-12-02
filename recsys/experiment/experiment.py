@@ -7,15 +7,15 @@ from ..metrics import RankingMetric, RatingMetric
 from ..utils import get_cache_dir
 
 class Experiment:
-    """Chạy nhiều model với cùng phương pháp đánh giá và danh sách metric."""
+    """Compare models using one evaluation method and a shared list of metrics."""
 
     def __init__(
         self,
-        eval_method,  # Đối tượng chuẩn bị split và đánh giá từng model.
-        models,  # Danh sách model cần so sánh trên cùng các tập dữ liệu.
-        metrics,  # Danh sách metric cần tính cho model.
-        show_validation=True,  # Có tính và trả thêm điểm validation hay không.
-        save_dir=None,  # JSON/TXT root; None uses data/experiment.
+        eval_method,
+        models,
+        metrics,
+        show_validation=True,
+        save_dir=None,
     ):
         self.eval_method = eval_method
         self.metrics = self._validate_metrics(metrics)
@@ -62,7 +62,7 @@ class Experiment:
             self.val_result = ExperimentResult()
 
     def run(self):
-        """Chạy các model, in bảng điểm và lưu kết quả theo cấu hình."""
+        """Evaluate each model, print the scores, and write JSON and text reports."""
         self.val_result = None
         self._create_result()
         for model in self.models:
@@ -82,10 +82,10 @@ class Experiment:
         output_dir.mkdir(parents=True, exist_ok=True)
 
         self.output_file = output_dir / f"evaluation-{timestamp}.json"
-        
+
         seed = getattr(self.eval_method, 'seed', None)
         if isinstance(seed, Integral):
-            seed = int(seed)  # Chuyển số nguyên NumPy thành kiểu JSON hỗ trợ.
+            seed = int(seed)  # Convert NumPy integers for JSON export.
         threshold = getattr(self.eval_method, 'rating_threshold', None)
         exclude_unknowns = getattr(self.eval_method, 'exclude_unknowns', None)
         report = {
