@@ -1,26 +1,16 @@
 from collections import defaultdict
-import warnings
 
 import numpy as np
 
-from .base_method import BaseMethod, _check_known_ids
+from .base_method import BaseMethod
+from ..data import Dataset
+from ..exceptions import UnknownEntityError
 from ..experiment.result import Result
 from ..metrics import RatingMetric
 
 
 class NextBasketEvaluation(BaseMethod):
-    """Evaluate a user's next basket using only that user's preceding baskets.
-
-    Sizes are applied to each user's basket count. A user keeps at least one
-    training basket, and test takes priority over validation for short histories.
-    """
-
-    _allow_pair_overlap = True
-    _allow_empty_eval = True
-
-    @property
-    def _dataset_format(self):
-        return 'UIR'
+    """Chia theo người dùng và dự đoán giỏ cuối từ các giỏ trước đó."""
 
     def __init__(self, data, test_size=0.2, val_size=0.0, fmt='UBI', **kwargs):
         basket_format = fmt.upper()
@@ -29,26 +19,42 @@ class NextBasketEvaluation(BaseMethod):
         rows = [] if data is None else list(data)
         super().__init__(data=rows, fmt=basket_format, **kwargs)
         baskets = self._group_baskets(rows)
-        train, test, validation = {}, {}, {}
-        for user, user_baskets in baskets.items():
-            size = len(user_baskets)
-            val_start, test_start = self._group_split_bounds(size, test_size, val_size)
-            train[user] = user_baskets[:val_start]
-            if test_start < size:
-                test[user] = user_baskets[test_start:]
-            if val_start < test_start:
-                validation[user] = user_baskets[val_start:test_start]
+        self.train_size, self.val_size, self.test_size = self.validate_size(
+            val_size, test_size, len(baskets),
+        )
+        if not self.test_size:
+            raise ValueError('test_size must produce at least one test user')
+        self._split(baskets)
 
-        if not test:
-            raise ValueError('NextBasketEvaluation requires at least one held-out test basket')
-        if val_size and not validation:
-            raise ValueError('No user has enough baskets for the requested validation split')
-        self.build_datasets(self._interactions(train), self._interactions(test),
-                            self._interactions(validation))
-        self.train_set.baskets = self._map_baskets(train, self.train_set)
-        self.test_set.baskets = self._map_baskets(test, self.test_set)
-        if self.val_set is not None:
-            self.val_set.baskets = self._map_baskets(validation, self.val_set)
+    def _split(self, baskets):
+        users = list(baskets)
+        order = self.rng.permutation(len(users))
+        val_end = self.train_size + self.val_size
+        train = {users[index]: baskets[users[index]] for index in order[:self.train_size]}
+        self.train_set = self._build_basket_dataset(train, {}, {})
+        self.global_uid_map = self.train_set.uid_map.copy()
+        self.global_iid_map = self.train_set.iid_map.copy()
+        for target, indices in (('test_set', order[val_end:]),
+                                ('val_set', order[self.train_size:val_end])):
+            if len(indices):
+                held_out = {users[index]: baskets[users[index]] for index in indices}
+                setattr(self, target, self._build_basket_dataset(
+                    held_out, self.global_uid_map, self.global_iid_map,
+                    known_items=self.train_set.iid_map if self.exclude_unknowns else None,
+                ))
+
+    def _build_basket_dataset(self, baskets, uid_map, iid_map, known_items=None):
+        if known_items is not None:
+            baskets = {
+                user: [tuple(item for item in basket if item in known_items) for basket in history]
+                for user, history in baskets.items()
+            }
+        dataset = Dataset.build(self._interactions(baskets), seed=self.seed,
+                                global_uid_map=uid_map, global_iid_map=iid_map)
+        dataset.baskets = self._map_baskets(baskets, dataset)
+        dataset.uid_map = dataset.uid_map.copy()
+        dataset.iid_map = dataset.iid_map.copy()
+        return dataset
 
     def _group_baskets(self, rows):
         num_fields = {'UBI': 3, 'UBIT': 4, 'UBITJSON': 5}[self.fmt]
@@ -80,8 +86,8 @@ class NextBasketEvaluation(BaseMethod):
     def _map_baskets(baskets, dataset):
         return {
             dataset.uid_map[user]: tuple(
-                tuple(dataset.iid_map[item] for item in basket if item in dataset.iid_map)
-                for basket in history
+                tuple(dataset.iid_map[item] for item in basket)
+                for basket in history if basket
             )
             for user, history in baskets.items() if user in dataset.uid_map
         }
@@ -94,48 +100,51 @@ class NextBasketEvaluation(BaseMethod):
         return organized
 
     @staticmethod
-    def eval(model, train_set, test_set, val_set, rating_threshold, exclude_unknowns, ranking_metrics):
-        if not ranking_metrics:
-            return Result(model.name, {}, {})
-        if not exclude_unknowns:
-            _check_known_ids(train_set, test_set)
-            _check_known_ids(train_set, val_set)
+    def _rank_new_user(model, train_set, candidates):
+        scores = np.full(len(candidates), train_set.global_mean)
+        recommend_popular = getattr(model, 'recommend_popular', None)
+        if callable(recommend_popular):
+            popular_items = recommend_popular(top_k=train_set.num_items)
+            scores.fill(popular_items[-1][1])
+            for item, score in popular_items:
+                scores[train_set.iid_map[item]] = score
+        return candidates[np.argsort(scores)[::-1]], scores
 
-        candidates = np.arange(train_set.num_items)
+    @staticmethod
+    def eval(model, train_set, test_set, val_set, rating_threshold, exclude_unknowns,
+             ranking_metrics, rating_metrics=()):
+        if rating_metrics:
+            raise ValueError('NextBasketEvaluation requires ranking metrics')
         per_user = {metric.name: {} for metric in ranking_metrics}
-        rank_basket = getattr(model, 'rank_basket', None)
-        use_basket_rank = callable(rank_basket)
-        for user, targets in test_set.baskets.items():
-            history = list(train_set.baskets[user])
-            if val_set is not None:
-                history.extend(basket for basket in val_set.baskets.get(user, ()) if basket)
-            scores = [[] for _ in ranking_metrics]
-            static_ranking = None
-            for basket in targets:
-                if not basket:
-                    continue
-                positives = np.asarray(basket, dtype=int)
-                if use_basket_rank:
-                    ranked, predictions = rank_basket(user, candidates, tuple(history))
-                else:
-                    if static_ranking is None:
-                        static_ranking = model.rank(user_idx=user, item_indices=candidates)
-                    ranked, predictions = static_ranking
-                for metric, values in zip(ranking_metrics, scores):
-                    values.append(metric.compute(
-                        gt_pos=positives, gt_neg=None, pd_rank=ranked,
-                        pd_scores=predictions, item_indices=candidates,
-                    ))
-                history.append(basket)
-            for metric, values in zip(ranking_metrics, scores):
-                if values:
-                    per_user[metric.name][user] = float(np.mean(values))
+        if not per_user:
+            return Result(model.name, {}, {})
 
-        if not any(per_user.values()):
-            warnings.warn('No baskets with known target items; metrics are undefined (NaN).',
-                          RuntimeWarning, stacklevel=2)
+        candidates = np.arange(train_set.num_items if exclude_unknowns else test_set.num_items)
+        rank_basket = getattr(model, 'rank_basket', None)
+        new_user_ranking = None
+        for user, baskets in test_set.baskets.items():
+            history, target = baskets[:-1], baskets[-1]
+            if callable(rank_basket):
+                ranked, predictions = rank_basket(user, candidates, history)
+            else:
+                try:
+                    ranked, predictions = model.rank(user_idx=user, item_indices=candidates)
+                except UnknownEntityError:
+                    if user < train_set.num_users:
+                        raise
+                    if new_user_ranking is None:
+                        new_user_ranking = NextBasketEvaluation._rank_new_user(
+                            model, train_set, candidates,
+                        )
+                    ranked, predictions = new_user_ranking
+            negatives = candidates[~np.isin(candidates, target)]
+            for metric in ranking_metrics:
+                per_user[metric.name][user] = metric.compute(
+                    gt_pos=np.asarray(target), gt_neg=negatives, pd_rank=ranked,
+                    pd_scores=predictions, item_indices=candidates,
+                )
         averages = {
-            name: float(np.mean(list(scores.values()))) if scores else float('nan')
+            name: sum(scores.values()) / len(scores)
             for name, scores in per_user.items()
         }
         return Result(model.name, averages, per_user)
