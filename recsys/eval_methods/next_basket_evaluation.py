@@ -3,7 +3,7 @@ from itertools import chain
 
 import numpy as np
 
-from ._basket_ranking import evaluate_baskets
+from ._context_ranking import evaluate_ranking_queries
 from .base_method import BaseMethod
 from ..data import BasketDataset
 from ..data.dataset import _validate_id
@@ -135,6 +135,7 @@ class NextBasketEvaluation(BaseMethod):
             raise ValueError(f'{cls.__name__} requires ranking metrics')
         candidates = np.arange(train_set.num_items if exclude_unknowns else test_set.num_items)
         queries = cls._queries(train_set, test_set, val_set, candidates)
-        return evaluate_baskets(
+        return evaluate_ranking_queries(
             model, train_set, ranking_metrics, queries, cls._rank_method, cls._anonymous_users,
+            empty_message='No eligible baskets; metrics are undefined (NaN).',
         )

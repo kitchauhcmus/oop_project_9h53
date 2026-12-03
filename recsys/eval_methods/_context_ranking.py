@@ -1,4 +1,4 @@
-"""Shared candidate ranking for basket evaluators."""
+"""Shared candidate ranking for evaluations with interaction history."""
 
 import warnings
 
@@ -9,7 +9,7 @@ from ..experiment.result import Result
 from ..models.base import BaseRecommender
 
 
-class BasketRanking:
+class ContextRanking:
     def __init__(self, model, train_set, rank_method, anonymous_users):
         self.model = model
         self.train_set = train_set
@@ -70,24 +70,31 @@ class BasketRanking:
         return candidates[np.argsort(scores)[::-1]], scores
 
 
-def evaluate_baskets(model, train_set, metrics, queries, rank_method, anonymous_users):
+def evaluate_ranking_queries(model, train_set, metrics, queries, rank_method, anonymous_users,
+                             *, empty_message):
     if not metrics:
         return Result(model.name, {}, {})
 
-    ranking = BasketRanking(model, train_set, rank_method, anonymous_users)
-    per_user = {metric.name: {} for metric in metrics}
+    ranking = ContextRanking(model, train_set, rank_method, anonymous_users)
+    metrics_by_name = {metric.name: metric for metric in metrics}
+    per_user = {name: {} for name in metrics_by_name}
+    query_counts = {}
     for user, candidates, target, context in queries:
         ranked, scores = ranking.rank(user, candidates, context)
         positives = np.asarray(target, dtype=int)
         negatives = candidates[~np.isin(candidates, positives)]
-        for metric in metrics:
-            per_user[metric.name][user] = metric.compute(
+        query_counts[user] = query_counts.get(user, 0) + 1
+        for name, metric in metrics_by_name.items():
+            score = metric.compute(
                 gt_pos=positives, gt_neg=negatives, pd_rank=ranked,
                 pd_scores=scores, item_indices=candidates,
             )
-    if not any(per_user.values()):
-        warnings.warn('No eligible baskets; metrics are undefined (NaN).',
-                      RuntimeWarning, stacklevel=2)
+            per_user[name][user] = per_user[name].get(user, 0.0) + score
+    if not query_counts:
+        warnings.warn(empty_message, RuntimeWarning, stacklevel=2)
+    for scores in per_user.values():
+        for user in scores:
+            scores[user] /= query_counts[user]
     averages = {
         name: sum(scores.values()) / len(scores) if scores else float('nan')
         for name, scores in per_user.items()

@@ -260,10 +260,12 @@ class BaseMethod:
                 organized.append(metric)
         return sorted(organized, key=lambda metric: metric.name)
 
+    def _build_dataset(self, data, **kwargs):
+        return Dataset.build(data=data, fmt=self.fmt, seed=self.seed, **kwargs)
+
     def _build_evaluation_dataset(self, data, uid_map, iid_map):
-        return Dataset.build(
-            data=data, fmt=self.fmt, global_uid_map=uid_map.copy(),
-            global_iid_map=iid_map.copy(), seed=self.seed,
+        return self._build_dataset(
+            data, global_uid_map=uid_map.copy(), global_iid_map=iid_map.copy(),
             exclude_unknowns=self.exclude_unknowns,
         )
 
@@ -299,7 +301,7 @@ class BaseMethod:
         if test_data is None or len(test_data) == 0:
             raise ValueError('test_data is required but None or empty!')
         self._check_split_overlap(train_data, test_data, val_data)
-        train_set = Dataset.build(data=train_data, fmt=self.fmt, seed=self.seed)
+        train_set = self._build_dataset(train_data)
         uid_map, iid_map = self._build_eval_maps(train_set, test_data, val_data)
         test_set = self._build_evaluation_dataset(test_data, uid_map, iid_map)
         val_set = None
