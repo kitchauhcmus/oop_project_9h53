@@ -1,15 +1,26 @@
 from abc import ABC, abstractmethod
+from functools import lru_cache
+from numbers import Integral, Real
+
 import numpy as np
-from numbers import Integral
+
+
+_MAX_PRECOMPUTED_K = 65_536
+
+
+@lru_cache(maxsize=32)
+def _position_discounts(length):
+    return 1.0 / np.log2(np.arange(length) + 2)
+
 
 class RankingMetric(ABC):
-    """Lớp trừu tượng quy định giao diện chung cho các metric xếp hạng."""
+    """Define the shared interface for ranking metrics."""
 
     def __init__(
         self,
-        name=None,  # Tên metric hiển thị trong kết quả.
-        k=-1,  # Số item Top-K; -1 xét toàn bộ danh sách.
-        higher_better=True,  # True nếu điểm càng lớn thì chất lượng càng tốt.
+        name=None,
+        k=-1,  # Use -1 to include the full ranking.
+        higher_better=True,
     ):
         values = k if isinstance(k, (list, tuple, np.ndarray)) else [k]
         if isinstance(values, np.ndarray) and values.ndim != 1:
@@ -29,70 +40,64 @@ class RankingMetric(ABC):
         pass
 
 class NDCG(RankingMetric):
-    """Đo mức ưu tiên item liên quan ở các vị trí đầu danh sách."""
+    """Reward rankings that place relevant items near the top."""
 
     def __init__(self, k=-1):
         super().__init__(name='NDCG@{}'.format(k), k=k)
+        if isinstance(k, Integral) and 0 < k <= _MAX_PRECOMPUTED_K:
+            _position_discounts(int(k))
 
     @staticmethod
     def dcg_score(
-        gt_pos,  # ID các item positive trong dữ liệu đánh giá của user.
-        pd_rank,  # ID item do model xếp theo điểm giảm dần.
-        k=-1,  # Số item Top-K; -1 xét toàn bộ danh sách.
+        gt_pos,
+        pd_rank,
+        k=-1,
     ):
-        """Tính tổng độ liên quan có giảm trọng số theo vị trí."""
-        if k > 0:
-            truncated_pd_rank = pd_rank[:k]
-        else:
-            truncated_pd_rank = pd_rank
-        ranked_scores = np.isin(truncated_pd_rank, gt_pos).astype(int)
-        gain = 2 ** ranked_scores - 1
-        discounts = np.log2(np.arange(len(ranked_scores)) + 2)
-        return np.sum(gain / discounts)
+        """Sum the position discounts of relevant items in the ranking."""
+        top_items = pd_rank[:k] if k > 0 else pd_rank
+        relevant = np.isin(top_items, gt_pos)
+        # Large cutoffs only need as many discounts as there are ranked items.
+        length = int(k) if 0 < k <= _MAX_PRECOMPUTED_K else len(relevant)
+        discounts = _position_discounts(length)[:len(relevant)]
+        return np.sum(relevant * discounts)
 
-    def compute(
-        self,
-        gt_pos,  # ID các item positive trong dữ liệu đánh giá của user.
-        pd_rank,  # ID item do model xếp theo điểm giảm dần.
-        **kwargs,  # Nhận tham số bổ sung để dùng chung giao diện gọi metric.
-    ):
-        """Tính điểm metric từ các item liên quan và dự đoán của model."""
+    def compute(self, gt_pos, pd_rank, **kwargs):
+        """Divide the predicted ranking's gain by the ideal ranking's gain."""
         dcg = self.dcg_score(gt_pos, pd_rank, self.k)
         idcg = self.dcg_score(gt_pos, gt_pos, self.k)
         ndcg = dcg / idcg
         return ndcg
 
 class Recall(RankingMetric):
-    """Đo tỷ lệ item liên quan được tìm thấy trong K vị trí đầu."""
+    """Measure the fraction of relevant items retrieved in the top K."""
 
     def __init__(self, k=-1):
         super().__init__(name='Recall@{}'.format(k), k=k)
 
-    def compute(
-        self,
-        gt_pos,  # ID các item positive trong dữ liệu đánh giá của user.
-        pd_rank,  # ID item do model xếp theo điểm giảm dần.
-        **kwargs,  # Nhận tham số bổ sung để dùng chung giao diện gọi metric.
-    ):
-        """Tính điểm metric từ các item liên quan và dự đoán của model."""
+    def compute(self, gt_pos, pd_rank, **kwargs):
         top_items = pd_rank[:self.k] if self.k > 0 else pd_rank
         return np.sum(np.isin(top_items, gt_pos)) / len(gt_pos)
 
 class AUC(RankingMetric):
-    """Đo tỷ lệ cặp có điểm positive cao hơn negative; hòa điểm tính là 0."""
+    """Compare positive and negative scores, with optional credit for ties."""
 
-    def __init__(self):
-        super().__init__(name='AUC')
+    def __init__(self, tie_weight=0.0):
+        if (isinstance(tie_weight, (bool, np.bool_)) or not isinstance(tie_weight, Real)
+                or not 0 <= tie_weight <= 1):
+            raise ValueError('tie_weight must be a number between 0 and 1')
+        self.tie_weight = float(tie_weight)
+        name = 'AUC' if not self.tie_weight else f'AUC(tie_weight={self.tie_weight})'
+        super().__init__(name=name)
 
     def compute(
         self,
-        item_indices,  # ID các item ứng viên được xét khi tính AUC.
-        pd_scores,  # Điểm dự đoán theo đúng thứ tự item_indices.
-        gt_pos,  # ID các item positive trong dữ liệu đánh giá của user.
-        gt_neg=None,  # ID item negative; None dùng các ứng viên ngoài gt_pos.
-        **kwargs,  # Nhận tham số bổ sung để dùng chung giao diện gọi metric.
+        item_indices,
+        pd_scores,
+        gt_pos,
+        gt_neg=None,
+        **kwargs,
     ):
-        """Tính điểm metric từ các item liên quan và dự đoán của model."""
+        """Compare aligned candidate scores, using other items as negatives by default."""
         gt_pos_mask = np.isin(item_indices, gt_pos)
         gt_neg_mask = np.logical_not(gt_pos_mask) if gt_neg is None else np.isin(item_indices, gt_neg)
         scores = np.asarray(pd_scores)
@@ -105,5 +110,9 @@ class AUC(RankingMetric):
         if len(valid_pos) == 0 or len(valid_neg) == 0:
             return 0.0
         sorted_neg = np.sort(valid_neg)
-        greater_count = np.searchsorted(sorted_neg, valid_pos, side='left').sum()
-        return float(greater_count / (len(pos_scores) * len(neg_scores)))
+        lower = np.searchsorted(sorted_neg, valid_pos, side='left')
+        wins = lower.sum()
+        if self.tie_weight:
+            upper = np.searchsorted(sorted_neg, valid_pos, side='right')
+            wins += self.tie_weight * (upper - lower).sum()
+        return float(wins / (len(pos_scores) * len(neg_scores)))

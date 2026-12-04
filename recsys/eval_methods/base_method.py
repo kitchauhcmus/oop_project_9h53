@@ -13,11 +13,7 @@ from ..utils import get_rng
 
 
 def _check_known_ids(train_set: Dataset, dataset: Dataset):
-    """
-    Báo lỗi nếu tập đánh giá có user/item chưa xuất hiện trong train.
-    train_set: tập dữ liệu dùng để huấn luyện, làm mốc xác định user/item đã biết.
-    dataset: tập cần kiểm tra, có thể là test hoặc validation. Nếu là None thì bỏ qua.
-    """
+    """Check that an evaluation split contains only users and items seen in training."""
     if dataset is None:
         return
     users, items, _ = dataset.uir_tuple
@@ -72,19 +68,18 @@ def rating_eval(model, metrics, train_set, test_set, exclude_unknowns=True):
 
 
 def ranking_eval(
-    model,  # Model đã huấn luyện, dùng để lấy thứ hạng và điểm dự đoán.
-    metrics,  # Danh sách metric cần tính cho model.
-    train_set: Dataset,  # Dataset train dùng để xác định user/item đã biết.
-    test_set: Dataset,  # Dataset cần chấm điểm trong lần đánh giá này.
-    val_set: Dataset,  # Dataset validation; None nếu không sử dụng.
-    rating_threshold=1.0,  # Rating từ ngưỡng này trở lên được xem là positive.
-    exclude_unknowns=True,  # Bật để giới hạn user/item trong phạm vi train.
+    model,
+    metrics,
+    train_set: Dataset,
+    test_set: Dataset,
+    val_set: Dataset,
+    rating_threshold=1.0,
+    exclude_unknowns=True,
 ):
-    """Chấm điểm từng user, trả (điểm trung bình, điểm chi tiết theo user)."""
+    """Return average and per-user ranking scores."""
     if not metrics:
         return ([], [])
 
-    # 1. Chuẩn bị ma trận và kiểm tra user/item chưa biết.
     train_matrix = train_set.csr_matrix
     test_matrix = test_set.csr_matrix
     val_matrix = None
@@ -96,13 +91,12 @@ def ranking_eval(
         _check_known_ids(train_set, val_set)
 
     def pos_items(matrix, user_idx):
-        """Lấy item có rating đạt ngưỡng; trả [] nếu tập này không có user."""
+        """Select items whose ratings meet the relevance threshold."""
         if matrix is None or user_idx >= matrix.shape[0]:
             return []
         row = matrix.getrow(user_idx)
         return row.indices[row.data >= rating_threshold].tolist()
 
-    # Mỗi metric có một dict: {ID user: điểm của user}.
     user_results = [{} for _ in metrics]
     test_users = set(test_set.uir_tuple[0])
 
@@ -110,39 +104,34 @@ def ranking_eval(
         if exclude_unknowns and user_idx >= train_set.num_users:
             continue
 
-        # 2. Tìm positive trong từng tập; không chấm user thiếu positive ở test.
         test_positive_items = pos_items(test_matrix, user_idx)
         if not test_positive_items:
             continue
         train_positive_items = pos_items(train_matrix, user_idx)
         val_positive_items = pos_items(val_matrix, user_idx)
 
-        # 3. Đánh dấu item: 1 là được chọn, 0 là không được chọn.
-        positive_mask = np.zeros(test_set.num_items, dtype=int)
-        positive_mask[test_positive_items] = 1
+        positive_mask = np.zeros(test_set.num_items, dtype=bool)
+        positive_mask[test_positive_items] = True
 
-        # Negative không bao gồm positive của test, train hoặc validation.
-        negative_mask = np.ones(test_set.num_items, dtype=int)
-        all_positive_items = test_positive_items + train_positive_items + val_positive_items
-        negative_mask[all_positive_items] = 0
+        # A negative candidate cannot be a positive item in any split.
+        negative_mask = ~positive_mask
+        negative_mask[train_positive_items + val_positive_items] = False
 
         if exclude_unknowns:
             positive_mask = positive_mask[:train_set.num_items]
             negative_mask = negative_mask[:train_set.num_items]
 
-        # flatnonzero trả vị trí các số 1, cũng chính là ID item nội bộ.
         positive_items = np.flatnonzero(positive_mask)
         negative_items = np.flatnonzero(negative_mask)
-        candidate_items = np.flatnonzero(positive_mask + negative_mask)
+        candidate_items = np.flatnonzero(positive_mask | negative_mask)
         if len(positive_items) == 0:
-            continue  # Sau khi lọc item chưa biết, có thể không còn positive.
+            continue
 
-        # 4. Xếp hạng ứng viên rồi tính điểm từng metric cho user hiện tại.
         ranked_items, predicted_scores = model.rank(
             user_idx=user_idx,
             item_indices=candidate_items,
         )
-        # predicted_scores giữ thứ tự candidate_items, không theo ranked_items.
+        # Scores follow candidate order so AUC can align them with item IDs.
         for metric_idx, metric in enumerate(metrics):
             score = metric.compute(
                 gt_pos=positive_items,
@@ -153,7 +142,6 @@ def ranking_eval(
             )
             user_results[metric_idx][user_idx] = score
 
-    # 5. Lấy trung bình điểm các user; không có user hợp lệ thì trả NaN.
     if not any(user_results):
         warnings.warn(
             'No users with positive test items; metrics are undefined (NaN).',
@@ -173,16 +161,16 @@ def ranking_eval(
 
 
 class BaseMethod:
-    """Chuẩn bị dữ liệu và đánh giá model trên tập kiểm tra, tập xác thực."""
+    """Build datasets and evaluate a model on test and validation splits."""
 
     def __init__(
         self,
-        data=None,  # Dữ liệu tương tác đầu vào để chia và đánh giá.
-        fmt='UIR',  # Định dạng tương tác: UIR hoặc UIRT (có timestamp).
-        rating_threshold=1.0,  # Rating từ ngưỡng này trở lên được xem là positive.
-        seed=None,  # Seed để tái lập thao tác ngẫu nhiên với cùng dữ liệu.
-        exclude_unknowns=True,  # Bật để loại user/item chưa có trong train khi tạo dữ liệu đánh giá.
-        **kwargs,  # Tùy chọn bổ sung: ánh xạ ID global_uid_map, global_iid_map.
+        data=None,
+        fmt='UIR',
+        rating_threshold=1.0,
+        seed=None,
+        exclude_unknowns=True,
+        **kwargs,
     ):
         self.data = data
         self.fmt = fmt
@@ -253,13 +241,13 @@ class BaseMethod:
         return timestamp
 
     def _reset(self):
-        """Đặt lại bộ sinh số ngẫu nhiên và trạng thái tập kiểm tra."""
+        """Reset the random generator and test dataset."""
         self.rng = get_rng(self.seed)
         self.test_set = self.test_set.reset()
 
     @staticmethod
     def organize_metrics(metrics):
-        """Kiểm tra loại metric, mở rộng nhiều giá trị K và sắp theo tên."""
+        """Validate metrics, expand cutoff lists, and sort by name."""
         if not isinstance(metrics, list):
             raise ValueError('Metrics must be a list')
         organized = []
@@ -272,42 +260,28 @@ class BaseMethod:
                 organized.append(metric)
         return sorted(organized, key=lambda metric: metric.name)
 
+    def _build_dataset(self, data, **kwargs):
+        return Dataset.build(data=data, fmt=self.fmt, seed=self.seed, **kwargs)
+
     def _build_evaluation_dataset(self, data, uid_map, iid_map):
-        return Dataset.build(
-            data=data, fmt=self.fmt, global_uid_map=uid_map.copy(),
-            global_iid_map=iid_map.copy(), seed=self.seed,
+        return self._build_dataset(
+            data, global_uid_map=uid_map.copy(), global_iid_map=iid_map.copy(),
             exclude_unknowns=self.exclude_unknowns,
         )
 
-    def build_datasets(
-        self,
-        train_data,  # Các tương tác train chưa chuyển thành Dataset.
-        test_data,  # Các tương tác test chưa chuyển thành Dataset.
-        val_data=None,  # Các tương tác validation; None nếu không sử dụng.
-    ):
-        if train_data is None or len(train_data) == 0:
-            raise ValueError('train_data is required but None or empty!')
-        if test_data is None or len(test_data) == 0:
-            raise ValueError('test_data is required but None or empty!')
-        # So sánh ID gốc trước khi tạo Dataset hoặc lọc unknown.
+    @staticmethod
+    def _check_split_overlap(train_data, test_data, val_data):
         split_pairs = {}
         for name, rows in (('train', train_data), ('test', test_data), ('validation', val_data)):
             if rows is None:
                 continue
-            pairs = {(row[0], row[1]) for row in rows}
+            pairs = {(row[0], row[1]) for row in rows if len(row) >= 2}
             for other_name, other_pairs in split_pairs.items():
                 if pairs & other_pairs:
                     raise ValueError(f'{name} and {other_name} contain overlapping user-item pairs')
             split_pairs[name] = pairs
-        # Tạo bằng ánh xạ mới; nếu có lỗi, các Dataset cũ vẫn nguyên vẹn.
-        uid_map, iid_map = OrderedDict(), OrderedDict()
-        train_set = Dataset.build(
-            data=train_data, fmt=self.fmt, global_uid_map=uid_map,
-            global_iid_map=iid_map, seed=self.seed, exclude_unknowns=False,
-        )
-        # Build the complete evaluation namespace separately from train_set.
-        # Copies given to each Dataset keep their internal IDs consistent while
-        # preventing unknown evaluation IDs from mutating the training maps.
+
+    def _build_eval_maps(self, train_set, test_data, val_data):
         evaluation_uid_map = train_set.uid_map.copy()
         evaluation_iid_map = train_set.iid_map.copy()
         if not self.exclude_unknowns:
@@ -319,28 +293,38 @@ class BaseMethod:
                         continue  # Dataset.build() reports the malformed row.
                     evaluation_uid_map.setdefault(row[0], len(evaluation_uid_map))
                     evaluation_iid_map.setdefault(row[1], len(evaluation_iid_map))
-        test_set = self._build_evaluation_dataset(test_data, evaluation_uid_map, evaluation_iid_map)
+        return evaluation_uid_map, evaluation_iid_map
+
+    def build_datasets(self, train_data, test_data, val_data=None):
+        if train_data is None or len(train_data) == 0:
+            raise ValueError('train_data is required but None or empty!')
+        if test_data is None or len(test_data) == 0:
+            raise ValueError('test_data is required but None or empty!')
+        self._check_split_overlap(train_data, test_data, val_data)
+        train_set = self._build_dataset(train_data)
+        uid_map, iid_map = self._build_eval_maps(train_set, test_data, val_data)
+        test_set = self._build_evaluation_dataset(test_data, uid_map, iid_map)
         val_set = None
         if val_data is not None and len(val_data) > 0:
-            val_set = self._build_evaluation_dataset(val_data, evaluation_uid_map, evaluation_iid_map)
-        # Chỉ thay trạng thái sau khi tất cả các tập được tạo thành công.
-        self.global_uid_map = evaluation_uid_map.copy()
-        self.global_iid_map = evaluation_iid_map.copy()
+            val_set = self._build_evaluation_dataset(val_data, uid_map, iid_map)
+        # Publish the splits only after all datasets have been built.
+        self.global_uid_map = uid_map
+        self.global_iid_map = iid_map
         self.train_set, self.test_set, self.val_set = train_set, test_set, val_set
         return self
 
     @staticmethod
     def eval(
-        model,  # Model dùng để huấn luyện hoặc lấy thứ hạng/điểm dự đoán.
-        train_set,  # Dataset train dùng để model học và xác định item đã biết.
-        test_set,  # Dataset cần chấm điểm trong lần đánh giá này.
-        val_set,  # Dataset validation; None nếu không sử dụng.
-        rating_threshold,  # Rating từ ngưỡng này trở lên được xem là positive.
-        exclude_unknowns,  # Bật để giới hạn ứng viên trong các item đã có ở train.
-        ranking_metrics,  # Danh sách ranking metric đã được chuẩn hóa và sắp xếp.
+        model,
+        train_set,
+        test_set,
+        val_set,
+        rating_threshold,
+        exclude_unknowns,
+        ranking_metrics,
         rating_metrics=(),
     ):
-        """Tính các metric và đóng gói kết quả của một model."""
+        """Score a fitted model on one split."""
         metric_avg_results = OrderedDict()
         metric_user_results = OrderedDict()
         averages, users = rating_eval(model, rating_metrics, train_set, test_set, exclude_unknowns)
@@ -356,13 +340,8 @@ class BaseMethod:
             metric_user_results[metric.name] = per_user
         return Result(model.name, metric_avg_results, metric_user_results)
 
-    def evaluate(
-        self,
-        model,  # Model dùng để huấn luyện hoặc lấy thứ hạng/điểm dự đoán.
-        metrics,  # Danh sách metric cần tính cho model.
-        show_validation=True,  # Có tính và trả thêm điểm validation hay không.
-    ):
-        """Huấn luyện model và đánh giá trên các tập dữ liệu đã chuẩn bị."""
+    def evaluate(self, model, metrics, show_validation=True):
+        """Fit a model and evaluate it on the prepared datasets."""
         if self.train_set is None:
             raise ValueError('train_set is required but None!')
         if self.test_set is None:
@@ -395,15 +374,15 @@ class BaseMethod:
     @classmethod
     def from_splits(
         cls,
-        train_data,  # Các tương tác train chưa chuyển thành Dataset.
-        test_data,  # Các tương tác test chưa chuyển thành Dataset.
-        val_data=None,  # Các tương tác validation; None nếu không sử dụng.
-        fmt='UIR',  # Định dạng tương tác: UIR hoặc UIRT (có timestamp).
-        rating_threshold=1.0,  # Rating từ ngưỡng này trở lên được xem là positive.
-        exclude_unknowns=False,  # Bật để loại user/item chưa có trong train khi tạo dữ liệu đánh giá.
-        seed=None,  # Seed để tái lập thao tác ngẫu nhiên với cùng dữ liệu.
-        **kwargs,  # Tùy chọn bổ sung: ánh xạ ID global_uid_map, global_iid_map.
+        train_data,
+        test_data,
+        val_data=None,
+        fmt='UIR',
+        rating_threshold=1.0,
+        exclude_unknowns=False,
+        seed=None,
+        **kwargs,
     ):
-        """Tạo phương pháp đánh giá từ dữ liệu đã chia sẵn."""
+        """Build an evaluation from pre-split interaction rows."""
         method = cls(fmt=fmt, rating_threshold=rating_threshold, exclude_unknowns=exclude_unknowns, seed=seed, **kwargs)
         return method.build_datasets(train_data=train_data, test_data=test_data, val_data=val_data)

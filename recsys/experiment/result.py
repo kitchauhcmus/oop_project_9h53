@@ -2,11 +2,11 @@ import numpy as np
 NUM_FMT = '{:.4f}'
 
 def _table_format(
-    data,  # Các hàng dữ liệu cần trình bày thành bảng.
-    headers=None,  # Tên các cột của bảng; None nếu không có tiêu đề.
-    index=None,  # Nhãn từng hàng (tên model); None nếu không có.
-    extra_spaces=0,  # Số khoảng trắng bổ sung vào độ rộng mỗi cột.
-    h_bars=None,  # Vị trí các hàng cần thêm đường kẻ ngang phía trước.
+    data,
+    headers=None,
+    index=None,
+    extra_spaces=0,
+    h_bars=None,  # Row indices that start with a horizontal rule.
 ):
     if headers is not None:
         data.insert(0, headers)
@@ -26,13 +26,13 @@ def _table_format(
     return output
 
 class Result:
-    """Lưu điểm trung bình và điểm theo người dùng của một model."""
+    """Store aggregate scores, per-user scores, and timings for one model."""
 
     def __init__(
         self,
-        model_name,  # Tên model gắn với kết quả đánh giá.
-        metric_avg_results,  # Điểm trung bình của từng metric cùng thời gian chạy.
-        metric_user_results,  # Điểm từng metric theo user để kiểm tra chi tiết.
+        model_name,
+        metric_avg_results,
+        metric_user_results,
     ):
         self.model_name = model_name
         self.metric_avg_results = metric_avg_results
@@ -45,10 +45,10 @@ class Result:
 
 
 class ExperimentResult(list):
-    """Lưu và trình bày kết quả của nhiều model."""
+    """Collect and display results for multiple models."""
 
     def to_records(self):
-        """Xuất số đầy đủ độ chính xác; điểm không xác định dùng JSON null."""
+        """Export full-precision scores and use None for undefined values."""
         def scores(values):
             return {name: float(value) if value is not None and np.isfinite(value)
                     else None for name, value in values.items()}

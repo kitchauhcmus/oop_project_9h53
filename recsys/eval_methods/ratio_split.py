@@ -3,17 +3,17 @@ from ..utils import safe_indexing
 
 
 class RatioSplit(BaseMethod):
-    """Chia ngẫu nhiên tương tác theo tỷ lệ train, validation và test."""
+    """Split interactions randomly using fractions or absolute counts."""
 
     def __init__(
         self,
-        data,  # Dữ liệu tương tác đầu vào để chia và đánh giá.
-        test_size=0.2,  # Tỷ lệ test nếu < 1; từ 1 trở lên là số tương tác.
-        val_size=0.0,  # Tỷ lệ validation nếu < 1; từ 1 trở lên là số tương tác.
-        rating_threshold=1.0,  # Rating từ ngưỡng này trở lên được xem là positive.
-        seed=None,  # Seed để tái lập thao tác ngẫu nhiên với cùng dữ liệu.
-        exclude_unknowns=True,  # Bật để loại user/item chưa có trong train khi tạo dữ liệu đánh giá.
-        **kwargs,  # Tùy chọn cho BaseMethod; data_size nếu có phải bằng len(data).
+        data,
+        test_size=0.2,
+        val_size=0.0,
+        rating_threshold=1.0,
+        seed=None,
+        exclude_unknowns=True,
+        **kwargs,
     ):
         if data is None:
             raise ValueError('data must be a non-empty sized collection')
