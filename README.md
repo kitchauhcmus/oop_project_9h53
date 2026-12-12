@@ -24,7 +24,7 @@ A recommendation-system project for the HCMUS CS10003 Object-Oriented Programmin
 | Compare the repository with Cornac | [Benchmark guide](benchmark/README.md) |
 | Serve a saved model over HTTP | [Serving guide](recsys/serving/README.md) |
 | Add a dataset, metric, or model | [Extension guides](recsys/docs/README.md) |
-| Read experiment, speedup, and progress docs | [Experiments & Eval Methods](recsys/docs/experiments-and-eval-methods.md), [Runtime Acceleration](recsys/docs/runtime-acceleration.md), [Project Progress](recsys/docs/project_progress.md) |
+| Read experiment and evaluation guide | [Experiments & Eval Methods](recsys/docs/experiments-and-eval-methods.md) |
 | Run unit and integration tests | [Test guide](tests/README.md) |
 | Read the submitted report and slides | [Report](submission/report.pdf), [slides](submission/slide.pdf) |
 
@@ -57,7 +57,7 @@ oop_project_9h53/
 ├── recsys/
 │   ├── data/                   # Streaming Reader (UIR/UIRT/UBI/UBIT/UBITJson/USIT/SIT), Dataset, BasketDataset, SequentialDataset
 │   ├── datasets/               # MovieLens, Netflix Prize, and Ta Feng Grocery loaders
-│   ├── docs/                   # Extension guides, experiment reports, acceleration notes, progress trackers
+│   ├── docs/                   # Extension guides and experiment/evaluation reference
 │   ├── eval_methods/           # BaseMethod, RatioSplit, TimestampSplit, NextBasketEvaluation, WithinBasketEvaluation, NextItemEvaluation
 │   ├── experiment/             # Experiment runner and result tables/exports
 │   ├── metrics/                # Ranking (AUC, NDCG, Recall, Precision) and Rating (MAE, MSE, RMSE)
@@ -115,6 +115,17 @@ python -m examples.tafeng_ubitjson_experiment
 # Ta Feng Grocery — Within-Basket cart completion (BasketItemKNN + baselines)
 python -m examples.within_basket_experiment
 ```
+
+### Multi-Paradigm Experiment Highlights
+
+| Experiment | Dataset | Evaluation Method | Best Model | Key Test Metrics |
+| :--- | :--- | :--- | :--- | :--- |
+| Temporal Rating & Ranking | MovieLens 100K (`UIRT`) | `TimestampSplit` | `MatrixFactorization` / `BPR` | MF `RMSE=1.0187`, `Recall@10=0.1179`; BPR `AUC=0.7936`, `NDCG@10=0.1245` |
+| Next-Item | MovieLens 100K (`UIRT`) | `NextItemEvaluation` | **`FPMC`** | `AUC=0.8678`, `NDCG@10=0.0370`, `Recall@10=0.0798` *(vs. BPR `0.0436`)* |
+| Next-Basket | Ta Feng (`UBITJson`, 817K rows) | `NextBasketEvaluation` | **`UPCF`** | `AUC=0.8643`, `NDCG@10=0.1021`, `Precision@10=0.0543`, `Recall@10=0.1148` *(0.43s train)* |
+| Within-Basket | Ta Feng (`UBITJson`, 817K rows) | `WithinBasketEvaluation` | **`BasketItemKNN`** / **`UPCF`** | BasketItemKNN `AUC=0.8644` *(14.97s test)*; UPCF `Recall@10=0.0888` |
+
+See [Experiments & Evaluation Methods](recsys/docs/experiments-and-eval-methods.md) for full per-model tables and analysis.
 
 ### Main MovieLens 100K workflow (`main.py`)
 
@@ -227,5 +238,4 @@ The documentation under `recsys/docs/` includes:
 - [Add a dataset: Netflix Prize](recsys/docs/add-dataset.md), reusing `Reader` and `Dataset.build()`.
 - [Add a metric: Precision@K](recsys/docs/add-metric.md), extending `RankingMetric`.
 - [Add a model: GlobalAvg](recsys/docs/add-model.md), extending `BaseRecommender`.
-- [Experiments & Evaluation Methods](recsys/docs/experiments-and-eval-methods.md) and [Runtime Acceleration](recsys/docs/runtime-acceleration.md).
-- [Project Progress Tracker](recsys/docs/project_progress.md).
+- [Experiments & Evaluation Methods](recsys/docs/experiments-and-eval-methods.md).

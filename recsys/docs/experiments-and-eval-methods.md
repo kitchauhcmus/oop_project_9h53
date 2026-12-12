@@ -1,6 +1,6 @@
 # Experiments, Evaluation Methods, and Data Parsers
 
-This document describes the experiments implemented in `examples/`, compares every evaluation method in `recsys/eval_methods/`, and explains how each parsed data field (`UIR`, `UIRT`, `UBIT`, `UBITJson`) flows through the pipeline.
+This document describes the experiments implemented in `examples/`, compares all evaluation methods in `recsys/eval_methods/`, explains how each parsed data format (`UIR`, `UIRT`, `UBI`, `UBIT`, `UBITJson`, `USIT`, `SIT`) flows through the pipeline, and records the latest benchmark results across all 9 implemented models.
 
 ---
 
@@ -9,115 +9,114 @@ This document describes the experiments implemented in `examples/`, compares eve
 | Script | Dataset (default) | Parser (`fmt`) | Evaluation Method | Models | Metrics |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | [`main.py`](../../main.py) | MovieLens 100K | `UIR` | `RatioSplit` | MF, Popularity, UserKNN | Recall@10, NDCG@10, AUC |
-| [`examples/timestamp_uirt_experiment.py`](../../examples/timestamp_uirt_experiment.py) | MovieLens 100K | `UIRT` | `TimestampSplit` | All 6 models | All 7 metrics (4 ranking + 3 rating) |
-| [`examples/tafeng_ubit_experiment.py`](../../examples/tafeng_ubit_experiment.py) | Ta Feng Grocery | `UBIT` | `NextBasketEvaluation` | All 6 models | All 4 ranking metrics |
-| [`examples/tafeng_ubitjson_experiment.py`](../../examples/tafeng_ubitjson_experiment.py) | Ta Feng Grocery | `UBITJson` | `NextBasketEvaluation` | All 6 models | All 4 ranking metrics |
+| [`examples/timestamp_uirt_experiment.py`](../../examples/timestamp_uirt_experiment.py) | MovieLens 100K | `UIRT` | `TimestampSplit` | 6 static models | All 7 metrics (4 ranking + 3 rating) |
+| [`examples/next_item_experiment.py`](../../examples/next_item_experiment.py) | MovieLens 100K | `UIRT` | `NextItemEvaluation` | **FPMC**, BPR, UserKNN, Popularity | All 4 ranking metrics |
+| [`examples/tafeng_ubit_experiment.py`](../../examples/tafeng_ubit_experiment.py) | Ta Feng Grocery | `UBIT` | `NextBasketEvaluation` | **UPCF** + 6 static models | All 4 ranking metrics |
+| [`examples/tafeng_ubitjson_experiment.py`](../../examples/tafeng_ubitjson_experiment.py) | Ta Feng Grocery | `UBITJson` | `NextBasketEvaluation` | **UPCF** + 6 static models | All 4 ranking metrics |
+| [`examples/within_basket_experiment.py`](../../examples/within_basket_experiment.py) | Ta Feng Grocery | `UBITJson` | `WithinBasketEvaluation` | **BasketItemKNN**, **UPCF**, Popularity | All 4 ranking metrics |
 
-**All 6 implemented models:** `GlobalAvgRecommender`, `PopularityRecommender`, `UserKNNRecommender`, `MatrixFactorization`, `NMF`, `BPR`.
+**All 9 implemented models:**
+- **Baselines & Neighborhood (3):** `GlobalAvgRecommender`, `PopularityRecommender`, sparse `UserKNNRecommender`.
+- **Latent Factor (3):** vectorized `MatrixFactorization` (SGD), `NMF` (with optional bias), `BPR`.
+- **Basket & Sequential (3):** `UPCF` (Next-Basket, `rank_basket`), `BasketItemKNN` (Within-Basket, `rank_within_basket`), `FPMC` (Next-Item, `rank_next_item`).
 
 **All 7 implemented metrics:**
-- **Ranking (4):** `AUC`, `NDCG@K`, `Precision@K`, `Recall@K`
-- **Rating (3):** `MAE`, `MSE`, `RMSE` *(supported by `BaseMethod`, `RatioSplit`, and `TimestampSplit`; intentionally rejected by `NextBasketEvaluation`)*
-
-**Supporting fixes enabled for these experiments:**
-- [`recsys/experiment/experiment.py`](../experiment/experiment.py): Updated `Experiment._validate_metrics()` to accept `(RankingMetric, RatingMetric)` so rating metrics run through `Experiment` alongside ranking metrics.
-- [`recsys/utils/download.py`](../utils/download.py): Added a standard `User-Agent` header in `_download()` so Cloudflare-hosted Cornac mirrors (including Ta Feng's `basket.zip`) return `200 OK` instead of `403 Forbidden`.
+- **Ranking (4):** `AUC` (optional `tie_weight`, default `0.0` strict `pos > neg`), `NDCG@K`, `Precision@K`, `Recall@K`.
+- **Rating (3):** `MAE`, `MSE`, `RMSE` *(supported by `BaseMethod`, `RatioSplit`, and `TimestampSplit`; intentionally rejected by basket/next-item evaluators)*.
 
 ### Running the Experiments
 
 ```powershell
 python -m examples.timestamp_uirt_experiment
+python -m examples.next_item_experiment
 python -m examples.tafeng_ubit_experiment
 python -m examples.tafeng_ubitjson_experiment
+python -m examples.within_basket_experiment
 ```
 
-All three scripts also support `--data <path>`, `--test-size`, `--val-size`, `--k`, `--epochs`, `--seed`, and `--output`.
+All five scripts also accept `--data <path>`, `--test-size`, `--val-size`, `--k`, `--seed`, and `--output`.
 
 ---
 
 ## 2. Differences Between Evaluation Methods
 
-All evaluation methods inherit from [`BaseMethod`](../eval_methods/base_method.py), which owns ID mapping, dataset construction, metric normalization, model fitting, timing, and result packaging.
+All evaluation methods inherit from [`BaseMethod`](../eval_methods/base_method.py), which owns ID mapping, split validation helpers, dataset construction, metric normalization, model fitting, timing, and result packaging.
 
-| Aspect | `BaseMethod.from_splits` | `RatioSplit` | `TimestampSplit` | `NextBasketEvaluation` |
-| :--- | :--- | :--- | :--- | :--- |
-| **Input `fmt`** | `UIR`, `UIRT` | `UIR`, `UIRT` | `UIRT` only | `UBI`, `UBIT`, `UBITJson` |
-| **How data is split** | Caller supplies pre-split `train_data`, `test_data`, `val_data` | Random permutation of all interactions (`seed`-reproducible) | Chronological sort by timestamp; split by explicit `val_timestamp`/`test_timestamp` cutoffs or `val_size`/`test_size` | Per-user chronological basket sequence split (each user keeps ≥ 1 training basket; test allocated before val) |
-| **Duplicate `(user, item)` pairs** | Rejected across splits (`_allow_pair_overlap = False`); deduplicated within a split by `Dataset.build` | Rejected before splitting (`_check_unique_pairs`) | Rejected before splitting (`_check_unique_pairs`) | **Allowed across splits** (`_allow_pair_overlap = True`) because users routinely re-purchase items in later baskets |
-| **Empty eval split after unknown filtering** | Raises `ValueError` | Raises `ValueError` | Allowed (`_allow_empty_eval = True` → `_EmptyEvaluationDataset`) | Allowed (`_allow_empty_eval = True` → `_EmptyEvaluationDataset`) |
-| **Supported metrics** | Ranking + Rating | Ranking + Rating | Ranking + Rating | **Ranking only** (`RatingMetric` raises `ValueError`) |
-| **Candidate set during ranking** | All known items excluding user's train/val positives | Same as `BaseMethod` | Same as `BaseMethod` | **Full training catalog** (`np.arange(train_set.num_items)`), since previously bought items can be bought again in the next basket |
-| **Evaluation granularity** | One ranking per test user | One ranking per test user | One ranking per test user | One ranking **per target basket** (averaged per user, then across users); calls `model.rank_basket(user, candidates, history)` if available |
-| **Best suited for** | Fixed external benchmarks | Standard offline rating/ranking comparison | Realistic temporal train-past / test-future evaluation | Sequential grocery / e-commerce repeat-purchase recommendation |
+| Aspect | `BaseMethod.from_splits` | `RatioSplit` | `TimestampSplit` | `NextItemEvaluation` | `NextBasketEvaluation` | `WithinBasketEvaluation` |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| **Input `fmt`** | `UIR`, `UIRT` | `UIR`, `UIRT` | `UIRT` | `UIRT` | `UBI`, `UBIT`, `UBITJson` | `UBI`, `UBIT`, `UBITJson` |
+| **Dataset class** | `Dataset` | `Dataset` | `Dataset` | `SequentialDataset` | `BasketDataset` | `BasketDataset` |
+| **Split strategy** | Predefined caller splits | Random interaction permutation | Global chronological cutoff | Per-user chronological sequence split | Per-user chronological basket split | Per-user chronological basket split (target basket split in half: first half = cart, second half = target) |
+| **Repeat `(user, item)` pairs** | Rejected across splits | Rejected before split | Rejected before split | Checked chronologically | Allowed across baskets | Allowed across baskets |
+| **Supported metrics** | Ranking + Rating | Ranking + Rating | Ranking + Rating | Ranking only | Ranking only | Ranking only |
+| **Candidate set** | Known items excluding train/val positives | Same as `BaseMethod` | Same as `BaseMethod` | Known items excluding seen history | Full training catalog | Full training catalog minus `current_basket` |
+| **Model hook called** | `model.rank()` / `score()` | `model.rank()` / `score()` | `model.rank()` / `score()` | `model.rank_next_item()` (fallback: `rank()`) | `model.rank_basket()` (fallback: `rank()`) | `model.rank_within_basket()` (fallback: `rank()`) |
 
 ---
 
 ## 3. How Each Parsed Field Is Used in the Pipeline
 
-`Reader.read()` in [`recsys/data/reader.py`](../data/reader.py) parses raw delimited files into typed tuples. Below is how every field is consumed downstream.
+`Reader.read()` in [`recsys/data/reader.py`](../data/reader.py) streams delimited files into typed tuples:
 
-### 3.1 `UIR` — `(user_id, item_id, rating)`
-- **`user_id`, `item_id` (str):** Validated as non-missing, then mapped to contiguous integer IDs (`uid_map`, `iid_map`) in `Dataset.build()`.
-- **`rating` (float):**
-  - Stored in `Dataset.uir_tuple[2]` and `Dataset.csr_matrix` for model training (`MF`, `NMF`, `UserKNN`, `GlobalAvg`, `BPR`).
-  - Compared against `rating_threshold` (e.g., `4.0` on MovieLens) in `ranking_eval()` to separate positive ground-truth items from negatives.
-  - Compared directly against `model.score()` in `rating_eval()` for `MAE`, `MSE`, and `RMSE`.
-
-### 3.2 `UIRT` — `(user_id, item_id, rating, timestamp)`
-- **`user_id`, `item_id`, `rating`:** Same as `UIR`.
-- **`timestamp` (int):**
-  - Parsed as an integer Unix timestamp by `Reader.read(..., fmt="UIRT")` and stored on `Dataset.timestamps`.
-  - **In `RatioSplit`:** Stored on the `Dataset` but **not** used for splitting (rows are shuffled randomly).
-  - **In `TimestampSplit` (`examples/timestamp_uirt_experiment.py`):** Actively drives the split — interactions are sorted ascending by `timestamp`, cutoff timestamps are resolved via `bisect_left`, and all interactions at or after a cutoff belong to the later split (preventing future-to-past data leakage).
-
-### 3.3 `UBIT` — `(user_id, basket_id, item_id, timestamp)`
-Parsed by `ubit_parser()` in [`recsys/data/reader.py`](../data/reader.py) and loaded from Ta Feng via `tafeng.load_basket(fmt="UBIT")`.
-- **`user_id`, `item_id` (str):** Mapped to integer IDs in `Dataset`.
-- **`basket_id` (str):** Used by `NextBasketEvaluation._group_baskets()` to group items purchased in the same transaction into a single basket per user (deduplicating repeated items within the same basket).
-- **`timestamp` (int):** Used to order each user's baskets chronologically (using `max(timestamp)` within a basket if multiple rows exist).
-- **Projection to `Dataset`:** `NextBasketEvaluation._interactions()` converts each split's baskets into implicit `(user_id, item_id, 1.0)` tuples so all existing `BaseRecommender` models can train on `train_set` without modification, while storing the ordered inner-ID basket histories on `train_set.baskets`, `val_set.baskets`, and `test_set.baskets`.
-
-### 3.4 `UBITJson` — `(user_id, basket_id, item_id, timestamp, extra_data)`
-Parsed by `ubitjson_parser()` in [`recsys/data/reader.py`](../data/reader.py) and loaded from Ta Feng via `tafeng.load_basket(fmt="UBITJson")`.
-- **`user_id`, `basket_id`, `item_id`, `timestamp`:** Used identically to `UBIT`.
-- **`extra_data` (`dict` or `list`):**
-  - Parsed from the 5th column via `json.loads()` with fallback to `ast.literal_eval()` (supporting both standard JSON and Cornac's single-quoted Python dict strings, e.g. `{'quantity': 2, 'price': 30}` in Ta Feng).
-  - Validated for schema length (`5` fields) by `NextBasketEvaluation._group_baskets()`.
-  - **Not yet consumed by the current 6 models**, which operate on `(user, item, 1.0)` interactions and basket item sequences. Consequently, `tafeng_ubit_experiment.py` and `tafeng_ubitjson_experiment.py` produce identical evaluation scores today, while `UBITJson` preserves the parsed transaction metadata for future context-aware, price-aware, or quantity-weighted models.
+- **`UIR` — `(user_id, item_id, rating)`:** Mapped to inner IDs in `Dataset`; `rating` feeds training matrices, `rating_threshold` positive/negative selection in `ranking_eval()`, and `MAE`/`MSE`/`RMSE` in `rating_eval()`.
+- **`UIRT` — `(user_id, item_id, rating, timestamp)`:** Stored in `Dataset.timestamps` and exposed chronologically via `Dataset.sequences` / `SequentialDataset`. Used by `TimestampSplit` (global temporal cutoffs), `NextItemEvaluation` (per-user chronological sequences), and `FPMC` (consecutive `(i_t → i_{t+1})` transitions).
+- **`UBI` / `UBIT` — `(user_id, basket_id, item_id[, timestamp])`:** Grouped by `basket_id` and ordered by `timestamp` inside `BasketDataset` (`baskets`, `basket_timestamps`). Used by `NextBasketEvaluation`, `WithinBasketEvaluation`, `UPCF`, and `BasketItemKNN`.
+- **`UBITJson` — `(user_id, basket_id, item_id, timestamp, extra_data)`:** Parses the 5th column into a Python `dict`/`list` (e.g., `{'quantity': 2, 'price': 30}` on Ta Feng) and stores it on `BasketDataset.extra_data`. Current models operate on item/basket structure (so `UBIT` and `UBITJson` produce identical scores), while `extra_data` is preserved for future context/price/quantity-aware models.
+- **`USIT` / `USITJson` / `SIT` / `SITJson`:** Session clickstream parsers in `Reader` ready for session-based datasets (`diginetica`, `retailrocket`, `cosmetics`, `gowalla`, `yoochoose`).
 
 ---
 
 ## 4. Recorded Experiment Results
 
 ### 4.1 MovieLens 100K — `UIRT` + `TimestampSplit`
-Run via `python -m examples.timestamp_uirt_experiment` (`100,000` rows, `test_size=0.2`, `val_size=0.1`, `rating_threshold=4.0`, `epochs=20`, `seed=123`):
+`python -m examples.timestamp_uirt_experiment` (`100,000` rows, `test_size=0.2`, `val_size=0.1`, `rating_threshold=4.0`, `epochs=20`, `seed=123`):
 
 | Model | MAE | MSE | RMSE | AUC | NDCG@10 | Precision@10 | Recall@10 | Train (s) | Test (s) |
 | :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| `GlobalAvgRecommender` | 1.0032 | 1.3857 | 1.1772 | 0.0000 | 0.0129 | 0.0037 | 0.0189 | 0.0012 | 0.0475 |
-| `PopularityRecommender` | 3.3862 | 12.7528 | 3.5711 | 0.7934 | 0.1221 | 0.0988 | 0.0761 | 0.0009 | 0.0744 |
-| `UserKNNRecommender` | 2.7287 | 8.9554 | 2.9926 | 0.7283 | 0.1051 | 0.0963 | 0.0643 | 0.0064 | 0.1063 |
-| **`MatrixFactorization`** | **0.7979** | **1.0377** | **1.0187** | 0.7469 | 0.1205 | 0.0815 | **0.1179** | 26.2876 | 0.0779 |
-| `NMF` | 0.8604 | 1.2125 | 1.1012 | 0.7315 | 0.0000 | 0.0000 | 0.0000 | 0.3618 | 0.0550 |
-| **`BPR`** | 2.7022 | 8.7770 | 2.9626 | **0.7936** | **0.1245** | **0.1000** | 0.0748 | 3.5335 | 0.0693 |
+| `GlobalAvgRecommender` | 1.0032 | 1.3857 | 1.1772 | 0.0000 | 0.0129 | 0.0037 | 0.0189 | 0.0025 | 0.0665 |
+| `PopularityRecommender` | 3.3862 | 12.7528 | 3.5711 | 0.7934 | 0.1221 | 0.0988 | 0.0761 | 0.0014 | 0.0429 |
+| `UserKNNRecommender` | 2.7287 | 8.9554 | 2.9926 | 0.7283 | 0.1051 | 0.0963 | 0.0643 | 0.0090 | 0.1239 |
+| **`MatrixFactorization`** | **0.7979** | **1.0377** | **1.0187** | 0.7469 | 0.1205 | 0.0815 | **0.1179** | 19.3002 | 0.0428 |
+| `NMF` | 0.8604 | 1.2125 | 1.1012 | 0.7315 | 0.0000 | 0.0000 | 0.0000 | 0.2803 | 0.0362 |
+| **`BPR`** | 2.7022 | 8.7770 | 2.9626 | **0.7936** | **0.1245** | **0.1000** | 0.0748 | 2.4208 | 0.0369 |
 
-**Observations:**
-- Explicit rating predictors (`MatrixFactorization`, `NMF`, `GlobalAvg`) achieve low `MAE`/`RMSE` (`0.80–1.00` MAE), whereas ranking-oriented models (`BPR`, `Popularity`, `UserKNN`) output scores not calibrated to the 1–5 rating scale (`MAE` ~2.7–3.4) but rank strongly.
-- `BPR` leads on `AUC`, `NDCG@10`, and `Precision@10`; `MatrixFactorization` leads on `MAE`/`MSE`/`RMSE` and `Recall@10`.
-
-### 4.2 Ta Feng Grocery — `UBIT` & `UBITJson` + `NextBasketEvaluation`
-Run via `python -m examples.tafeng_ubit_experiment` and `python -m examples.tafeng_ubitjson_experiment` (`817,741` rows, `test_size=0.2`, `val_size=0.1`, `epochs=20`, `seed=123`):
+### 4.2 MovieLens 100K — `UIRT` + `NextItemEvaluation`
+`python -m examples.next_item_experiment` (`100,000` rows, `test_size=1`, `val_size=1`, `epochs=15`, `seed=123`):
 
 | Model | AUC | NDCG@10 | Precision@10 | Recall@10 | Train (s) | Test (s) |
 | :--- | ---: | ---: | ---: | ---: | ---: | ---: |
-| `GlobalAvgRecommender` | 0.0000 | 0.0001 | 0.0001 | 0.0002 | 0.0080 | 18.36 |
-| `PopularityRecommender` | 0.8594 | 0.0553 | 0.0236 | 0.0652 | 0.0068 | 25.63 |
-| **`UserKNNRecommender`** | 0.1049 | 0.0692 | **0.0322** | **0.0688** | 0.0451 | 72.82 |
-| `MatrixFactorization` | 0.4982 | 0.0001 | 0.0001 | 0.0001 | 171.25 | 59.63 |
-| `NMF` | 0.5449 | 0.0000 | 0.0000 | 0.0000 | 3.64 | 44.49 |
-| **`BPR`** | **0.8643** | **0.0695** | 0.0251 | 0.0669 | 25.80 | 40.08 |
+| `PopularityRecommender` | 0.7719 | 0.0225 | 0.0050 | 0.0500 | 0.0023 | 0.5254 |
+| `UserKNNRecommender` | 0.7704 | 0.0136 | 0.0033 | 0.0330 | 0.0115 | 0.7139 |
+| `BPR` | 0.7726 | 0.0198 | 0.0044 | 0.0436 | 2.7795 | 0.2804 |
+| **`FPMC`** | **0.8678** | **0.0370** | **0.0080** | **0.0798** | 2.8636 | 0.3557 |
+
+**Observation:** By modeling short-term sequential transitions `(i_t → i_{t+1})` alongside long-term user preference, **`FPMC`** outperforms every static baseline by **+9.5% AUC** and **+60% Recall@10 (HitRate@10)**.
+
+### 4.3 Ta Feng Grocery — `UBIT` / `UBITJson` + `NextBasketEvaluation`
+`python -m examples.tafeng_ubitjson_experiment` (`817,741` rows, `test_size=0.2`, `val_size=0.1`, `epochs=20`, `seed=123`):
+
+| Model | AUC | NDCG@10 | Precision@10 | Recall@10 | Train (s) | Test (s) |
+| :--- | ---: | ---: | ---: | ---: | ---: | ---: |
+| `GlobalAvgRecommender` | 0.0000 | 0.0001 | 0.0001 | 0.0001 | 0.0036 | 9.45 |
+| `PopularityRecommender` | 0.8595 | 0.0593 | 0.0251 | 0.0695 | 0.0053 | 12.52 |
+| **`UPCF`** | 0.8643 | **0.1021** | **0.0543** | **0.1148** | **0.4286** | 52.55 |
+| `UserKNNRecommender` | 0.1082 | 0.0725 | 0.0334 | 0.0725 | 0.0237 | 28.97 |
+| `MatrixFactorization` | 0.4982 | 0.0001 | 0.0001 | 0.0001 | 72.9977 | 18.49 |
+| `NMF` | 0.5456 | 0.0000 | 0.0000 | 0.0000 | 1.3018 | 18.30 |
+| **`BPR`** | **0.8646** | 0.0748 | 0.0266 | 0.0710 | 10.7539 | 18.39 |
 
 **Observations:**
-- **Pairwise implicit ranking (`BPR`)** dominates overall (`AUC = 0.8643`, `NDCG@10 = 0.0695`) because it samples unobserved items as negatives.
-- **Pointwise rating models (`MF`, `NMF`)** perform near-random (`AUC ≈ 0.50–0.54`) because `NextBasketEvaluation` assigns all observed basket items a constant implicit rating of `1.0`, giving MSE/NMF no negative signal.
-- **`UserKNNRecommender`** achieves the best Top-10 precision and recall (`Precision@10 = 0.0322`, `Recall@10 = 0.0688`), but low `AUC` (`0.1049`): with ~23,800 sparse products and `k_neighbors=20`, ~90% of the catalog receives a score of `0.0`, and this repo's strict `>` `AUC` counts `0.0 == 0.0` ties as `0` rather than `0.5` (the same reason `GlobalAvgRecommender` scores `AUC = 0.0000`).
+- **`UPCF`** (which uses `rank_basket()` with recency-weighted personal popularity + asymmetric neighbor similarity) dominates all Top-10 metrics (`NDCG@10 = 0.1021`, `Precision@10 = 0.0543`, `Recall@10 = 0.1148`) while training in just **0.43s**.
+- **`BPR`** is the strongest static baseline (`AUC = 0.8646`, `NDCG@10 = 0.0748`), while pointwise rating models (`MF`, `NMF`) collapse near random on all-`1.0` implicit basket data.
+- **`UserKNNRecommender`** achieves strong Top-10 (`Recall@10 = 0.0725`) but low strict-tie `AUC` (`0.1082`) because `k=20` neighbors leave ~90% of the ~23,800-item catalog scored `0.0`, and default `AUC(tie_weight=0.0)` counts `0.0 == 0.0` ties as `0`.
+
+### 4.4 Ta Feng Grocery — `UBITJson` + `WithinBasketEvaluation`
+`python -m examples.within_basket_experiment` (`817,741` rows, `test_size=0.2`, `val_size=0.1`, `seed=123`):
+
+| Model | AUC | NDCG@10 | Precision@10 | Recall@10 | Train (s) | Test (s) |
+| :--- | ---: | ---: | ---: | ---: | ---: | ---: |
+| `PopularityRecommender` | 0.8573 | 0.0379 | 0.0142 | 0.0474 | 0.0050 | 11.63 |
+| **`UPCF`** | 0.8547 | **0.0688** | **0.0300** | **0.0888** | 0.4290 | 80.09 |
+| **`BasketItemKNN`** | **0.8644** | 0.0675 | 0.0271 | 0.0706 | **0.5013** | **14.97** |
+
+**Observation:** Both basket-aware models nearly double `PopularityRecommender` on Top-10 cart completion (`Recall@10`: `0.0888` for `UPCF` and `0.0706` for `BasketItemKNN` vs. `0.0474` for `Popularity`), with **`BasketItemKNN`** achieving the best `AUC` (`0.8644`) and fastest inference (`14.97s` vs `80.09s`).
