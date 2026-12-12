@@ -13,6 +13,7 @@ from recsys.models import (
     MatrixFactorization,
     NMF,
     PopularityRecommender,
+    UPCF,
     UserKNNRecommender,
 )
 
@@ -21,6 +22,7 @@ def build_models(seed=123, n_epochs=20):
     return [
         GlobalAvgRecommender(),
         PopularityRecommender(),
+        UPCF(recency=5, popularity_weight=0.5),
         UserKNNRecommender(k_neighbors=20),
         MatrixFactorization(
             k_factors=10,

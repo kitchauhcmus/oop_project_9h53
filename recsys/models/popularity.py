@@ -7,13 +7,26 @@ class PopularityRecommender(BaseRecommender):
     """Mô hình gợi ý theo độ phổ biến"""
     def __init__(self, name: str = "PopularityRecommender", verbose: bool = False):
         super().__init__(name=name, verbose=verbose)
+        self._item_counts: np.ndarray = np.array([], dtype=np.float32)
         self._item_popularity_scores: np.ndarray = np.array([])
 
     def _fit_internal(self, train_set: Any) -> None:
         _, i_indices, _ = self._extract_triplets(train_set)
         counts = np.bincount(i_indices, minlength=train_set.num_items).astype(np.float32)
         max_count = float(np.max(counts)) if len(counts) > 0 else 1.0
+        self._item_counts = counts
         self._item_popularity_scores = counts / max(max_count, 1.0)
+
+    def partial_fit(self, raw_uid: str, raw_iid: str, rating: float = 1.0) -> "PopularityRecommender":
+        self._check_fitted()
+        self._validate_partial_fit_rating(rating)
+        inner_iid = self._to_inner_iid(raw_iid)
+        if len(self._item_counts) != self._train_set.num_items:
+            self._item_counts = self._item_popularity_scores.astype(np.float32, copy=True)
+        self._item_counts[inner_iid] += 1.0
+        max_count = float(np.max(self._item_counts)) if len(self._item_counts) > 0 else 1.0
+        self._item_popularity_scores = self._item_counts / max(max_count, 1.0)
+        return self
 
     def _score_all_items(self, inner_uid: int) -> np.ndarray:
         return self._item_popularity_scores

@@ -1,8 +1,7 @@
 import numpy as np
 import pytest
 
-from recsys.data import Dataset
-from recsys.eval_methods import NextBasketEvaluation
+from recsys.data import BasketDataset, Dataset
 from recsys.exceptions import InvalidParameterError
 from recsys.models import BaseRecommender
 from recsys.models.base_sequential import BaseWithinBasketRecommender
@@ -21,13 +20,13 @@ def test_basket_item_knn_within_basket_ranking_and_exclusion():
         ("u2", "b2", "b", 20),
         ("u3", "b2", "c", 20),
     ]
-    method = NextBasketEvaluation(rows, fmt="UBIT", test_size=1)
-    model = BasketItemKNN().fit(method.train_set)
+    train_set = BasketDataset.build(rows, fmt="UBIT")
+    model = BasketItemKNN().fit(train_set)
     assert isinstance(model, BaseWithinBasketRecommender)
     assert isinstance(model, BaseRecommender)
 
-    a = method.train_set.to_inner_iid("a")
-    b = method.train_set.to_inner_iid("b")
+    a = train_set.to_inner_iid("a")
+    b = train_set.to_inner_iid("b")
     ranked, scores = model.rank_within_basket(None, None, [a])
     assert int(ranked[0]) == b
     assert int(ranked[-1]) == a
@@ -47,8 +46,8 @@ def test_basket_item_knn_empty_basket_falls_back_to_popularity():
         ("u1", "b2", "popular", 20),
         ("u2", "b2", "y", 20),
     ]
-    method = NextBasketEvaluation(rows, fmt="UBIT", test_size=1)
-    model = BasketItemKNN().fit(method.train_set)
+    train_set = BasketDataset.build(rows, fmt="UBIT")
+    model = BasketItemKNN().fit(train_set)
     recs = model.recommend_within_basket([], top_k=2)
     assert recs[0][0] == "popular"
 

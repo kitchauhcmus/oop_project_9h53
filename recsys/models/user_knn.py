@@ -52,3 +52,19 @@ class UserKNNRecommender(BaseRecommender):
         sim_sum = float(np.sum(np.abs(top_k_sims))) + 1e-8
         scores = np.asarray(top_k_sims @ self._R[top_k_users], dtype=np.float32).ravel() / sim_sum
         return scores.astype(np.float32, copy=False)
+
+    def partial_fit(self, raw_uid: str, raw_iid: str, rating: float = 1.0) -> "UserKNNRecommender":
+        self._check_fitted()
+        value = self._validate_partial_fit_rating(rating)
+        u = self._to_inner_uid(raw_uid)
+        i = self._to_inner_iid(raw_iid)
+        R_lil = self._R.tolil()
+        R_lil[u, i] = np.float32(value)
+        self._R = R_lil.tocsr()
+        row = self._R.getrow(u)
+        norm = float(np.sqrt(row.multiply(row).sum()))
+        R_norm_lil = self._R_norm.tolil()
+        R_norm_lil[u] = (row / norm) if norm > 0.0 else row
+        self._R_norm = R_norm_lil.tocsr()
+        self._R_norm_T = self._R_norm.T.tocsr()
+        return self

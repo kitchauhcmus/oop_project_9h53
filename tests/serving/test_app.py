@@ -6,9 +6,17 @@ import numpy as np
 import pytest
 from fastapi.testclient import TestClient
 
-from recsys.data import Dataset
+from recsys.data import BasketDataset, Dataset
 from recsys.exceptions import DataError, InvalidParameterError, ModelNotFittedError, RecommendationError
-from recsys.models import GlobalAvgRecommender, MatrixFactorization, PopularityRecommender, UserKNNRecommender
+from recsys.models import (
+    BasketItemKNN,
+    FPMC,
+    GlobalAvgRecommender,
+    MatrixFactorization,
+    PopularityRecommender,
+    UPCF,
+    UserKNNRecommender,
+)
 
 serving = importlib.import_module("recsys.serving.app")
 
@@ -102,7 +110,7 @@ def test_evaluate_expands_metric_k(client):
 
 
 @pytest.mark.parametrize("metric", [
-    "RMSE()", "Recall", "Recall(k=0)", "1", "Recall().__class__",
+    "UnknownMetric()", "Recall", "Recall(k=0)", "1", "Recall().__class__",
     "__import__('os')", "Recall(k=1+1)", "Recall(**{})", "Recall(k=1, k=2)",
 ])
 def test_reject_invalid_metrics(client, metric):
@@ -330,3 +338,82 @@ def test_other_custom_models(tmp_path, monkeypatch, model_class, kwargs):
         }).status_code == 200
     assert serving.model is None
     assert serving.train_set is None
+
+
+def test_evaluate_supports_precision_and_rating_metrics(client):
+    response = client.post("/evaluate", json={
+        "metrics": ["Precision(k=2)", "MAE()", "MSE()", "RMSE()"],
+        "data": [["u", "b", 5]],
+        "exclude_unknowns": True,
+    })
+    assert response.status_code == 200
+    result = response.json()["result"]
+    assert set(result) == {"Precision@2", "MAE", "MSE", "RMSE"}
+    assert all(score is not None for score in result.values())
+
+
+def test_feedback_updates_live_seen_and_partial_fit_and_retrain(client):
+    # Submitting feedback for item 'b' immediately hides 'b' when remove_seen=True
+    fb = client.post("/feedback", params={"uid": "u", "iid": "b", "rating": 5.0, "basket_id": "bk1"})
+    assert fb.status_code == 200
+    body = fb.json()
+    assert body["partial_fit_applied"] is True
+    assert body["data"]["basket_id"] == "bk1"
+
+    recs = client.get("/recommend", params={"uid": "u", "remove_seen": True})
+    assert recs.status_code == 200
+    assert {item for item, _ in recs.json()["recommendations"]} == {"c"}
+
+    # Submitting feedback for a brand-new user and brand-new item skips partial_fit until retrain
+    fb_new = client.post("/feedback", params={"uid": "new_user", "iid": "new_item", "rating": 5.0})
+    assert fb_new.status_code == 200
+    assert fb_new.json()["partial_fit_applied"] is False
+
+    retrain_res = client.post("/retrain")
+    assert retrain_res.status_code == 200
+    assert retrain_res.json()["num_users"] == 3
+    assert retrain_res.json()["num_items"] == 4
+
+    recs_new = client.get("/recommend", params={"uid": "new_user", "k": 2, "remove_seen": True})
+    assert recs_new.status_code == 200
+    assert all(item != "new_item" for item, _ in recs_new.json()["recommendations"])
+
+
+def test_recommend_within_basket_and_next_item_endpoints(tmp_path, monkeypatch):
+    # 1. BasketItemKNN -> /recommend/within-basket
+    basket_ds = BasketDataset.build([
+        ("u1", "b1", "a", 10), ("u1", "b1", "b", 10),
+        ("u2", "b1", "a", 10), ("u2", "b1", "b", 10),
+        ("u3", "b1", "c", 10), ("u3", "b1", "d", 10),
+    ], fmt="UBIT")
+    knn_path = BasketItemKNN().fit(basket_ds).save(str(tmp_path / "basket_knn"))
+    monkeypatch.setenv("MODEL_PATH", knn_path)
+    monkeypatch.setenv("FEEDBACK_PATH", str(tmp_path / "fb1.csv"))
+    with TestClient(serving.app) as test_client:
+        res = test_client.post("/recommend/within-basket", json={"current_basket": ["a"], "k": 2})
+        assert res.status_code == 200
+        recs = res.json()["recommendations"]
+        assert recs[0][0] == "b"
+        assert all(item != "a" for item, _ in recs)
+
+    # 2. UPCF -> basket-aware /recommend
+    upcf_path = UPCF(recency=2, popularity_weight=0.8).fit(basket_ds).save(str(tmp_path / "upcf"))
+    monkeypatch.setenv("MODEL_PATH", upcf_path)
+    with TestClient(serving.app) as test_client:
+        res = test_client.get("/recommend", params={"uid": "u1", "k": 2, "remove_seen": False})
+        assert res.status_code == 200
+        assert len(res.json()["recommendations"]) == 2
+
+    # 3. FPMC -> /recommend/next-item
+    uirt_ds = Dataset.from_uirt([
+        ("u1", "a", 1.0, 10), ("u1", "b", 1.0, 20), ("u1", "c", 1.0, 30),
+        ("u2", "a", 1.0, 10), ("u2", "b", 1.0, 20), ("u2", "d", 1.0, 30),
+    ])
+    fpmc_path = FPMC(k_factors=4, n_epochs=5, random_state=42).fit(uirt_ds).save(str(tmp_path / "fpmc"))
+    monkeypatch.setenv("MODEL_PATH", fpmc_path)
+    with TestClient(serving.app) as test_client:
+        res = test_client.post("/recommend/next-item", json={"uid": "u1", "recent_items": ["a"], "k": 2})
+        assert res.status_code == 200
+        recs = res.json()["recommendations"]
+        assert len(recs) == 2
+        assert all(item != "a" for item, _ in recs)

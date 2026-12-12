@@ -185,3 +185,22 @@ class MatrixFactorization(BaseRecommender):
         if self._use_bias:
             scores = scores + self._global_mean + self._u_bias[inner_uid] + self._i_bias
         return scores
+
+    def partial_fit(self, raw_uid: str, raw_iid: str, rating: float = 1.0) -> "MatrixFactorization":
+        self._check_fitted()
+        value = self._validate_partial_fit_rating(rating)
+        u = self._to_inner_uid(raw_uid)
+        i = self._to_inner_iid(raw_iid)
+        pu = self._P[u].astype(np.float64, copy=True)
+        qi = self._Q[i].astype(np.float64, copy=True)
+        pred = float(np.dot(pu, qi))
+        if self._use_bias:
+            pred += self._global_mean + float(self._u_bias[u]) + float(self._i_bias[i])
+        err = value - pred
+        lr, reg = self._lr, self._reg
+        if self._use_bias:
+            self._u_bias[u] = np.float32(float(self._u_bias[u]) + lr * (err - reg * float(self._u_bias[u])))
+            self._i_bias[i] = np.float32(float(self._i_bias[i]) + lr * (err - reg * float(self._i_bias[i])))
+        self._P[u] = (pu + lr * (err * qi - reg * pu)).astype(np.float32)
+        self._Q[i] = (qi + lr * (err * pu - reg * qi)).astype(np.float32)
+        return self

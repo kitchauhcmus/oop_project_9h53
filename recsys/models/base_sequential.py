@@ -58,19 +58,28 @@ class BaseNextBasketRecommender(BaseRecommender):
     @abstractmethod
     def _score_basket(
         self,
-        user_idx: int,
+        user_idx: int | None,
         history_baskets: tuple[tuple[int, ...], ...],
     ) -> np.ndarray:
         pass
 
     def rank_basket(
         self,
-        user_idx: int,
+        user_idx: int | None,
         item_indices: List[int] | np.ndarray | None,
         history_baskets: Any,
     ) -> Tuple[np.ndarray, np.ndarray]:
         self._check_fitted()
-        inner_uid = self._validate_user_idx(user_idx, allow_none=False)
+        if user_idx is None:
+            inner_uid = None
+        elif isinstance(user_idx, (bool, np.bool_)) or not isinstance(user_idx, (int, np.integer)) or user_idx < 0:
+            raise UnknownEntityError(f"user_idx={user_idx} nằm ngoài phạm vi.")
+        elif int(user_idx) < self._train_set.num_users:
+            inner_uid = int(user_idx)
+        else:
+            # Held-out test users in user-level NextBasketEvaluation are unseen during fit
+            # and scored from their observed history_baskets.
+            inner_uid = None
         candidates = self._validate_item_indices(item_indices)
         cleaned_history = _clean_basket_history(history_baskets, self._train_set.num_items)
         all_scores = np.asarray(self._score_basket(inner_uid, cleaned_history), dtype=np.float32).copy()

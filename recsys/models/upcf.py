@@ -136,7 +136,7 @@ class UPCF(BaseNextBasketRecommender):
 
     def _score_basket(
         self,
-        user_idx: int,
+        user_idx: int | None,
         history_baskets: tuple[tuple[int, ...], ...],
     ) -> np.ndarray:
         n_users, n_items = self._U.shape
@@ -152,7 +152,8 @@ class UPCF(BaseNextBasketRecommender):
             a = self._asymmetry
             denom = (q_norm ** (2.0 * a)) * (self._row_norms ** (2.0 * (1.0 - a)))
             sim = np.where(denom > 0.0, dots / np.where(denom > 0.0, denom, 1.0), 0.0)
-            sim[user_idx] = 0.0
+            if user_idx is not None and 0 <= user_idx < n_users:
+                sim[user_idx] = 0.0
             sim = np.power(np.maximum(sim, 0.0), self._locality)
 
             if self._k_neighbors is not None and self._k_neighbors < n_users:

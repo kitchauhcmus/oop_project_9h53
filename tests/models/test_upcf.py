@@ -1,7 +1,7 @@
 import numpy as np
 import pytest
 
-from recsys.data import Dataset
+from recsys.data import BasketDataset, Dataset
 from recsys.eval_methods import NextBasketEvaluation
 from recsys.exceptions import InvalidParameterError, UnknownEntityError
 from recsys.metrics import Recall
@@ -40,13 +40,13 @@ def test_upcf_collaborative_filtering_neighbor_signal():
         ("u2", "b1", "b", 10),
         ("u2", "b1", "c", 10),
     ]
-    method = NextBasketEvaluation(rows, fmt="UBIT", test_size=1)
-    model = UPCF(recency=2, popularity_weight=0.0, asymmetry=0.25, locality=1.0).fit(method.train_set)
+    train_set = BasketDataset.build(rows, fmt="UBIT")
+    model = UPCF(recency=2, popularity_weight=0.0, asymmetry=0.25, locality=1.0).fit(train_set)
 
-    u1 = method.train_set.to_inner_uid("u1")
-    a = method.train_set.to_inner_iid("a")
-    b = method.train_set.to_inner_iid("b")
-    c = method.train_set.to_inner_iid("c")
+    u1 = train_set.to_inner_uid("u1")
+    a = train_set.to_inner_iid("a")
+    b = train_set.to_inner_iid("b")
+    c = train_set.to_inner_iid("c")
 
     # u1 history only has [a]; neighbor u2 has [a, b, c]
     ranked, _ = model.rank_basket(u1, [a, b, c], [(a,)])
@@ -69,8 +69,15 @@ def test_upcf_rank_basket_alignment_and_unknown_user():
         pos = [c, a, b].index(int(r_item))
         assert scores[pos] >= min(scores)
 
+    # Held-out test users (unseen during fit) are scored from history_baskets.
+    ranked_new, scores_new = model.rank_basket(999, [a, b, c], [(a,)])
+    assert int(ranked_new[0]) == a
+    assert len(scores_new) == 3
+
     with pytest.raises(UnknownEntityError):
-        model.rank_basket(999, [a, b], [(a,)])
+        model.rank_basket(-1, [a, b], [(a,)])
+    with pytest.raises(UnknownEntityError):
+        model.rank_basket(True, [a, b], [(a,)])
 
 
 def test_upcf_next_basket_evaluation_calls_rank_basket(monkeypatch):
@@ -100,21 +107,25 @@ def test_upcf_next_basket_evaluation_calls_rank_basket(monkeypatch):
 
 def test_upcf_beats_popularity_on_repeat_purchases():
     rows = []
-    # Each user repeatedly buys their own 2 personal items across 5 baskets,
-    # while a global item g appears once per user for the first 3 baskets of half the users.
+    # Users belong to 5 distinct niche groups (3 users each, so every niche item appears in train)
+    # and repeatedly buy their group's 2 items, while 6 globally popular items appear in every user's
+    # first basket only. Under user-level splitting, UPCF predicts each test user's repeat niche items
+    # whereas PopularityRecommender ranks the 6 globally popular items first.
     for u_idx in range(15):
-        p1 = f"p_{u_idx}_0"
-        p2 = f"p_{u_idx}_1"
+        group = u_idx % 5
+        p1 = f"group_{group}_0"
+        p2 = f"group_{group}_1"
         for b_idx in range(1, 6):
             rows.append((f"u{u_idx}", f"b{b_idx}", p1, b_idx * 10))
             rows.append((f"u{u_idx}", f"b{b_idx}", p2, b_idx * 10))
-            if b_idx <= 3:
-                rows.append((f"u{u_idx}", f"b{b_idx}", f"noise_{b_idx}_{u_idx % 2}", b_idx * 10))
+            if b_idx == 1:
+                for g in range(6):
+                    rows.append((f"u{u_idx}", f"b{b_idx}", f"global_{g}", b_idx * 10))
 
-    method = NextBasketEvaluation(rows, fmt="UBIT", test_size=1)
-    upcf_res, _ = method.evaluate(UPCF(recency=2, popularity_weight=0.8), [Recall(k=5)], show_validation=False)
-    pop_res, _ = method.evaluate(PopularityRecommender(), [Recall(k=5)], show_validation=False)
-    assert upcf_res.metric_avg_results["Recall@5"] > pop_res.metric_avg_results["Recall@5"]
+    method = NextBasketEvaluation(rows, fmt="UBIT", test_size=3, seed=42)
+    upcf_res, _ = method.evaluate(UPCF(recency=2, popularity_weight=0.8), [Recall(k=2)], show_validation=False)
+    pop_res, _ = method.evaluate(PopularityRecommender(), [Recall(k=2)], show_validation=False)
+    assert upcf_res.metric_avg_results["Recall@2"] > pop_res.metric_avg_results["Recall@2"]
 
 
 @pytest.mark.parametrize(
