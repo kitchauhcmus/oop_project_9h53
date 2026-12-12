@@ -1,0 +1,131 @@
+\chapter{Hạn chế, hướng phát triển và kết luận}
+\label{chap:limitations}
+
+\section{Giới hạn của đồ án}
+\subsection{Giới hạn của kết quả thực nghiệm}
+
+Với cách triển khai đã đề cập ở Chương \ref{chap:setup} và kết quả thu được ở Chương
+\ref{chap:results} thì những giới hạn còn tồn đọng của thực nghiệm sẽ là:
+
+\oopDesignEntry{Phạm vi kiểm chứng -- Một bộ dữ liệu, một seed và một lần đo}{%
+Thực nghiệm giới hạn ở MovieLens 100K với seed \BenchmarkSeed{} và một
+lần đo cho mỗi mô hình. Việc chọn siêu tham số chưa được kiểm chứng bằng
+tập xác thực; các lần đo chưa có lượt chạy khởi động riêng hoặc được lặp
+lại để đánh giá độ phân tán. Vì vậy, chưa
+thể kết luận chênh lệch chất lượng hoặc thời gian sẽ giữ nguyên khi đổi
+dữ liệu, seed, cấu hình hay tải hệ thống.
+}
+
+\oopDesignEntry{Phạm vi dữ liệu -- Người dùng và phim đã biết}{%
+Bước lọc loại \BenchmarkDroppedRows{} tương tác có ID chưa xuất hiện
+trong tập huấn luyện. Các độ đo được lấy trung bình trên
+\BenchmarkEligibleUsers{} người dùng có mẫu dương hợp lệ, bỏ qua
+\BenchmarkSkippedUsers{} người còn lại. Kết quả chưa cho biết khả năng
+xử lý bài toán cold-start với người dùng hoặc phim mới. Cách chia ngẫu nhiên theo tương tác và bỏ
+dấu thời gian cũng chưa mô phỏng đầy đủ việc học từ quá khứ để dự đoán
+tương lai.
+}
+
+\oopDesignEntry{Ý nghĩa độ đo -- Chất lượng xếp hạng ngoại tuyến}{%
+AUC, NDCG@10 và Recall@10 mô tả chất lượng xếp hạng theo giao thức đã
+chọn. Mẫu âm là quy ước tính toán, chưa khẳng định người dùng không
+thích phim đó. Đồ án chưa đo đa dạng, tính mới, độ bao phủ hoặc mức hài
+lòng khi sử dụng dịch vụ.
+}
+
+\oopDesignEntry{Phạm vi đối sánh -- Cùng dữ liệu nhưng khác cách cài đặt}{%
+Hai bên nhận cùng các tập đã chia, ánh xạ và mảng tương tác đã được đối chiếu.
+Tuy nhiên, UserKNN khác cách tính cosine, chọn láng giềng và chuẩn hóa
+điểm; MF khác khởi tạo và thứ tự cập nhật. Mỗi bên sử dụng bộ đánh giá
+và quy tắc xếp hạng riêng của thư viện. Các kết quả hiện tại chưa tách riêng ảnh hưởng
+của từng khác biệt và chưa chứng minh một cách cài đặt luôn tốt hơn.
+}
+
+\subsection{Giới hạn về cài đặt và triển khai}
+\oopDesignEntry{MF và bộ đánh giá -- Chi phí tính toán và bộ nhớ}{%
+MF của đồ án cập nhật từng tương tác trong vòng lặp Python. Với
+\BenchmarkMFEpochs{} epoch, thời gian huấn luyện dài hơn Cornac khoảng
+\proseNumber[1]{\BenchmarkMFTrainingRatio} lần trong phép đo đã chọn. Đây là tỷ số quan
+sát được, không phải mức chênh lệch cố định hay kết quả phân tích riêng
+từng thao tác. Bộ đánh giá hiện còn sắp xếp toàn bộ ứng viên; AUC tạo
+các mảng cặp dương--âm, dùng bộ nhớ $O(|P_u||N_u|)$ cho một người dùng.
+}
+
+\oopDesignEntry{UserKNN -- Ma trận dày đặc và tập láng giềng chung}{%
+Mô hình lưu ma trận đánh giá và tương đồng dạng dày đặc, cần bộ nhớ
+$O(UI+U^2)$ với $U$ người dùng và $I$ phim. UserKNN dùng điểm gốc và cùng
+một tập láng giềng, cùng mẫu số chuẩn hóa cho mọi phim của một người
+dùng. Thứ tự gợi ý phụ thuộc tổng điểm có trọng số từ nhóm láng giềng,
+có thể ưu tiên phim được nhiều người trong nhóm đánh giá cao. Chưa có
+thực nghiệm thay đổi riêng từng yếu tố để xác định ảnh hưởng của nó.
+}
+
+\oopDesignEntry{\texttt{Dataset} -- Kiểm soát thay đổi và xử lý cặp trùng}{%
+Ánh xạ ID và mảng tương tác còn có thể bị sửa trực tiếp. Nếu dữ liệu gốc
+thay đổi sau khi tạo bộ đệm CSR/CSC mà bộ đệm không được làm mới, các dạng
+biểu diễn có thể không nhất quán.
+}
+
+\oopDesignEntry{Serving -- Phản hồi, người dùng mới và nhiều tiến trình}{%
+API gợi ý trả HTTP 404 cho người dùng mới. Phản hồi mới chỉ được ghi CSV, chưa tự cập nhật mô hình.
+Khóa ghi chỉ có hiệu lực trong từng tiến trình; hệ thống chưa có xác
+thực truy cập, phối hợp các tiến trình phục vụ hoặc quản lý phiên bản triển khai mô
+hình. API đánh giá chưa tự bảo đảm dữ liệu đầu vào độc lập với tập huấn luyện.
+}
+
+\section{Hướng phát triển}
+Tiếp nối các chức năng đã có, những điều đã triển khai tốt thì các điều cần triển
+khai sau này để phát triển đồ án sẽ là:
+
+\begin{itemize}
+    \item \textbf{Mở rộng kiểm chứng thực nghiệm.}
+Thử thêm bộ dữ liệu và nhiều seed, dùng tập xác thực để chọn siêu tham số,
+so sánh cách chia ngẫu nhiên với cách chia theo thời gian. Đo lặp và
+báo cáo trung bình, độ phân tán của cả chất lượng lẫn thời gian. Ghi
+riêng giao thức cold-start nếu đánh giá người dùng hoặc phim mới.
+
+    \item \textbf{Tối ưu có đối chiếu với bản tham chiếu.}
+Hướng tối ưu cho MF là giảm cấp phát mảng và thử nghiệm biên dịch vòng
+lặp SGD. UserKNN có thể sử dụng cấu trúc thưa để giảm bộ nhớ. Bộ đánh giá
+cần cách tính AUC tiết kiệm bộ nhớ và cách chọn Top-K phù hợp, đồng thời
+vẫn giữ điểm cho toàn bộ cặp cần tính AUC.
+Đối chiếu tham số hoặc dự đoán với bài toán nhỏ có cùng khởi tạo và thứ
+tự tương tác trước khi đo lại.
+
+    \item \textbf{Quản lý dữ liệu và mô hình.}
+Kiểm soát thay đổi \texttt{Dataset} và việc làm mới bộ đệm, tách lưu phản hồi khỏi
+CSV sang cơ sở dữ liệu. Bổ sung quản lý phiên bản mô hình và lịch huấn
+luyện lại. Giữ riêng dữ liệu đánh giá để tránh dùng phản hồi đã đưa vào
+tập huấn luyện như một tập kiểm thử độc lập.
+
+    \item \textbf{Hoàn thiện dịch vụ.}
+Bổ sung xác thực truy cập và cơ chế phối hợp khi có nhiều tiến trình.
+Tích hợp gợi ý phổ biến làm phương án dự phòng cho người dùng mới,
+xác định cách cập nhật với phim mới, rồi đo độ trễ, độ bao phủ và mức
+hài lòng thực tế.
+\end{itemize}
+
+\section{Kết luận}
+Đồ án xây dựng quy trình gợi ý từ đọc và quản lý tương tác đến huấn
+luyện, đánh giá, xuất kết quả và cung cấp chức năng qua FastAPI.
+\texttt{BaseRecommender} và \texttt{RankingMetric} quy định giao diện chung; \texttt{BaseMethod}
+và \texttt{Experiment} điều phối các đối tượng, giúp ba mô hình tái sử dụng quy
+trình và cho phép kiểm thử từng thành phần. Dịch vụ đã có các chức năng
+gợi ý, ghi phản hồi và đánh giá, đồng thời còn các giới hạn vận hành đã
+nêu trong chương này.
+
+Hai \texttt{Experiment} sử dụng cùng các tập dữ liệu đã chia và các cấu hình tương ứng. Hồ sơ đã
+đối chiếu ánh xạ ID và mảng tương tác, lưu điểm theo người dùng, cấu hình,
+mã băm và bản chụp mã nguồn.
+
+Trong lần chạy được chọn, Popularity khớp MostPop của Cornac ở cả ba độ
+đo. UserKNN của đồ án cao hơn Popularity và Cornac UserKNN ở cả ba độ
+đo trong cấu hình đã xét. Với \BenchmarkMFEpochs{} epoch, MF của đồ án
+thấp hơn Cornac MF và Popularity ở cả ba độ đo, đồng thời huấn luyện lâu hơn
+Cornac. Những nhận xét này mô tả kết quả quan sát được trên một bộ dữ liệu,
+một seed và một lần đo, chưa đại diện cho mọi cấu hình hoặc hiệu quả
+triển khai thực tế.
+
+Đồ án đáp ứng mục tiêu tổ chức và giải thích một quy trình gợi ý theo
+OOP. Công việc tiếp theo tập trung mở rộng kiểm chứng, tối ưu chi phí
+tính toán có đối chiếu và hoàn thiện quản lý dữ liệu, mô hình cùng dịch vụ.

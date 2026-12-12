@@ -1,0 +1,82 @@
+\section{Nguyên lý OOP, quyết định thiết kế và kiểm thử}
+
+\begin{frame}{3.1. Các nguyên lý OOP}
+\small
+\begin{tabularx}{\linewidth}{@{}l >{\raggedright\arraybackslash}X@{}}\toprule
+\textbf{Nguyên lý} & \textbf{Minh chứng và giới hạn}\\\midrule
+Đóng gói & \code{Dataset} gom ánh xạ ID, mảng tương tác và bộ đệm. Mô hình giữ tham số, trạng thái huấn luyện. Ánh xạ công khai vẫn có thể bị sửa.\\\addlinespace
+Trừu tượng & \code{BaseRecommender} và \code{RankingMetric} là các lớp cơ sở trừu tượng. \code{BaseMethod} là lớp cụ thể.\\\addlinespace
+Kế thừa & Mô hình kế thừa \code{BaseRecommender}; độ đo kế thừa \code{RankingMetric}; \code{RatioSplit} kế thừa \code{BaseMethod}.\\\addlinespace
+Đa hình & \code{Experiment} điều phối việc gọi \code{fit()}/\code{rank()} qua bộ đánh giá; bộ đánh giá gọi \code{compute()} của từng độ đo.\\\bottomrule
+\end{tabularx}
+\par\medskip
+\end{frame}
+
+\begin{frame}{3.2. Mẫu thiết kế và cơ chế mở rộng}
+\small
+\begin{tabularx}{\linewidth}{@{}l >{\raggedright\arraybackslash}X@{}}\toprule
+\textbf{Cơ chế} & \textbf{Cách áp dụng}\\\midrule
+Template Method & \code{fit()} kiểm tra dữ liệu, lưu tập huấn luyện, gọi \code{_fit_internal()} rồi cập nhật trạng thái. Lớp con cung cấp thuật toán.\\\addlinespace
+Strategy & Bộ đánh giá nhận danh sách độ đo; AUC, NDCG và Recall có \code{compute()} riêng.\\\addlinespace
+Dependency Injection & Truyền \code{eval_method}, \code{models} và \code{metrics} vào \code{Experiment}.\\\addlinespace
+Facade & \code{Experiment.run()} gom quy trình chia dữ liệu, huấn luyện mô hình, tính độ đo\\\addlinespace
+Adapter & Dịch vụ chuyển dữ liệu và kết quả giữa HTTP với thư viện.\\\addlinespace
+Factory & \code{_safe_eval()} chọn hàm tạo độ đo từ danh sách cho phép.\\\bottomrule
+\end{tabularx}
+\end{frame}
+
+\begin{frame}{3.3.1. Tổ chức và quy trình chung}
+\small
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{0.28\linewidth} >{\raggedright\arraybackslash}X@{}}\toprule
+\textbf{Quyết định} & \textbf{Cài đặt và đánh đổi}\\\midrule
+D1. Chia gói theo trách nhiệm & Các gói dữ liệu, mô hình, độ đo, đánh giá, thực nghiệm và dịch vụ có nhiệm vụ riêng. \code{BaseMethod} còn phụ thuộc \code{Result}.\\\addlinespace
+D2. Quy trình chung trong lớp cơ sở & \code{BaseRecommender} kiểm tra trạng thái, đổi ID và tạo gợi ý. \code{val_set} chưa được truyền vào \code{_fit_internal()} để hỗ trợ dừng sớm.\\\addlinespace
+D3. Nhận đối tượng từ bên ngoài & \code{Experiment} kiểm tra mô hình qua \code{name}, \code{fit()} và \code{rank()}. Độ đo kế thừa \code{RankingMetric}; dịch vụ yêu cầu \code{BaseRecommender}.\\\bottomrule
+\end{tabularx}
+\end{frame}
+
+\begin{frame}{3.3.2. Dữ liệu và thuật toán}
+\small
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{0.28\linewidth} >{\raggedright\arraybackslash}X@{}}\toprule
+\textbf{Quyết định} & \textbf{Cài đặt và đánh đổi}\\\midrule
+D4. Quản lý ID trong \code{Dataset} & ID gốc dùng khi giao tiếp, chỉ số nội bộ dùng tính toán. Sửa ánh xạ hoặc mảng mà không làm mới bộ đệm có thể gây mất nhất quán.\\\addlinespace
+D5. Cấu hình cách đọc & \code{Reader} hỗ trợ UIR/UIRT; \code{MovieLensSource} lưu cấu hình nguồn.\\\addlinespace
+D6. Ba cách tiếp cận & Popularity dùng tần suất; UserKNN dùng tương đồng người dùng, lưu hai ma trận dày đặc; MF học nhân tố và cần chọn siêu tham số.\\\bottomrule
+\end{tabularx}
+\end{frame}
+
+\begin{frame}{3.3.3. Đánh giá và kết quả}
+\small
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{0.28\linewidth} >{\raggedright\arraybackslash}X@{}}\toprule
+\textbf{Quyết định} & \textbf{Cài đặt và đánh đổi}\\\midrule
+D7. Chia tập có thể tái lập & Seed cố định chia tương tác ngẫu nhiên. \code{BaseMethod} kiểm tra giao nhau và giữ nhất quán ánh xạ ID giữa các tập.\\\addlinespace
+D8. Quy định tập ứng viên & Đánh giá loại mẫu dương của tập huấn luyện/xác thực khỏi ứng viên. \code{recommend(remove_seen=True)} loại mọi mục đã tương tác trong tập huấn luyện.\\\addlinespace
+D9. Tách kết quả khỏi hiển thị & \code{Result} giữ điểm tổng hợp và theo người dùng; \code{ExperimentResult} tạo bảng và JSON. Chương trình benchmark lưu thêm cấu hình, điểm từng người dùng và bản chụp mã nguồn.\\\bottomrule
+\end{tabularx}
+\end{frame}
+
+\begin{frame}{3.3.4. Lưu trữ và triển khai dịch vụ}
+\small
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{0.28\linewidth} >{\raggedright\arraybackslash}X@{}}\toprule
+\textbf{Quyết định} & \textbf{Cài đặt và đánh đổi}\\\midrule
+D10. Lưu mô hình cùng tập huấn luyện & \code{save()} dùng pickle cho tham số, ánh xạ ID và tương tác huấn luyện. Chỉ nạp nguồn tin cậy; khả năng nạp phụ thuộc môi trường Python.\\\addlinespace
+D11. Dịch vụ FastAPI & Dịch vụ gọi \code{recommend()}/\code{BaseMethod.eval()}. Pydantic kiểm tra yêu cầu; AST giới hạn độ đo. Khóa chỉ có hiệu lực trong từng tiến trình.\\\addlinespace
+D12. Tiện ích dùng chung & Kiểm tra HTTPS, giới hạn đường dẫn, ghi tệp tạm rồi thay tệp đích. Chưa có giao dịch cơ sở dữ liệu hoặc phối hợp phân tán.\\\bottomrule
+\end{tabularx}
+\end{frame}
+
+\begin{frame}{3.4. Kiểm thử và xử lý lỗi}
+\small
+Bộ kiểm thử tổ chức theo các thành phần của thư viện:
+\medskip
+\begin{tabularx}{\linewidth}{@{}l >{\raggedright\arraybackslash}X@{}}\toprule
+\textbf{Nhóm} & \textbf{Hành vi và lỗi cần kiểm tra}\\\midrule
+Dữ liệu và nguồn dữ liệu & UIR/UIRT, ký tự phân cách, ID/điểm không hợp lệ, bộ đệm và bộ nạp\\\addlinespace
+Mô hình & \code{fit()}/\code{rank()}/\code{recommend()}, tham số, trạng thái chưa huấn luyện, lưu/nạp\\\addlinespace
+Đánh giá và độ đo & Các tập giao nhau, cặp trùng, ánh xạ ID, công thức và K\\\addlinespace
+Thực nghiệm & Quy ước đầu vào, thư mục xuất, JSON/TXT và giá trị không xác định\\\addlinespace
+Dịch vụ & Cấu trúc yêu cầu, độ đo cho phép, phản hồi và mã lỗi HTTP\\\addlinespace
+Tiện ích & Sinh số ngẫu nhiên, lấy dữ liệu theo chỉ số, đường dẫn và tải dữ liệu\\\addlinespace
+Ngoại lệ & Phân loại lỗi và chuyển lỗi tương ứng thành mã HTTP\\\bottomrule
+\end{tabularx}
+\end{frame}

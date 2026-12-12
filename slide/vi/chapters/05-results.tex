@@ -1,0 +1,125 @@
+\section{Độ đo đánh giá, kết quả và so sánh với Cornac}
+
+\begin{frame}{5.1. Độ đo và cách tổng hợp}
+    \noindent{\small $P_u$: tập mẫu dương; $N_u$: tập mẫu âm; $L_u^K$: danh sách Top-K.}\par
+    \begin{itemize}
+        \item \textbf{Recall@K (Tỷ lệ thu hồi mẫu dương trong Top-K)}
+        $$\text{Recall@K}(u) = \frac{|P_u \cap L_u^K|}{|P_u|}$$
+        
+        \item \textbf{NDCG@K (Chất lượng xếp hạng với mức liên quan nhị phân)}
+        $$\text{DCG@K}(u) = \sum_{j=1}^{\min(K, |L_u|)} \frac{2^{rel_{u,j}} - 1}{\log_2(j+1)}, \quad \text{NDCG@K}(u) = \frac{\text{DCG@K}(u)}{\text{IDCG@K}(u)}$$
+        
+        \item \textbf{AUC (So sánh cặp dương--âm; hòa điểm dự đoán đóng góp 0)}
+        $$\text{AUC}(u) = \frac{1}{|P_u||N_u|} \sum_{i \in P_u} \sum_{j \in N_u} \mathbb{I}[s(u,i) > s(u,j)]$$
+        
+    \end{itemize}
+    {\small Trung bình với trọng số bằng nhau trên \BenchmarkEligibleUsers{} người dùng đủ điều kiện.
+    Bỏ qua người dùng không có mẫu dương hợp lệ; giá trị không xác định là \code{NaN},
+    xuất JSON thành \code{null}.}
+\end{frame}
+
+\begin{frame}{5.2. Kết quả thực nghiệm: Kết quả đánh giá}
+\centering
+\begin{tabular}{llrrr}\toprule
+\textbf{Hệ thống} & \textbf{Mô hình} & \textbf{AUC} & \textbf{NDCG@10} & \textbf{Recall@10}\\\midrule
+\BenchmarkScoreRows
+\bottomrule
+\end{tabular}
+\par\medskip
+{\small Hai \code{Experiment} dùng cùng dữ liệu đã chia; mỗi bên giữ bộ đánh giá
+của thư viện~\cite{cornac}
+Hồ sơ: \texttt{\BenchmarkRunPath}\par
+}
+\end{frame}
+
+\begin{frame}{5.2. Kết quả thực nghiệm: Thời gian huấn luyện và kiểm thử}
+\centering
+\begin{tabular}{llrr}\toprule
+\textbf{Hệ thống} & \textbf{Mô hình} & \textbf{Huấn luyện (giây)} & \textbf{Kiểm thử (giây)}\\\midrule
+\BenchmarkTimeRows
+\bottomrule
+\end{tabular}
+\par\medskip
+{\small \code{Train (s)} đo lời gọi \code{fit()}; \code{Test (s)} gồm tính điểm,
+xếp hạng, tính độ đo và chuẩn bị bên trong bộ đánh giá. Không gồm đọc tệp,
+chia tập hoặc độ trễ một yêu cầu HTTP.}
+\end{frame}
+
+\begin{frame}{5.2. Kết quả thực nghiệm: So sánh chất lượng UserKNN và MF}
+\centering
+\begin{tikzpicture}
+\begin{axis}[
+ ybar,bar width=10pt,width=0.87\linewidth,height=0.65\textheight,
+ ymin=0,ymax=1,ylabel={Giá trị độ đo},
+ symbolic x coords={AUC,NDCG,Recall},xtick=data,
+ xticklabels={AUC,NDCG@10,Recall@10},enlarge x limits=0.25,
+ legend style={at={(0.5,1.02)},anchor=south,legend columns=2,font=\scriptsize,column sep=10pt},
+ tick label style={font=\small},label style={font=\small},
+ ymajorgrids=true,grid style={gray!20}]
+\addplot[fill=primaryblue,draw=black] coordinates {\ComparisonNativeKNNMetrics};
+\addplot[fill=primaryblue!25,draw=black] coordinates {\ComparisonCornacKNNMetrics};
+\addplot[fill=orange!85,draw=black] coordinates {\ComparisonNativeMFMetrics};
+\addplot[fill=orange!25,draw=black] coordinates {\ComparisonCornacMFMetrics};
+\legend{RecSys UserKNN,Cornac UserKNN,RecSys MF,Cornac MF}
+\end{axis}
+\end{tikzpicture}
+\end{frame}
+
+\begin{frame}{5.2. Kết quả thực nghiệm: So sánh thời gian UserKNN và MF}
+\centering
+\begin{tikzpicture}
+\begin{axis}[
+ ybar,bar width=11pt,width=0.87\linewidth,height=0.65\textheight,
+ ymode=log,log origin y=infty,ymin=0.01,ymax=1000,
+ ylabel={Thời gian (giây, thang log)},
+ symbolic x coords={Train,Test},xtick=data,
+ xticklabels={Huấn luyện,Kiểm thử},enlarge x limits=0.5,
+ legend style={at={(0.5,1.02)},anchor=south,legend columns=2,font=\scriptsize,column sep=10pt},
+ tick label style={font=\small},label style={font=\small},
+ ymajorgrids=true,grid style={gray!20}]
+\addplot[fill=primaryblue,draw=black] coordinates {\ComparisonNativeKNNTime};
+\addplot[fill=primaryblue!25,draw=black] coordinates {\ComparisonCornacKNNTime};
+\addplot[fill=orange!85,draw=black] coordinates {\ComparisonNativeMFTime};
+\addplot[fill=orange!25,draw=black] coordinates {\ComparisonCornacMFTime};
+\legend{RecSys UserKNN,Cornac UserKNN,RecSys MF,Cornac MF}
+\end{axis}
+\end{tikzpicture}
+\end{frame}
+
+\begin{frame}{5.3. Thảo luận: Hai cách cài đặt UserKNN}
+\small
+\begin{tabularx}{\linewidth}{@{}l >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X@{}}\toprule
+\textbf{Bước tính} & \textbf{RecSys} & \textbf{Cornac}\\\midrule
+Chuẩn hóa cosine & Theo toàn bộ vector điểm gốc & Theo các mục cả hai người dùng cùng đánh giá\\\addlinespace
+Láng giềng & Một nhóm cho mọi phim & Chọn riêng cho từng phim\\\addlinespace
+Dự đoán & Điểm gốc; mẫu số chung & Độ lệch so với điểm trung bình; mẫu số theo láng giềng của phim\\\bottomrule
+\end{tabularx}
+\medskip
+\code{mean_centered=False} điều khiển dữ liệu tính tương đồng của Cornac,
+không tắt bước trừ trung bình khi dự đoán.
+\begin{itemize}
+\item UserKNN của đồ án cao hơn Popularity và Cornac UserKNN ở cả ba độ đo
+trong lần chạy này. Các khác biệt trên có thể góp phần tạo ra chênh lệch.
+\item Popularity khớp MostPop, nhưng chưa chứng minh hai bộ đánh giá tương đương
+với mọi mô hình. Cách xử lý hòa điểm khi lấy Top-K cũng có thể khác.
+\end{itemize}
+\end{frame}
+
+\begin{frame}{5.3. Thảo luận: Hai cách cài đặt MF}
+\begin{itemize}
+\item Với \BenchmarkMFEpochs{} epoch, MF của đồ án thấp hơn Cornac MF;
+cả hai đều thấp hơn Popularity ở cả ba độ đo trong lần chạy được chọn.
+\medskip
+\item Đồ án khởi tạo bằng \code{default_rng}, độ lệch chuẩn $0{,}1$,
+xáo trộn mỗi epoch. Cornac dùng \code{RandomState}, độ lệch chuẩn $0{,}01$,
+giữ thứ tự tương tác ở phần cài đặt CPU. Cùng seed chưa bảo đảm cùng quá trình học.
+\medskip
+\item Thời gian huấn luyện: RecSys \proseNumber{\BenchmarkNativeMFTrain} giây,
+Cornac \proseNumber{\BenchmarkCornacMFTrain} giây; tỷ số khoảng
+\proseNumber[1]{\BenchmarkMFTrainingRatio} lần. RecSys lặp SGD bằng Python,
+Cornac dùng vòng lặp Cython đã biên dịch.
+\medskip
+\item Khác biệt thực thi có thể giải thích chênh lệch thời gian; lần đo tổng
+chưa tách riêng chi phí từng thao tác hoặc mức ảnh hưởng của từng yếu tố.
+\end{itemize}
+\end{frame}

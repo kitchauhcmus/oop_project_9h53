@@ -1,0 +1,247 @@
+\chapter{Nguyên lý OOP, quyết định thiết kế và kiểm thử}
+
+% Cùng cách trình bày với Chương 2: tiêu đề đậm, giải thích bằng cỡ chữ thân bài.
+\newcommand{\oopDesignEntry}[2]{%
+    \par\addvspace{0.75em}\Needspace{4\baselineskip}%
+    \noindent\textbf{#1}\par\nobreak
+    \noindent #2\par
+}
+
+\section{Các nguyên lý OOP được áp dụng}
+Các lớp ở Chương~\ref{chap:classes} sử dụng bốn nguyên lý chính của OOP:
+đóng gói, trừu tượng, kế thừa và đa hình. Ngoài ra, các đối tượng phối hợp
+thông qua giao diện chung và được phân chia trách nhiệm theo từng thành phần.
+
+\oopDesignEntry{Đóng gói -- Quản lý dữ liệu cùng các thao tác liên quan}{%
+\texttt{Dataset} quản lý ánh xạ ID, mảng tương tác và các thao tác tra cứu, chuyển đổi ID.
+\texttt{BaseRecommender} lưu tên, trạng thái huấn luyện và tập dữ liệu của mô hình;
+\texttt{Result} lưu kết quả đánh giá. Nhờ đó, chương trình làm việc với dữ liệu thông
+qua các đối tượng có trách nhiệm rõ ràng. Trong Python, tiền tố một dấu
+gạch dưới (\code{_}) quy ước tên dùng nội bộ, không ngăn truy cập từ bên
+ngoài. Các ánh xạ và mảng công khai vẫn có thể bị thay đổi trực tiếp.
+}
+
+\oopDesignEntry{Trừu tượng -- Quy định giao diện chung cho lớp con}{%
+Trong \texttt{BaseRecommender}, phương thức trừu tượng
+\texttt{\_fit\_internal()} quy định bước huấn luyện, còn
+\texttt{\_score\_all\_items()} quy định bước tính điểm.
+Lớp \texttt{RankingMetric} quy định \texttt{compute()}. Mỗi lớp con cài đặt
+cách tính riêng, còn chương trình gọi sử dụng chung \texttt{fit()}, \texttt{rank()} và \texttt{compute()}.
+\texttt{BaseMethod} là lớp có thể khởi tạo trực tiếp, không phải lớp cơ sở trừu tượng.
+}
+
+\oopDesignEntry{Kế thừa -- Dùng lại phần xử lý chung}{%
+Ba lớp mô hình ở Chương~\ref{chap:classes} kế thừa
+\texttt{BaseRecommender}. Các độ đo AUC, NDCG và Recall kế thừa
+\texttt{RankingMetric}. \texttt{RatioSplit} kế
+thừa \texttt{BaseMethod} để dùng lại việc tạo \texttt{Dataset} và đánh giá mô hình. Các lớp
+con tập trung vào thuật toán riêng, đồng thời sử dụng lại bước kiểm tra
+và các phương thức do lớp cha cung cấp.
+}
+
+\oopDesignEntry{Đa hình -- Gọi cùng giao diện cho nhiều cách cài đặt}{%
+\texttt{Experiment} điều phối việc gọi \texttt{fit()} và \texttt{rank()} qua bộ đánh giá trên các mô hình khác nhau mà không cần
+viết lại quy trình cho từng thuật toán. Tương tự, bộ đánh giá gọi \texttt{compute()}
+trên từng đối tượng độ đo. Có thể thay mô hình hoặc độ đo nếu đối tượng mới
+tuân thủ các quy ước đầu vào và đầu ra của giao diện.
+}
+
+\oopDesignEntry{Phối hợp đối tượng -- Truyền và sử dụng các đối tượng có sẵn}{%
+\texttt{Experiment} giữ tham chiếu đến đối tượng đánh giá, các mô hình và độ đo;
+\texttt{BaseMethod} giữ tham chiếu đến các \texttt{Dataset}. Cách tổ chức này cho phép cấu
+hình và kiểm thử từng thành phần riêng, các đối tượng có thể được chia
+sẻ.
+}
+
+\oopDesignEntry{Tách biệt trách nhiệm -- Mỗi thành phần đảm nhiệm một công việc}{%
+\texttt{Reader} đọc và kiểm tra dữ liệu; các lớp trong \code{recsys.models} huấn
+luyện và tính điểm dự đoán; \code{recsys.metrics} tính độ đo;
+\code{recsys.serving} xử lý yêu cầu HTTP. Phần dịch vụ gọi lại các
+chức năng của thư viện, nên không phải cài đặt lại công thức dự đoán hoặc đánh giá.
+}
+
+\section{Mẫu thiết kế và cơ chế mở rộng}
+Các mẫu và cơ chế dưới đây mô tả cách tổ chức mã nguồn, đồng thời giải thích
+cách bổ sung mô hình, độ đo hoặc thành phần phục vụ mới.
+
+\oopDesignEntry{Template Method -- Dùng chung quy trình huấn luyện}{%
+\texttt{BaseRecommender.fit()} xác định thứ tự thực hiện: kiểm tra dữ liệu, lưu tập
+huấn luyện, gọi \texttt{\_fit\_internal()} rồi cập nhật trạng thái đã huấn luyện.
+Lớp con cài đặt thuật toán trong \texttt{\_fit\_internal()} và cách tính điểm trong
+\texttt{\_score\_all\_items()}. Các phương thức dự đoán và gợi ý dùng chung phần
+cài đặt của lớp cơ sở.
+}
+
+\oopDesignEntry{Strategy -- Thay cách tính qua giao diện chung}{%
+AUC, NDCG và Recall cung cấp các cách tính \texttt{compute()} khác nhau. Bộ đánh
+giá nhận danh sách đối tượng độ đo để lựa chọn cách tính cần dùng.
+Các mô hình cũng được thay thế thông qua giao diện \texttt{fit()}/\texttt{rank()}, giúp
+\texttt{Experiment} so sánh nhiều thuật toán trong cùng quy trình.
+}
+
+\oopDesignEntry{Dependency Injection -- Truyền đối tượng cần dùng từ bên ngoài}{%
+Chương trình gọi truyền \texttt{eval\_method}, \code{models} và \code{metrics} vào \texttt{Experiment}.
+Các hàm nạp MovieLens cũng cho phép truyền một bộ đọc tương thích.
+Khi kiểm thử, có thể thay các đối tượng này bằng đối tượng đơn giản hơn
+nhưng vẫn đáp ứng cùng giao diện, thay vì phụ thuộc vào một cách cài đặt cố định.
+}
+
+\oopDesignEntry{Facade -- Gom quy trình}{%
+\texttt{Experiment.run()} gom việc huấn luyện, đánh giá và xuất kết quả vào một
+lời gọi.
+}
+
+\oopDesignEntry{Adapter -- Chuyển đổi giao diện}{%
+Các hàm trong thành phần dịch vụ nhận dữ liệu HTTP, gọi chức năng của thư
+viện rồi chuyển kết quả hoặc lỗi thành phản hồi HTTP
+}
+
+\oopDesignEntry{Factory -- Phân biệt phương thức tạo với mẫu thiết kế}{%
+\texttt{\_safe\_eval()} chọn hàm tạo độ đo từ danh sách cho phép và truyền các đối
+số hợp lệ, \texttt{Dataset.build()} tạo đối tượng Dataset từ dữ liệu truyền vào,
+cả hai đóng vai trò là bộ tạo đối tượng đơn giản.
+}
+
+\section{Các lựa chọn thiết kế, lợi ích và hạn chế}
+Các quyết định D1--D12 mô tả cách tổ chức hệ thống. Mỗi quyết định
+gắn với phần cài đặt cụ thể và nêu những giới hạn cần lưu ý khi sử dụng hoặc mở rộng.
+
+\subsection{Tổ chức và quy trình chung}
+\oopDesignEntry{D1: Chia các gói theo trách nhiệm}{%
+Các gói dữ liệu, mô hình, độ đo, đánh giá và dịch vụ được tách riêng để thư viện
+có thể huấn luyện, đánh giá mà không cần chạy HTTP. Khi mở rộng, cần giữ
+giao diện giữa các gói nhất quán.
+}
+
+\oopDesignEntry{D2: Đặt quy trình dùng chung trong \texttt{BaseRecommender}}{%
+Lớp cơ sở đảm nhiệm kiểm tra trạng thái, chuyển đổi ID và tạo gợi ý,
+giúp các mô hình tránh lặp lại cùng phần xử lý. Mô hình mới phải tính
+được điểm cho toàn bộ mục trong tập huấn luyện.
+}
+
+\oopDesignEntry{D3: Nhận mô hình và độ đo từ chương trình gọi}{%
+\texttt{Experiment} kiểm tra mô hình thông qua thuộc tính \code{name} và các phương thức \texttt{fit()}/\texttt{rank()};
+các độ đo phải kế thừa \texttt{RankingMetric}. Thành phần dịch vụ yêu cầu mô hình là đối
+tượng \texttt{BaseRecommender} và chỉ tạo các độ đo được cho phép. Cách này hỗ
+trợ thay thành phần, đồng thời giữ các yêu cầu giao diện cần thiết.
+}
+
+\subsection{Dữ liệu và thuật toán}
+\oopDesignEntry{D4: Quản lý ánh xạ ID và mảng tương tác trong \texttt{Dataset}}{%
+ID gốc được dùng khi giao tiếp với bên ngoài, còn chỉ số nội bộ dùng
+để truy cập mảng và ma trận. Các ma trận CSR/CSC được lưu đệm sau khi tạo.
+Nếu chương trình sửa ánh xạ hoặc mảng công khai mà không cập nhật bộ
+đệm, các dạng biểu diễn của cùng dữ liệu có thể không còn khớp nhau.
+}
+
+\oopDesignEntry{D5: Cho phép cấu hình cách nạp dữ liệu}{%
+\texttt{Reader} hỗ trợ UIR/UIRT; \texttt{MovieLensSource} lưu thông tin nguồn và định dạng
+của từng biến thể MovieLens. Khi nạp tệp cục bộ, \texttt{load\_feedback()} sử dụng
+các tùy chọn mặc định của bộ đọc. Tệp có ký tự phân cách hoặc dòng tiêu
+đề khác mặc định cần một bộ đọc có cách xử lý phù hợp.
+}
+
+\oopDesignEntry{D6: Cung cấp ba mô hình với cách tiếp cận khác nhau}{%
+Popularity dùng tần suất tương tác làm mô hình cơ sở có chi phí thấp;
+UserKNN dựa vào độ tương đồng giữa người dùng; MF học các nhân tố tiềm ẩn.
+Điểm dự đoán của Popularity không phụ thuộc vào người dùng. UserKNN dùng
+ma trận đánh giá $U\times I$ và ma trận tương đồng $U\times U$ ở dạng
+dày đặc, cần bộ nhớ $O(UI+U^2)$ với $U$ người dùng và $I$ mục,
+MF cần được cung cấp thêm siêu tham số để thực hiện huấn luyện.
+}
+
+\newpage
+
+\subsection{Đánh giá và kết quả}
+\oopDesignEntry{D7: Chia các tập không giao nhau và có thể tái lập}{%
+\texttt{RatioSplit} sử dụng seed để chia ngẫu nhiên các tương tác. \texttt{BaseMethod}
+kiểm tra các cặp trùng giữa các tập và giữ nhất quán chỉ số nội bộ khi
+tạo \texttt{Dataset} đánh giá. Cách chia này không dựa trên thời gian hoặc phân
+tầng theo người dùng. Khi lọc ID chưa biết, số tương tác và số người
+dùng đủ điều kiện đánh giá có thể giảm.
+}
+
+\oopDesignEntry{D8: Quy định rõ mục được xét khi đánh giá}{%
+Bộ đánh giá loại các mẫu dương của tập huấn luyện và xác thực khỏi danh
+sách ứng viên. \texttt{recommend(remove\_seen=True)} lại loại tất cả mục
+người dùng đã tương tác trong tập huấn luyện. Người dùng không có mẫu
+dương hợp lệ ở tập đích được bỏ qua; các cặp có điểm dự đoán bằng nhau trong AUC không
+được cộng điểm. Nếu một giá trị độ đo không xác định, trung bình tính
+từ nó cũng có thể không xác định.
+}
+
+\oopDesignEntry{D9: Tách dữ liệu kết quả khỏi cách hiển thị}{%
+\texttt{Result} lưu điểm tổng hợp và điểm theo từng người dùng. \texttt{ExperimentResult}
+tạo bảng và các bản ghi để xuất JSON. JSON do \texttt{Experiment} của đồ án xuất
+chỉ chứa kết quả tổng hợp và cấu hình đánh giá, nếu cần lưu lại siêu tham
+số của mô hình, điểm từng người dùng thì cần triển khai thêm (như ở trong
+\texttt{benchmark/benchmark.py})
+}
+
+\subsection{Lưu trữ và triển khai dịch vụ}
+\oopDesignEntry{D10: Lưu mô hình cùng tập huấn luyện}{%
+\texttt{save()} dùng pickle để lưu bản sao của mô hình, gồm tham số, ánh xạ ID
+và các tương tác huấn luyện. Sao chép sâu làm tăng lượng bộ nhớ sử dụng;
+khả năng nạp lại phụ thuộc vào các lớp Python và thư viện liên quan.
+Nếu truyền thư mục vào \texttt{load()},
+chương trình chọn tệp pickle có tên đứng cuối theo thứ tự từ điển.
+}
+
+\oopDesignEntry{D11: Dùng FastAPI để cung cấp các chức năng của thư viện}{%
+Thành phần dịch vụ gọi lại \texttt{recommend()} và \texttt{BaseMethod.eval()} thay vì viết lại thuật
+toán. \texttt{EvaluateQuery} kiểm tra dữ liệu yêu cầu; \texttt{\_safe\_eval()} giới hạn
+việc tạo độ đo bằng danh sách cho phép dựa trên AST. Trạng thái và khóa
+chỉ có hiệu lực trong từng tiến trình. Dịch vụ chưa có xác thực truy cập,
+đồng bộ giữa các tiến trình phục vụ hoặc cập nhật mô hình trực tuyến.
+}
+
+\oopDesignEntry{D12: Dùng chung các hàm lưu tệp và tải dữ liệu}{%
+Các tiện ích kiểm tra chứng chỉ HTTPS, giới hạn đường dẫn, ghi vào tệp
+tạm và chỉ thay tệp đích sau khi hoàn tất. Các thành phần có thể gọi lại
+những hàm này thay vì tự cài đặt. Hệ thống chưa có giao dịch cơ sở dữ
+liệu, phối hợp phân tán hay kiểm tra mã kiểm tra toàn vẹn (checksum) của nội dung tải xuống.
+}
+
+\section{Kiểm thử và xử lý lỗi}
+Bộ kiểm thử trong thư mục \code{tests} được chia thành các nhóm tương ứng với
+các thành phần được cài đặt trong thư mục \code{recsys}:
+
+\oopDesignEntry{Dữ liệu và nguồn dữ liệu -- Kiểm tra cách đọc và biểu diễn tương tác}{%
+Kiểm tra UIR/UIRT, ký tự phân cách, ID hoặc điểm không hợp lệ, ánh xạ ID,
+bộ đệm ma trận và các hàm nạp dữ liệu.
+}
+
+\oopDesignEntry{Mô hình -- Kiểm tra giao diện và trạng thái sử dụng}{%
+Kiểm tra \texttt{fit()}, \texttt{rank()}, \texttt{recommend()}, tham số không hợp lệ, ID chưa biết,
+việc gọi mô hình trước khi huấn luyện và khả năng lưu, nạp mô hình.
+}
+
+\oopDesignEntry{Phương pháp đánh giá và độ đo -- Kiểm tra dữ liệu chia tập và cách tính}{%
+Kiểm tra các tập không giao nhau, cặp trùng lặp, việc giữ trạng thái cũ
+khi tạo lại dữ liệu thất bại, ánh xạ ID, công thức độ đo và giá trị K.
+}
+
+\oopDesignEntry{\texttt{Experiment} -- Kiểm tra quy trình và tệp kết quả}{%
+Kiểm tra giao diện mô hình và độ đo, cấu hình đầu vào, thư mục kết quả,
+nội dung JSON/TXT và cách biểu diễn giá trị không xác định.
+}
+
+\oopDesignEntry{Dịch vụ -- Kiểm tra yêu cầu và phản hồi HTTP}{%
+Kiểm tra khởi động, cấu trúc yêu cầu, danh sách độ đo cho phép, việc ghi
+nhận phản hồi và các trường hợp trả lỗi HTTP.
+}
+
+\oopDesignEntry{Tiện ích -- Kiểm tra các hàm dùng chung}{%
+Kiểm tra bộ sinh số ngẫu nhiên, lấy dữ liệu theo chỉ số, giới hạn đường
+dẫn và thao tác tải, giải nén bằng các đối tượng mô phỏng.
+}
+
+\oopDesignEntry{Ngoại lệ -- Phân loại các lỗi của hệ thống}{%
+\texttt{RecSysException} là gốc chung cho các ngoại lệ của hệ thống.
+\texttt{DataFormatError} thuộc nhóm lỗi dữ liệu, đồng thời giữ tương thích
+với \texttt{RecommendationError} và \texttt{ValueError}.
+\texttt{EvaluationDataError} phân biệt lỗi dữ liệu đánh giá với lỗi thực thi
+mô hình. Thành phần dịch vụ chuyển lỗi đầu vào thành mã HTTP phù hợp;
+lỗi nội bộ được ghi log và trả mã 500 với thông báo chung.
+Các lớp ngoại lệ không phụ thuộc vào FastAPI.
+}

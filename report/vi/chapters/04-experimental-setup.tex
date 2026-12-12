@@ -1,0 +1,140 @@
+\chapter{Bộ dữ liệu, thuật toán và thiết lập thực nghiệm}
+\label{chap:setup}
+
+\section{MovieLens 100K và tiền xử lý}
+Thực nghiệm dùng tệp \texttt{u.data} của MovieLens 100K~\cite{movielens}. Tệp có 100\,000
+tương tác của 943 người dùng với 1\,682 phim; điểm đánh giá là số nguyên từ
+1 đến 5. Tệp đầu vào có định dạng UIRT, với các trường phân cách bằng tab.
+Các tập đã chia trong \texttt{splits.json} lưu bộ ba UIR, không dùng dấu thời gian.
+
+\begin{table}[H]\centering
+\caption{Số lượt đánh giá ở từng mức điểm trong tệp đầu vào.}
+\begin{tabular}{rrrrr}\toprule
+Điểm 1 & Điểm 2 & Điểm 3 & Điểm 4 & Điểm 5\\\midrule
+6110 & 11370 & 27145 & 34174 & 21201\\\bottomrule
+\end{tabular}
+\end{table}
+
+Mô hình được huấn luyện trên điểm đánh giá gốc, không chuyển điểm về hai
+giá trị 0 và 1. Ngưỡng 4 chỉ dùng khi đánh giá: mục có điểm từ ngưỡng
+này trở lên được xem là mẫu dương. Các bộ ba UIR đã chia được đưa vào \texttt{BaseMethod} để đánh giá.
+Ánh xạ ID được tạo từ tập huấn luyện.
+
+\section{Cách chia dữ liệu và bảo đảm điều kiện so sánh}
+Thực nghiệm dùng cấu hình: tỷ lệ dữ liệu huấn luyện/kiểm thử là 80/20,
+seed chia tập là \BenchmarkSeed{} và ngưỡng xác định mẫu dương là 4. NDCG và Recall xét
+10 mục đứng đầu; AUC xét toàn bộ cặp dương--âm đủ điều kiện.
+Các ID chưa biết được lọc bỏ; lần so sánh này không dùng
+tập xác thực.
+
+Chương trình benchmark dùng \texttt{numpy.random.RandomState(seed)} để hoán vị chỉ số
+đúng một lần, lấy $\lceil0{,}2N\rceil$ dòng đầu làm kiểm thử và các dòng còn
+lại làm huấn luyện. Dữ liệu trùng cặp được từ chối trước khi chia. Sau khi
+lọc ID chưa biết, cùng các dòng được đưa vào
+\texttt{BaseMethod.from\_splits()} của đồ án và Cornac. Chương trình đối chiếu
+ánh xạ người dùng/mục và toàn bộ ba mảng trong \texttt{uir\_tuple} trước khi
+huấn luyện. Hai bên không tự chia bằng \texttt{RatioSplit} độc lập: cùng seed
+hoặc cùng tỷ lệ chưa đủ để bảo đảm các dòng dữ liệu ở mỗi tập trùng nhau.
+
+\begin{table}[H]\centering
+\caption{Số tương tác trước và sau khi lọc ID chưa biết.}\label{tab:split}
+\begin{tabular}{lrr}\toprule
+Tập dữ liệu & Trước khi lọc & Sau khi lọc\\\midrule
+Huấn luyện & \BenchmarkTrainRows{} & \BenchmarkTrainRows{}\\
+Kiểm thử & 20000 & \BenchmarkTestRows{}\\
+Xác thực & 0 & 0\\\bottomrule
+\end{tabular}
+\end{table}
+
+Tập huấn luyện gồm \BenchmarkTrainUsers{} người dùng và \proseCount{\BenchmarkTrainItems} mục. Bước lọc loại \BenchmarkDroppedRows{} tương
+tác kiểm thử có ID không xuất hiện trong tập huấn luyện. Trong \BenchmarkTrainUsers{} người
+dùng, \BenchmarkEligibleUsers{} người có mẫu dương hợp lệ ở tập kiểm thử và được tính vào các độ
+đo; \BenchmarkSkippedUsers{} người còn lại được bỏ qua khi lấy trung bình. Do đó, kết quả phản
+ánh chất lượng gợi ý cho người dùng và mục đã biết, chưa đánh giá
+khả năng gợi ý cho người dùng mới.
+
+Quá trình đánh giá xét toàn bộ mục đủ điều kiện, không lấy mẫu một
+phần các mẫu âm. Các mẫu dương của tập đích được giữ lại; mẫu dương
+trong tập huấn luyện không được dùng làm ứng viên âm. Mục có điểm
+thấp trong tập huấn luyện vẫn có thể là mẫu âm. Mẫu âm được xác định theo
+quy ước đánh giá, không khẳng định người dùng thực sự không thích mục.
+Siêu tham số được giữ
+cố định, không điều chỉnh theo điểm kiểm thử. Do không dùng tập xác thực,
+lần chạy này cũng chưa thực hiện tối ưu siêu tham số trên tập xác thực.
+
+\section{Các mô hình gợi ý}
+\subsection{Popularity}
+Gọi $n_i$ là số tương tác với mục $i$ trong tập huấn luyện. Điểm phổ
+biến được tính bằng cách chuẩn hóa số tương tác:
+\begin{equation}
+s(i)=\frac{n_i}{\max(1,\max_j n_j)}.
+\end{equation}
+Điểm không phụ thuộc người dùng. Popularity là mô hình cơ sở theo tần
+suất để đối chiếu với các mô hình cá nhân hóa.
+
+\subsection{UserKNN (KNN dựa trên người dùng)}
+\label{sec:userknn-setup}
+UserKNN dự đoán dựa trên đánh giá của những người dùng tương tự. Độ tương
+đồng được tính bằng cosine giữa các hàng của ma trận điểm đánh giá $R$:
+\begin{equation}
+s_{uv}=\frac{R_u\cdot R_v}{\|R_u\|\|R_v\|},\qquad s_{uu}=0.
+\end{equation}
+Sau khi chọn $k$ người dùng có độ tương đồng cao nhất làm láng giềng,
+điểm dự đoán được tính như sau:
+\begin{equation}
+\hat r_{ui}=\frac{\sum_{v\in N_k(u)}s_{uv}R_{vi}}
+{\sum_{v\in N_k(u)}|s_{uv}|+10^{-8}}.
+\end{equation}
+Cùng một tập láng giềng được dùng để dự đoán cho mọi mục; ô chưa có
+đánh giá trong ma trận được gán bằng không. UserKNN của đồ án tính trên
+điểm đánh giá gốc, không áp dụng bước trừ điểm trung bình (mean-centering). Cornac UserKNN dùng cosine với mẫu số
+tính trên các mục cả hai người dùng cùng đánh giá, chọn láng giềng
+riêng cho từng mục và chuẩn hóa theo trọng số của các láng giềng đó.
+Phần dự đoán của Cornac dùng độ lệch điểm đánh giá so với trung bình người
+dùng. \texttt{mean\_centered=False} điều khiển ma trận dùng để tính độ tương đồng,
+không tắt bước trừ trung bình khi dự đoán từ điểm đánh giá.
+Vì vậy, thực nghiệm so sánh hai cách cài đặt UserKNN có cùng tham số $k$
+nhưng khác một số bước tính toán.
+
+\subsection{Phân rã ma trận (MF)}
+MF dự đoán điểm bằng cách kết hợp tích vô hướng của các vector nhân tố
+tiềm ẩn với điểm trung bình và độ lệch của người dùng, mục:
+\begin{equation}
+\hat r_{ui}=\mu+b_u+b_i+p_u^\top q_i.
+\end{equation}
+Với sai số $e_{ui}=r_{ui}-\hat r_{ui}$, thuật toán SGD có điều chuẩn cập
+nhật các vector và độ lệch sau mỗi tương tác. Thứ tự tương tác được xáo
+trộn ở mỗi epoch; các vector được lưu bằng kiểu \code{float32}.
+Mã hiện tại sao chép vector $p_u$ trước khi ghi giá trị mới vào ma trận
+người dùng. Nhờ đó, cập nhật $q_i$ dùng vector $p_u$ trước bước cập nhật,
+thống nhất với sai số đã tính cho tương tác đó.
+
+Đồ án khởi tạo bằng \texttt{default\_rng} với độ lệch chuẩn $0{,}1$; Cornac dùng
+\texttt{RandomState} với độ lệch chuẩn $0{,}01$ và phần cài đặt trên CPU giữ nguyên thứ tự các
+tương tác trong mỗi epoch. Do đó, cùng seed và các siêu tham số chính
+không bảo đảm hai mô hình có cùng tham số khởi tạo hay cùng quá trình học.
+
+\section{Cấu hình và môi trường}
+\begin{table}[H]\centering\small
+\caption{Cấu hình mô hình, đánh giá và môi trường sử dụng trong thực nghiệm.}
+\label{tab:configuration}
+\begin{tabularx}{\linewidth}{l >{\raggedright\arraybackslash}X}\toprule
+Thành phần & Cấu hình\\\midrule
+MF (hai hệ thống) & 10 nhân tố; \BenchmarkMFEpochs{} epoch; tốc độ học $0{,}01$; điều chuẩn $0{,}02$; dùng độ lệch (bias); seed=\BenchmarkSeed{}; không dừng sớm\\
+            \addlinespace
+            RecSys UserKNN & $k = \BenchmarkNeighbors{}$ láng giềng; độ tương đồng cosine; điểm gốc \\
+            \addlinespace
+            Cornac UserKNN & $k = \BenchmarkNeighbors{}$; cosine; \texttt{mean\_centered=False}; \texttt{weighting=None}; \code{amplify=1}; seed=\BenchmarkSeed{} \\
+            \addlinespace
+            Mô hình cơ sở & Tần suất tương tác trên tập huấn luyện \\
+            \addlinespace
+            Độ đo đánh giá & AUC, NDCG@10, Recall@10; ngưỡng mẫu dương = 4; seed chia tập = \BenchmarkSeed{} \\
+            \addlinespace
+            Môi trường & Python \BenchmarkPython{}; NumPy \BenchmarkNumpy{}; SciPy \BenchmarkScipy{}; Cornac \BenchmarkCornac{}; Windows 11 \\\bottomrule
+\end{tabularx}
+\end{table}
+
+Cả hai hệ thống dùng CPU; OpenBLAS được xác nhận chạy một luồng, Cornac
+được đặt \texttt{num\_threads=1}. RecSys chạy trước Cornac; mỗi mô hình được đo một
+lần và không chạy khởi động riêng. Hồ sơ lưu đầy đủ cấu hình mô hình,
+mã băm dữ liệu và bản chụp mã nguồn dùng trong lần đo.

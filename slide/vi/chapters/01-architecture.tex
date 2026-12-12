@@ -1,0 +1,67 @@
+\section{Phát biểu bài toán và kiến trúc hệ thống}
+
+\begin{frame}{1.1. Mục tiêu và phạm vi}
+    \begin{itemize}
+        \item Hệ thống dùng dữ liệu đánh giá phim~\cite{movielens} để học sở thích và gợi ý cho người dùng đã có trong tập huấn luyện.
+        \item OOP phân chia trách nhiệm, xác định giao diện chung và hỗ trợ mở rộng hệ thống:
+        \begin{itemize}
+            \item Bộ nạp hỗ trợ MovieLens \code{small}, 100K, 1M, 10M, 20M; benchmark chỉ dùng 100K.
+            \item Ba mô hình gợi ý: Popularity, UserKNN, phân rã ma trận (MF).
+            \item Ba độ đo đánh giá kết quả xếp hạng: AUC, NDCG, Recall
+            \item Dịch vụ FastAPI: gợi ý, ghi nhận phản hồi và đánh giá.
+        \end{itemize}
+    \end{itemize}
+    \medskip
+    Mục (item) là đối tượng được gợi ý; với MovieLens, mỗi mục là một phim.
+\end{frame}
+
+\begin{frame}{1.1. Phân công nhiệm vụ}
+    \begin{table}
+        \begin{tabularx}{\linewidth}{
+            @{}
+            >{\raggedright\arraybackslash}p{4cm}
+            >{\centering\arraybackslash}p{2cm}
+            >{\raggedright\arraybackslash}X
+            @{}
+        }
+            \toprule
+            \textbf{Thành viên} &
+            \textbf{MSSV} &
+            \textbf{Phần phụ trách} \\
+            \midrule
+            Nguyễn Xuân Hoàng & 25122021 & Trưởng nhóm và triển khai hệ thống \\
+            Nguyễn Châu Tuấn Kiệt & 25122026 & Tầng đánh giá \\
+            Đặng Lê Hưng Thịnh & 25122042 & Tầng dữ liệu \\
+            Ngô Phạm Hồng Thức & 25122044 & Các mô hình gợi ý \\
+            \bottomrule
+        \end{tabularx}
+    \end{table}
+\end{frame}
+
+\begin{frame}{1.2. Kiến trúc hệ thống}
+    \centering
+    \includegraphics[
+        width=\linewidth,
+        height=0.82\textheight,
+        keepaspectratio
+    ]{figures/diagrams/01-overall-architecture.pdf}
+\end{frame}
+
+\begin{frame}{1.3. Giao diện giữa các thành phần}
+    \begin{table}
+        \centering
+        \small
+        \resizebox{\textwidth}{!}{
+        \begin{tabularx}{\linewidth}{l >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}X}\toprule
+        \textbf{Phương thức} & \textbf{Đầu vào} & \textbf{Đầu ra}\\\midrule
+        \code{Reader.read} & Tệp, định dạng, ký tự phân cách & Danh sách bộ ba UIR hoặc bộ bốn UIRT\\
+        \code{Dataset.build} & Danh sách tương tác UIR/UIRT & Đối tượng \code{Dataset}\\
+        \code{BaseRecommender.fit} & Tập huấn luyện; tập xác thực tùy chọn & Chính đối tượng mô hình sau huấn luyện\\
+        \code{BaseRecommender.rank} & Chỉ số người dùng và các mục ứng viên & Danh sách đã xếp hạng; điểm theo thứ tự ứng viên đầu vào\\
+        \code{RankingMetric.compute} & Giá trị thực tế và dự đoán & Giá trị độ đo cho một người dùng\\
+        \code{BaseMethod.evaluate} & Mô hình và danh sách độ đo & \code{Result} cho tập kiểm thử/xác thực\\
+        \code{Experiment.run} & Cách đánh giá, mô hình và độ đo đã lưu khi khởi tạo & \code{ExperimentResult}; hiển thị bảng, ghi JSON/TXT\\\bottomrule
+        \end{tabularx}
+        }
+    \end{table}
+\end{frame}

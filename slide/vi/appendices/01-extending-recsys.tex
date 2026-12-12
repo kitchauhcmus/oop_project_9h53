@@ -1,0 +1,66 @@
+\begin{frame}{Phụ lục A.1. Thêm bộ dữ liệu: Netflix Prize}
+\begin{enumerate}
+\item \textbf{Tạo lớp:} \code{NetflixPrizeDataset(Dataset)} trong
+\path{recsys/datasets/netflix.py}; dùng lại ánh xạ ID của lớp cha.
+Chuyển khối \code{MovieID:} từ Kaggle thành CSV UIR/UIRT trước khi đọc.
+\medskip
+\item \textbf{Cài đặt và xuất:} \code{netflix.load_feedback()} gọi
+\code{Reader.read()} có sẵn; \code{from_feedback()} gọi \code{cls.build()}.
+Nhập module và lớp trong \path{recsys/datasets/__init__.py}.
+\medskip
+\item \textbf{Kiểm thử dữ liệu và lỗi:} CSV, ánh xạ, điểm, timestamp,
+cặp trùng; tệp thiếu/rỗng, trường thiếu, NaN/Inf, cấu hình sai.
+Kiểm tra Reader được truyền vào, cache hai biến thể và lỗi mạng bằng mô phỏng.
+\medskip
+\item \textbf{Tích hợp:} Model nhận class con; BaseMethod nhận các dòng.
+Giải quyết cặp trùng trước khi chia. Dùng CSV nhỏ cho ví dụ;
+mirror Cornac trả HTTP 403 khi kiểm tra, có thể dùng dữ liệu Kaggle cục bộ.
+\end{enumerate}
+\medskip
+{\small Nguồn: Kaggle Netflix Prize. Chi tiết:\par
+\path{recsys/docs/add-dataset.md}}
+\end{frame}
+
+\begin{frame}{Phụ lục A.2. Thêm độ đo xếp hạng: Precision}
+\begin{enumerate}
+\item \textbf{Tạo lớp:} \code{Precision(RankingMetric)} trong
+\path{recsys/metrics/precision.py}. Precision@K = số mẫu dương trong Top-K / K.
+K dương vẫn là mẫu số khi danh sách ngắn hơn K; K=$-1$ dùng chiều dài danh sách.
+\medskip
+\item \textbf{Cài đặt giao diện:} \code{compute(gt_pos, pd_rank, **kwargs)}.
+K dương với dữ liệu rỗng cho 0; K=$-1$ với danh sách rỗng cho NaN.
+Thiếu đối số, None và sai chiều phải có hành vi rõ ràng.
+\medskip
+\item \textbf{Xuất lớp và dùng API:} Import tại
+\path{recsys/metrics/__init__.py}, thêm vào \texttt{\_\_all\_\_}.
+Nếu cần API, đăng ký \code{Precision} tại \texttt{ALLOWED\_METRIC\_NAMES};
+đây là bước tùy chọn, chưa áp dụng cho serving hiện tại.
+\medskip
+\item \textbf{Kiểm thử:} Kết quả tính tay, K quá lớn/sai, K=$-1$,
+dữ liệu rỗng/thiếu, danh sách K và Experiment; thêm test API nếu đăng ký.
+\end{enumerate}
+\medskip
+{\small Đã triển khai; quy ước mẫu số đối chiếu Cornac.
+Chi tiết: \path{recsys/docs/add-metric.md}}
+\end{frame}
+
+\begin{frame}{Phụ lục A.3. Thêm mô hình gợi ý: GlobalAvg}
+\begin{enumerate}
+\item \textbf{Tạo lớp:} \code{GlobalAvgRecommender(BaseRecommender)} trong
+\path{recsys/models/global_avg.py}. Dự đoán bằng trung bình điểm toàn bộ train,
+cùng baseline GlobalAvg có trong Cornac.
+\medskip
+\item \textbf{Cài đặt hai phương thức:} \code{_fit_internal(train_set)}
+tính lại trung bình; \code{_score_all_items(inner_uid)} trả vector một điểm
+cho mỗi mục. Dùng lại kiểm tra trạng thái, ID, gợi ý và lưu/nạp của lớp cha.
+\medskip
+\item \textbf{Xuất lớp:} Import tại \path{recsys/models/__init__.py}, thêm
+vào \texttt{\_\_all\_\_}, rồi truyền instance vào Experiment.
+\medskip
+\item \textbf{Kiểm thử:} Trung bình tính tay, lọc mục đã xem, K sai/quá lớn,
+fit lại, save/load; train thiếu/rỗng/NaN, chưa fit và ID lạ.
+Model nhẹ, không cá nhân hóa; mọi mục hòa điểm nên không khẳng định thứ tự Top-K.
+\end{enumerate}
+\medskip
+{\small Đã triển khai và kiểm thử. Chi tiết: \path{recsys/docs/add-model.md}}
+\end{frame}
