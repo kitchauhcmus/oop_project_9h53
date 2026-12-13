@@ -42,13 +42,13 @@ Run commands from the repository root. The source package is used directly from 
   - **Baselines & Neighborhood:** `GlobalAvgRecommender`, `PopularityRecommender`, sparse `UserKNNRecommender`.
   - **Latent Factor:** vectorized `MatrixFactorization` (SGD), `NMF` (with optional bias), and `BPR` — all supporting optional `EarlyStopping`.
   - **Basket & Sequential:** `UPCF` (Next-Basket, `rank_basket`), `BasketItemKNN` (Within-Basket, `rank_within_basket`), and `FPMC` (Next-Item, `rank_next_item`).
-  - **Online updates:** incremental `partial_fit()` on `GlobalAvgRecommender`, `PopularityRecommender`, `UserKNNRecommender`, `MatrixFactorization`, and `BPR`.
+  - **Online updates:** incremental `partial_fit()` on all 9 models (`GlobalAvgRecommender`, `PopularityRecommender`, `UserKNNRecommender`, `MatrixFactorization`, `NMF`, `BPR`, `UPCF`, `FPMC`, and `BasketItemKNN`).
 - **Metrics & Experiments (`recsys.metrics`, `recsys.experiment`):**
   - **Ranking metrics:** `AUC` (with optional `tie_weight`, $O((P+N)\log N)$ via `searchsorted`), `NDCG@K`, `Precision@K`, `Recall@K`.
   - **Rating metrics:** `MAE`, `MSE`, `RMSE`.
   - Print `Experiment` comparison tables and export full-precision JSON plus text reports.
 - **Serving (`recsys.serving`):**
-  - FastAPI service exposing `/recommend`, `/recommend/within-basket`, `/recommend/next-item`, `/feedback` (with live seen filtering, `partial_fit()`, and optional `basket_id`), `/retrain` (atomic model swap), and `/evaluate` (all 7 metrics).
+  - FastAPI service exposing `/recommend` (with optional `fallback_popular=true` cold-start fallback), `/recommend/within-basket`, `/recommend/next-item`, `/feedback` (live seen filtering, 9/9 `partial_fit()`, optional `basket_id`), `/retrain` (context-preserving atomic model swap + optional `persist=true`), and `/evaluate` (all 7 metrics).
 
 ## Repository Structure
 
@@ -70,7 +70,7 @@ oop_project_9h53/
 │   ├── selected-run.json       # Pinned run ID and artifact hashes
 │   └── results/                # Tracked summaries; detailed generated files stay local
 ├── examples/                   # Offline demos and UIRT / Ta Feng / Next-Item / Within-Basket experiments
-├── tests/                      # Unit and integration tests by layer (680 tests, 63 subtests)
+├── tests/                      # Unit and integration tests by layer (685 tests, 63 subtests)
 ├── submission/                 # Submitted report.pdf and slide.pdf
 ├── data/                       # Ignored local datasets, models, feedback, and results
 ├── main.py                     # Main MovieLens 100K workflow
@@ -215,11 +215,11 @@ Open [Swagger UI](http://127.0.0.1:8080/docs). A model directory selects the lat
 
 | Method | Endpoint | Purpose |
 | --- | --- | --- |
-| GET | `/recommend?uid=1&k=10&remove_seen=true` | Recommend items to a known user (basket-aware for `UPCF`, respects live feedback when `remove_seen=true`; use `remove_seen=false` for repeat grocery items) |
+| GET | `/recommend?uid=1&k=10&remove_seen=true` | Recommend items to a user (basket-aware for `UPCF`, respects live feedback when `remove_seen=true`, optional `fallback_popular=true` for unknown users) |
 | POST | `/recommend/within-basket` | Cart completion given `current_basket` (`BasketItemKNN` or static fallback) |
 | POST | `/recommend/next-item` | Sequential next-item recommendation given `recent_items` (`FPMC` or static fallback) |
-| POST | `/feedback?uid=1&iid=50&rating=5` | Log feedback (optional `basket_id`), update `live_seen`, and apply `partial_fit()` when supported |
-| POST | `/retrain` | Retrain the loaded model on base `train_set` + `feedback.csv` and atomically swap it live |
+| POST | `/feedback?uid=1&iid=50&rating=5` | Log feedback (optional `basket_id`), update `live_seen`, and apply `partial_fit()` across all 9 models |
+| POST | `/retrain?persist=false` | Retrain on base `train_set` + `feedback.csv` (preserving `BasketDataset`/`UIRT`), atomically swap live, and optionally persist to `MODEL_PATH` |
 | POST | `/evaluate` | Evaluate using `AUC`, `NDCG`, `Recall`, `Precision`, `MAE`, `MSE`, or `RMSE` |
 
 Schema/query failures return 422, unknown recommendation users 404, unavailable model state 503, unusable evaluation input 400, and unexpected internal failures 500. See the [serving guide](recsys/serving/README.md) for JSON examples and the full error contract.
@@ -231,7 +231,7 @@ python -m pytest tests -q
 python -m pytest tests/models tests/serving -q
 ```
 
-Tests use local fixtures, temporary files, and mocked downloads (**680 tests, 63 subtests**). They cover success paths, missing/invalid data, duplicate pairs, split isolation, ranking & rating metrics, sequential/basket evaluation, `partial_fit()`, persistence, and HTTP error handling. See [tests/README.md](tests/README.md) for the suite structure.
+Tests use local fixtures, temporary files, and mocked downloads (**685 tests, 63 subtests**). They cover success paths, missing/invalid data, duplicate pairs, split isolation, ranking & rating metrics, sequential/basket evaluation, `partial_fit()`, persistence, and HTTP error handling. See [tests/README.md](tests/README.md) for the suite structure.
 
 The documentation under `recsys/docs/` includes:
 
