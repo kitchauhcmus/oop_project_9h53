@@ -16,8 +16,8 @@ vụ tại Mục~\ref{sec:add-serving}) và ví dụ xuyên suốt ở
 Chương~\ref{chap:phase2-experiments}, khi muốn mở rộng hệ thống sang một kiểu
 bài toán gợi ý mới (như \emph{Next-Item}, \emph{Next-Basket},
 \emph{Within-Basket}, hoặc hướng tiếp theo là \emph{Bundle Recommendation} và
-\emph{Session-based ẩn danh}), nhóm chỉ cần đi qua đúng 5 tầng độc lập theo
-Bảng~\ref{tab:layer-blueprint}:
+\emph{Session-based ẩn danh}), nhóm chỉ cần đi qua đúng 4 tầng kiến trúc độc
+lập kèm nhóm kiểm thử tương ứng theo Bảng~\ref{tab:layer-blueprint}:
 
 \begin{table}[H]\centering\scriptsize
 \setlength{\tabcolsep}{4pt}
@@ -26,7 +26,7 @@ Bảng~\ref{tab:layer-blueprint}:
 \label{tab:layer-blueprint}
 \begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{1.65cm}>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}X@{}}\toprule
 \textbf{Tầng} & \textbf{Next-Item} \textit{(đã làm)} & \textbf{Next-Basket} \textit{(đã làm)} & \textbf{Within-Basket} \textit{(đã làm)} & \textbf{Bundle} \textit{(hướng tiếp)} \\\midrule
-\textbf{1. Data \& Dataset} & \code{UIRT}, \code{SequentialDataset}; \code{USIT}/\code{SIT} cho phiên ẩn danh. & \code{UBI}/\code{UBIT}/\code{UBITJson}, \code{BasketDataset} (\code{baskets}, \code{extra_data}). & Tái sử dụng \code{UBIT}/\code{UBITJson} và \code{BasketDataset}. & \code{BundleDataset} lưu 3 ma trận (\code{U-I}, \code{U-B}, \code{B-I}) và \code{bid_map}. \\
+\textbf{1. Data \& Dataset} & \code{UIRT}, \code{SequentialDataset}; \code{USIT}/\code{SIT} (+Json) cho phiên ẩn danh. & \code{UBI}/\code{UBIT}/\code{UBITJson}, \code{BasketDataset} (\code{baskets}, \code{extra_data}). & Tái sử dụng \code{UBI}/\code{UBIT}/\code{UBITJson} và \code{BasketDataset}. & \code{BundleDataset} lưu 3 ma trận (\code{U-I}, \code{U-B}, \code{B-I}) và \code{bid_map}. \\
 \textbf{2. Eval \& Metrics} & \code{NextItemEvaluation} (chia chuỗi theo user, 4 độ đo xếp hạng). & \code{NextBasketEvaluation} (chia giỏ theo thời gian, cho mua lặp). & \code{WithinBasketEvaluation} (che nửa sau giỏ đích, loại giỏ hiện tại). & \code{BundleEvaluation} (xếp hạng trên tập \emph{gói} ứng viên). \\
 \textbf{3. Models (ISP)} & \code{BaseNextItem-} \code{Recommender} (\code{rank_next_item}) $\to$ \code{FPMC}. & \code{BaseNextBasket-} \code{Recommender} (\code{rank_basket}) $\to$ \code{UPCF}. & \code{BaseWithinBasket-} \code{Recommender} $\to$ \code{BasketItemKNN}. & \code{BaseBundle-} \code{Recommender} (\code{rank_bundles}) $\to$ mô hình gói. \\
 \textbf{4. Serving HTTP} & \code{POST /recommend/}\allowbreak\code{next-item} nhận \code{recent_items}. & \code{GET /recommend} (\code{remove_seen=false}), \code{basket_id} ở \code{/feedback}. & \code{POST /recommend/}\allowbreak\code{within-basket} nhận \code{current_basket}. & \code{GET /recommend/}\allowbreak\code{bundles} trả \code{bundle_id} kèm sản phẩm. \\
@@ -52,7 +52,7 @@ mã; (2)~các tầng chỉ giao tiếp qua lớp trừu tượng và kiểu dữ
 \begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{1.9cm}>{\raggedright\arraybackslash\hsize=0.78\hsize}X>{\raggedright\arraybackslash\hsize=1.22\hsize}X@{}}\toprule
 \textbf{Khía cạnh} & \textbf{Giai đoạn~1 (Chương~\ref{chap:limitations})} & \textbf{Mở rộng ở Giai đoạn~2} \\\midrule
 Chia dữ liệu & Chỉ có \code{RatioSplit} ngẫu nhiên, dễ rò rỉ tương lai. & Thêm \code{TimestampSplit}, \code{NextItem-}, \code{NextBasket-} và \code{WithinBasketEvaluation}. \\
-Độ đo & Chỉ có xếp hạng; thiếu \code{Precision} và độ đo sai số trên HTTP. & Thêm \code{RatingMetric} (\code{MAE}, \code{MSE}, \code{RMSE}), \code{AUC(tie_weight)} và đủ 7~độ đo ở \code{/evaluate}. \\
+Độ đo & Chỉ có xếp hạng; thiếu \code{Precision} và độ đo sai số trên HTTP. & Thêm \code{Precision}, \code{RatingMetric} (\code{MAE}, \code{MSE}, \code{RMSE}), \code{AUC(tie_weight)} và đủ 7~độ đo ở \code{/evaluate}. \\
 Mô hình \& Hiệu năng & 3~mô hình tĩnh; \code{MF} chậm; \code{UserKNN} ma trận dày tốn RAM. & Thêm 6~mô hình (\code{GlobalAvg}, \code{NMF}, \code{BPR}, \code{UPCF}, \code{FPMC}, \code{BasketItemKNN}), \code{EarlyStopping}; \code{UserKNN} CSR thưa, \code{MF} mini-batch. \\
 Dịch vụ HTTP & \code{/feedback} chỉ ghi CSV; chưa hỗ trợ cold-start và đa bài toán. & Thêm \code{_live_seen}, \code{partial_fit()}, \code{/retrain} (\code{persist=true}), \code{fallback_popular} và 2~API ngữ cảnh. \\
 \bottomrule
@@ -65,7 +65,7 @@ Dịch vụ HTTP & \code{/feedback} chỉ ghi CSV; chưa hỗ trợ cold-start v
     \code{extra_data} (\code{quantity}, \code{price}) đã lưu trong
     \code{BasketDataset} để gán trọng số hoặc xây dựng mô hình nhận biết ngữ
     cảnh.
-    \item \textbf{Đánh giá phiên ẩn danh (\code{USIT}/\code{SIT}):} Nối các
+    \item \textbf{Đánh giá phiên ẩn danh (\code{USIT}/\code{SIT} và biến thể \code{Json}):} Nối các
     parser phiên có sẵn trong \code{Reader} vào một bộ đánh giá theo
     \code{session_id} cho các tập dữ liệu như Yoochoose hoặc Diginetica.
     \item \textbf{Bundle Recommendation và học sâu trên GPU:} Triển khai luồng
@@ -78,8 +78,8 @@ Dịch vụ HTTP & \code{/feedback} chỉ ghi CSV; chưa hỗ trợ cold-start v
 \label{sec:phase2-conclusion}
 
 Qua hai giai đoạn, đồ án đã phát triển từ một hệ thống gợi ý phim cơ bản
-(3~mô hình, 2~phương pháp chia, 3~độ đo, 3~điểm cuối HTTP, 450~test) thành một
-nền tảng hướng đối tượng đa bài toán hoàn chỉnh (9~mô hình, 6~phương pháp đánh
-giá, 7~độ đo, 6~điểm cuối HTTP hỗ trợ cập nhật trực tuyến và 685~ca kiểm thử
-tự động). Toàn bộ quá trình mở rộng trong Phần~III là minh chứng trực tiếp cho
-khả năng bảo trì và mở rộng của kiến trúc OOP đã thiết kế ở Phần~I.
+(3~mô hình, 2~bộ đánh giá, 3~độ đo, 3~điểm cuối HTTP, 227~ca kiểm thử + 50~subtests)
+thành một nền tảng hướng đối tượng đa bài toán hoàn chỉnh (9~mô hình, 6~bộ đánh
+giá, 7~độ đo, 6~điểm cuối HTTP hỗ trợ cập nhật trực tuyến và 685~ca kiểm thử +
+63~subtests). Toàn bộ quá trình mở rộng trong Phần~III là minh chứng trực tiếp
+cho khả năng bảo trì và mở rộng của kiến trúc OOP đã thiết kế ở Phần~I.

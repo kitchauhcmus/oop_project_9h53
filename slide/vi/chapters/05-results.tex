@@ -9,7 +9,7 @@
 \textbf{Recall@K:}
 \[\text{Recall@K}(u) = \frac{|P_u \cap L_u^K|}{|P_u|}\]
 \textbf{NDCG@K} (nhị phân):
-\[\text{DCG@K}(u)=\sum_{j=1}^{\min(K,|L_u|)}\frac{2^{rel_{u,j}}-1}{\log_2(j+1)}\]
+\[\text{DCG@K}(u)=\sum_{j=1}^{\min(K,|L_u|)}\frac{2^{rel_{u,j}}-1}{\log_2(j+1)},\;\text{NDCG@K}=\frac{\text{DCG@K}}{\text{IDCG@K}}\]
 \textbf{AUC} (hòa điểm đóng góp $0$):
 \[\text{AUC}(u)=\frac{1}{|P_u||N_u|}\sum_{i\in P_u}\sum_{j\in N_u}\mathbb{I}[s(u,i)>s(u,j)]\]
 {\tiny Giá trị không xác định là \code{NaN} (JSON: \code{null}).}

@@ -90,8 +90,8 @@
     - \_COLUMN\_ALIASES, \_FORMAT\_KEYS, \_ROW\_PARSERS
     \nodepart{third}
     + read(file\_path, fmt, sep, skip\_lines)\\
-    - \_iter\_non\_empty\_rows() \textit{(streaming)}\\
-    - \_filter\_uir(), \_filter\_basket()
+    - \_filter\_uir(rows), \_filter\_basket(rows)\\
+    \textit{(module uses \_iter\_non\_empty\_rows)}
 };
 
 \node[umlclass=3.8cm, below=1.0cm of reader] (ratingreader) {

@@ -62,22 +62,22 @@
 % --- EarlyStopping helper ---
 \node[umlutil, right=1.8cm of base] (es) {
     \textbf{EarlyStopping}\\
-    + patience, min\_delta, mode\\
-    + update(metric, epoch, state)\\
-    + best\_state, best\_epoch
+    + patience, min\_delta, higher\_better\\
+    + update(value, epoch, snapshot)\\
+    + best\_state, best\_epoch, best\_value
 };
 
 % --- Static Models (row 2) ---
-\node[umlclass=2.7cm, below left=1.25cm and 3.4cm of base] (global) {
-    \textbf{GlobalAvg}
+\node[umlclass=3.1cm, below left=1.25cm and 4.0cm of base] (global) {
+    \textbf{GlobalAvgRecommender}
     \nodepart{second}
     - \_mean, \_sum, \_count
     \nodepart{third}
     + partial\_fit()
 };
 
-\node[umlclass=3.3cm, right=0.35cm of global] (pop) {
-    \textbf{Popularity}
+\node[umlclass=3.3cm, right=0.3cm of global] (pop) {
+    \textbf{PopularityRecommender}
     \nodepart{second}
     - \_item\_counts\\
     - \_item\_popularity\_scores
@@ -86,8 +86,8 @@
     + partial\_fit()
 };
 
-\node[umlclass=3.0cm, right=0.35cm of pop] (knn) {
-    \textbf{UserKNN}
+\node[umlclass=3.1cm, right=0.3cm of pop] (knn) {
+    \textbf{UserKNNRecommender}
     \nodepart{second}
     - \_k\_neighbors\\
     - \_R, \_R\_norm (CSR)
@@ -95,7 +95,7 @@
     + partial\_fit()
 };
 
-\node[umlclass=3.2cm, right=0.35cm of knn] (mf) {
+\node[umlclass=3.1cm, right=0.3cm of knn] (mf) {
     \textbf{MatrixFactorization}
     \nodepart{second}
     - \_P, \_Q, \_u\_bias, \_i\_bias\\
@@ -104,16 +104,16 @@
     + partial\_fit()
 };
 
-\node[umlclass=2.7cm, right=0.35cm of mf] (nmf) {
+\node[umlclass=2.9cm, right=0.3cm of mf] (nmf) {
     \textbf{NMF}
     \nodepart{second}
     - \_P, \_Q, \_use\_bias\\
-    - \_bias\_reg
+    - \_bias\_reg, \_mu
     \nodepart{third}
-    + \_fit\_internal(), partial\_fit()
+    + partial\_fit()
 };
 
-\node[umlclass=2.7cm, right=0.35cm of nmf] (bpr) {
+\node[umlclass=2.7cm, right=0.3cm of nmf] (bpr) {
     \textbf{BPR}
     \nodepart{second}
     - \_P, \_Q, \_i\_bias\\
@@ -160,7 +160,8 @@
     \textbf{UPCF}
     \nodepart{second}
     - \_U (CSR), \_row\_norms, \_pop\\
-    - recency, asymmetry, locality, w
+    - \_recency, \_asymmetry, \_locality\\
+    - \_popularity\_weight, \_k\_neighbors
     \nodepart{third}
     \# \_score\_basket(), + partial\_fit()
 };
@@ -168,7 +169,7 @@
 \node[umlclass=4.7cm, below=0.85cm of baseni] (fpmc) {
     \textbf{FPMC}
     \nodepart{second}
-    - \_V\_UI, \_V\_IU, \_V\_IL, \_V\_LI
+    - \_VUI, \_VIU, \_VIL, \_VLI, \_last\_item
     \nodepart{third}
     \# \_score\_next\_item(), + partial\_fit()
 };
@@ -177,7 +178,7 @@
     \textbf{BasketItemKNN}
     \nodepart{second}
     - \_S (sparse item-item cosine)\\
-    - \_pop, k\_neighbors
+    - \_pop, \_k\_neighbors
     \nodepart{third}
     \# \_score\_within\_basket(), + partial\_fit()
 };

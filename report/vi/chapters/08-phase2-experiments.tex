@@ -53,8 +53,8 @@ tầng dữ liệu triển khai bốn nâng cấp gắn kết:
 \begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{3.4cm}>{\raggedright\arraybackslash}p{4.0cm}X@{}}\toprule
 Thành phần Data Layer & Giai đoạn~1 (Common RecSys) & Giai đoạn~2 (Next-Basket \& Mở rộng) \\\midrule
 \path{recsys/utils/download.py} & \code{cached_file()}, tải ZIP, ghi tạm \code{.part} & Tái sử dụng 100\% (chỉ bổ sung header \code{User-Agent}). \\
-\path{recsys/data/reader.py} & \code{UIR}, \code{UIRT} & Thêm \code{UBI}, \code{UBIT}, \code{UBITJson} (và \code{USIT}, \code{SIT}), đọc luồng và \code{_filter_basket()}. \\
-\path{recsys/datasets/} & \code{movielens.py}, \code{netflix.py} & Thêm \code{tafeng.py} (\code{load_basket()}). \\
+\path{recsys/data/reader.py} & \code{UIR}, \code{UIRT} & Thêm \code{UBI}, \code{UBIT}, \code{UBITJson} (và \code{USIT}, \code{USITJson}, \code{SIT}, \code{SITJson}), đọc luồng và \code{_filter_basket()}. \\
+\path{recsys/datasets/} & \code{movielens.py} & Thêm \code{netflix.py} (ví dụ mở rộng) và \code{tafeng.py} (\code{load_basket()}). \\
 \path{recsys/data/dataset.py} & \code{Dataset} (\code{uir_tuple}, \code{csr_matrix}) & Thêm \code{BasketDataset} (chuỗi giỏ hàng) và \code{SequentialDataset} (\code{sequences}). \\
 \bottomrule
 \end{tabularx}
@@ -93,9 +93,11 @@ sang bài toán Next-Basket:
 \begin{itemize}
     \item \code{rank()} không nhận ngữ cảnh
 \code{history_baskets}; 
-    \item Nếu thêm sẵn \code{rank_basket()} lên
-\code{BaseRecommender}, mọi mô hình tĩnh sẽ mất cơ chế bộ nhớ đệm
-\code{static_ranking} trong tầng đánh giá; và 
+    \item Nếu thêm sẵn \code{rank_basket()} lên \code{BaseRecommender}, lớp cha
+    sẽ bị phình giao diện với hợp đồng giỏ hàng không liên quan đến mô hình
+    tĩnh, đồng thời làm mờ ranh giới để \code{ContextRanking} phân biệt giữa mô
+    hình chuyên biệt (cài đè \code{rank_basket()}) với mô hình tĩnh dự phòng qua
+    \code{rank()}; và 
     \item Lịch sử giỏ khi đánh giá hoặc
 phục vụ có thể chứa mục lạ hoặc giỏ rỗng cần làm sạch trước khi chấm điểm.
 \end{itemize}
@@ -134,7 +136,7 @@ và chấm điểm theo ba bước:
     với thành phần $10^{-6}\cdot\mathrm{pop}$ dùng để phá thế hòa và làm
     fallback khi lịch sử giỏ rỗng. Ví dụ, nếu người dùng trong 2 giỏ gần nhất
     mua \texttt{[Sữa, Trứng]} và \texttt{[Sữa, Bơ]} còn láng giềng giống nhất
-    hay mua \texttt{[Sữa, Bơ, Trứng]}, \emph{Sữa} giữ hạng~1 nhờ mua lặp
+    hay mua \texttt{[Sữa, Bơ, Bánh mì]}, \emph{Sữa} giữ hạng~1 nhờ mua lặp
     ($\mathrm{UP}$ cao) và \emph{Bơ} vượt lên trên \emph{Trứng} nhờ tín hiệu
     cộng tác ($\mathrm{CF}$ cao). Mọi sản phẩm đã mua vẫn được giữ lại làm ứng
     viên thay vì che $-\infty$.
@@ -158,15 +160,18 @@ rộng lên Ta Feng (\proseCount{817741} dòng, \proseCount{23800} sản phẩm)
 (1)~\code{UserKNNRecommender} chuyển từ ma trận dày (~7\,GB RAM) sang
 \code{scipy.sparse.csr_matrix} + \code{np.argpartition}; (2)~\code{AUC} chuyển
 từ $O(P\cdot N)$ sang $O((P+N)\log N)$ bằng \code{np.searchsorted}; và
-(3)~\code{MatrixFactorization} vector hóa mini-batch SGD bằng \code{np.add.at}
-kết hợp bộ nhớ đệm chiết khấu cho \code{NDCG}.
+(3)~\code{MatrixFactorization} bổ sung tùy chọn vector hóa mini-batch SGD
+(\code{batch_size} dùng \code{np.add.at}) cùng bộ nhớ đệm chiết khấu cho
+\code{NDCG} (trên thực nghiệm Ta Feng mặc định \code{batch_size=None}, thời
+gian huấn luyện giảm xuống 73{,}00\,s nhờ \code{BasketDataset} khử trùng lặp
+cặp \code{(user, item)} trước khi đưa vào vòng lặp SGD).
 
 \begin{table}[H]\centering\small
 \caption{Hiệu quả tối ưu thời gian chạy trên toàn bộ tập Ta Feng (\proseCount{817741} dòng).}
 \label{tab:phase2-speedup}
 \begin{tabular}{lrrr}\toprule
 Thành phần đo đạc & Trước tối ưu & Sau tối ưu & Mức tăng tốc \\\midrule
-Huấn luyện \code{UserKNNRecommender} & 211{,}87\,s & 0{,}024\,s & $>8{,}000\times$ \\
+Huấn luyện \code{UserKNNRecommender} & 211{,}87\,s & 0{,}024\,s & $>8\,000\times$ \\
 Huấn luyện \code{MatrixFactorization} (20 epoch) & 279{,}15\,s & 73{,}00\,s & $3{,}8\times$ \\
 Đánh giá Test \code{PopularityRecommender} & 146{,}53\,s & 12{,}52\,s & $11{,}7\times$ \\
 Đánh giá Test \code{BPR} & 158{,}33\,s & 18{,}39\,s & $8{,}6\times$ \\
@@ -228,7 +233,7 @@ Thực nghiệm dùng kịch bản \path{examples/tafeng_ubitjson_experiment.py}
 Mô hình & AUC & NDCG@10 & Precision@10 & Recall@10 & Train (s) & Test (s) \\\midrule
 \code{GlobalAvgRecommender} & 0{,}0000 & 0{,}0001 & 0{,}0001 & 0{,}0001 & 0{,}0036 & 9{,}45 \\
 \code{PopularityRecommender} & 0{,}8595 & 0{,}0593 & 0{,}0251 & 0{,}0695 & 0{,}0053 & 12{,}52 \\
-\textbf{\code{UPCF}} & 0{,}8643 & \textbf{0{,}1021} & \textbf{0{,}0543} & \textbf{0{,}1148} & \textbf{0{,}4286} & 52{,}55 \\
+\textbf{\code{UPCF}} & 0{,}8643 & \textbf{0{,}1021} & \textbf{0{,}0543} & \textbf{0{,}1148} & 0{,}4286 & 52{,}55 \\
 \code{UserKNNRecommender} & 0{,}1082 & 0{,}0725 & 0{,}0334 & 0{,}0725 & 0{,}0237 & 28{,}97 \\
 \code{MatrixFactorization} & 0{,}4982 & 0{,}0001 & 0{,}0001 & 0{,}0001 & 72{,}9977 & 18{,}49 \\
 \code{NMF} & 0{,}5456 & 0{,}0000 & 0{,}0000 & 0{,}0000 & 1{,}3018 & 18{,}30 \\
@@ -254,7 +259,7 @@ Feng (\code{test_size=0.2}, \code{val_size=0.1}, seed~123):
 Mô hình & AUC & NDCG@10 & Precision@10 & Recall@10 & Train (s) & Test (s) \\\midrule
 \code{PopularityRecommender} & 0{,}8573 & 0{,}0379 & 0{,}0142 & 0{,}0474 & 0{,}0050 & 11{,}63 \\
 \textbf{\code{UPCF}} & 0{,}8547 & \textbf{0{,}0688} & \textbf{0{,}0300} & \textbf{0{,}0888} & 0{,}4290 & 80{,}09 \\
-\textbf{\code{BasketItemKNN}} & \textbf{0{,}8644} & 0{,}0675 & 0{,}0271 & 0{,}0706 & \textbf{0{,}5013} & \textbf{14{,}97} \\
+\textbf{\code{BasketItemKNN}} & \textbf{0{,}8644} & 0{,}0675 & 0{,}0271 & 0{,}0706 & 0{,}5013 & 14{,}97 \\
 \bottomrule
 \end{tabular}
 \end{table}

@@ -26,10 +26,12 @@ cả ba độ đo AUC, NDCG@10 và Recall@10 được tính trên
 
 Phần III trình bày Giai đoạn 2 mở rộng trực tiếp trên kiến trúc Phần I: bổ sung
 bộ đọc streaming cho dữ liệu giỏ hàng và phiên (\texttt{UBI}, \texttt{UBIT},
-\texttt{UBITJson}, \texttt{USIT}, \texttt{SIT}), hai lớp \texttt{BasketDataset}
-và \texttt{SequentialDataset}, các mô hình mới (\texttt{NMF}, \texttt{BPR},
-\texttt{UPCF}, \texttt{FPMC}, \texttt{BasketItemKNN}), các phương pháp đánh giá
-theo thời gian và giỏ hàng, nhóm độ đo sai số điểm (\texttt{MAE}, \texttt{MSE},
-\texttt{RMSE}), tối ưu hiệu năng CPU và cập nhật phản hồi trực tuyến trên tầng
-phục vụ FastAPI. Kết quả được kiểm chứng qua bốn thực nghiệm trên MovieLens
-100K và Ta Feng (\proseCount{817741} dòng) cùng bộ 685 ca kiểm thử tự động.
+\texttt{UBITJson}, \texttt{USIT}, \texttt{USITJson}, \texttt{SIT},
+\texttt{SITJson}), hai lớp \texttt{BasketDataset} và \texttt{SequentialDataset},
+các mô hình mới (\texttt{GlobalAvg}, \texttt{NMF}, \texttt{BPR}, \texttt{UPCF},
+\texttt{FPMC}, \texttt{BasketItemKNN}), các phương pháp đánh giá theo thời gian
+và giỏ hàng, độ đo \texttt{Precision} cùng nhóm sai số điểm (\texttt{MAE},
+\texttt{MSE}, \texttt{RMSE}), tối ưu hiệu năng CPU và cập nhật phản hồi trực
+tuyến trên tầng phục vụ FastAPI. Kết quả được kiểm chứng qua bốn thực nghiệm
+trên MovieLens 100K và Ta Feng (\proseCount{817741} dòng) cùng bộ 685 ca kiểm
+thử tự động.

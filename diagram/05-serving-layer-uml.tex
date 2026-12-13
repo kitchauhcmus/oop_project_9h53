@@ -43,11 +43,11 @@
 \begin{tikzpicture}[node distance=0.48cm and 1.2cm]
 
 % --- Left Column: HTTP Endpoints ---
-\node[endpoint] (ep1) {\textbf{GET /recommend}\\uid, k, remove\_seen\\(rank\_basket / recommend + \_live\_seen)};
+\node[endpoint] (ep1) {\textbf{GET /recommend}\\uid, k, remove\_seen, fallback\_popular\\(rank\_basket / recommend + \_live\_seen)};
 \node[endpoint, below=of ep1] (ep2) {\textbf{POST /recommend/within-basket}\\uid?, current\_basket, k\\(BasketItemKNN or static fallback)};
 \node[endpoint, below=of ep2] (ep3) {\textbf{POST /recommend/next-item}\\uid?, recent\_items, k, remove\_seen\\(FPMC or static fallback)};
 \node[endpoint, below=of ep3] (ep4) {\textbf{POST /feedback}\\uid, iid, rating, basket\_id?\\(CSV + \_live\_seen + partial\_fit)};
-\node[endpoint, below=of ep4] (ep5) {\textbf{POST /retrain}\\Merge train\_set + feedback.csv\\Fit copy + atomic swap};
+\node[endpoint, below=of ep4] (ep5) {\textbf{POST /retrain} (persist?)\\Merge Dataset/Basket + feedback.csv\\Fit copy + atomic swap (+ save .pkl)};
 \node[endpoint, below=of ep5] (ep6) {\textbf{POST /evaluate}\\AST-safe \_safe\_eval()\\All 7 Metrics (Ranking + Rating)};
 
 % --- Middle Column: Thread-Safe In-Memory State ---
@@ -62,7 +62,7 @@
 \node[state, below=1.45cm of mem] (retrainbox) {
     \textbf{Offline Copy \& Atomic Swap}\\
     1. Reconstruct base + feedback rows\\
-    2. \texttt{Dataset.build()} + \texttt{deepcopy(model).fit()}\\
+    2. \texttt{Dataset/BasketDataset.build()} + \texttt{deepcopy().fit()}\\
     3. Swap \texttt{(model, train\_set)} under lock
 };
 
@@ -112,7 +112,9 @@
 \draw[darr] (csv.north) -- ++(0,0.35) -| (mem.south east);
 
 \draw[arr] (ep6.east) -- (evalbox.west);
-\draw[darr] (evalbox.east) -- ++(0.65,0) |- ($(mem.east)+(0,-0.35)$);
+\draw[darr] (evalbox.east) -- ($(evalbox.east -| retrainbox.east)+(0.32,0)$) |- ($(mem.east)+(0,-0.35)$);
+\draw[darr] (retrainbox.north east) -- ++(0.65,0) |- node[right, pos=0.25, font=\sffamily\tiny]{persist} ($(pkl.south west)+(0.4,0)$);
+\draw[darr] (csv.south) |- node[below, pos=0.72, font=\sffamily\tiny]{fallback data} ($(evalbox.east)+(0,-0.25)$);
 
 \end{tikzpicture}
 \end{document}

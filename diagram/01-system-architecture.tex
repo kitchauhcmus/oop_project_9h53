@@ -30,6 +30,7 @@
         yshift=2pt
     },
     dep/.style={-{Stealth[length=5pt]}, thick, draw=black!75},
+    inherit/.style={-{Triangle[open, length=5.5pt, width=4.5pt]}, thick, draw=black!75},
     dashdep/.style={-{Stealth[length=5pt]}, thick, dashed, draw=black!55}
 }
 
@@ -39,12 +40,12 @@
 % --- Layer 1: Data & Datasets (clean left-to-right data flow) ---
 \node[box=blue] (download) {\textbf{Utils / Cache}\\cached\_file(), HTTPS\\User-Agent + .part};
 \node[box=blue, right=of download] (datasets) {\textbf{Dataset Loaders}\\MovieLens, Netflix\\Ta Feng (\texttt{load\_basket})};
-\node[box=blue, right=of datasets] (reader) {\textbf{Reader}\\UIR/UIRT, UBI/UBIT/Json\\USIT/SIT + Filter};
+\node[box=blue, right=of datasets] (reader) {\textbf{Reader}\\UIR/UIRT, UBI/UBIT/Json\\USIT/SIT (+Json) + Filter};
 \node[box=blue, right=of reader] (ds) {\textbf{Dataset Hierarchy}\\Dataset, BasketDataset\\SequentialDataset};
 
 % --- Layer 2: Evaluation & Metrics ---
 \node[box=teal, below=1.85cm of download] (eval) {\textbf{Eval Methods}\\BaseMethod, RatioSplit\\TimestampSplit};
-\node[box=teal, right=of eval] (seqeval) {\textbf{Context Eval}\\NextItem, NextBasket\\WithinBasket + ContextRank};
+\node[box=teal, right=of eval] (seqeval) {\textbf{Context Eval}\\NextItem, NextBasket\\WithinBasket + ContextRanking};
 \node[box=teal, right=of seqeval] (metrics) {\textbf{Metrics (7)}\\Ranking: AUC, NDCG, P, R\\Rating: MAE, MSE, RMSE};
 \node[box=teal, right=of metrics] (exp) {\textbf{Experiment}\\Multi-model Runner\\JSON / TXT Export};
 
@@ -55,9 +56,9 @@
 \node[box=violet, right=of seqbase] (seqmod) {\textbf{Context Models (3)}\\UPCF, FPMC\\BasketItemKNN};
 
 % --- Layer 4: Serving ---
-\node[box=orange, below=1.85cm of static] (rec) {\textbf{Recommend APIs}\\GET /recommend\\POST /within-basket, /next-item};
+\node[box=orange, below=1.85cm of static] (rec) {\textbf{Recommend APIs}\\GET /recommend (+fallback)\\POST /recommend/within-basket, /next-item};
 \node[box=orange, right=of rec] (fb) {\textbf{Online Feedback}\\POST /feedback (+basket\_id)\\\_live\_seen + partial\_fit};
-\node[box=orange, right=of fb] (retrain) {\textbf{Atomic Retrain}\\POST /retrain\\Merge CSV + Swap Model};
+\node[box=orange, right=of fb] (retrain) {\textbf{Atomic Retrain}\\POST /retrain (+persist)\\Merge CSV + Swap Model};
 \node[box=orange, right=of retrain] (evalapi) {\textbf{Online Evaluate}\\POST /evaluate\\All 7 Metrics (AST-safe)};
 
 % --- Layer Backgrounds ---
@@ -77,12 +78,12 @@
 \draw[dep] (datasets) -- (reader);
 \draw[dep] (reader) -- (ds);
 
-\draw[dep] (eval) -- (seqeval);
+\draw[inherit] (seqeval) -- (eval);
 \draw[dep] (metrics) -- (exp);
 
-\draw[dep] (static) -- (base);
-\draw[dep] (seqbase) -- (base);
-\draw[dep] (seqmod) -- (seqbase);
+\draw[inherit] (static) -- (base);
+\draw[inherit] (seqbase) -- (base);
+\draw[inherit] (seqmod) -- (seqbase);
 
 % --- Cross-layer Arrows (routed cleanly in corridors between layers) ---
 \draw[dep] (reader.south) -- ++(0,-0.45) -| (eval.north);
@@ -97,7 +98,7 @@
 % --- Feedback / Retrain / Online Eval dashed arrows ---
 \draw[dashdep] (fb.north) -- (base.south);
 \draw[dashdep] (retrain.east) -- ++(0.25,0) |- ($(L4.south east)+(0.55,-0.25)$) |- ($(L1.east)+(0.55,0)$) -- (ds.east);
-\draw[dashdep] (evalapi.east) -- ++(0.95,0) |- ($(L2.east)+(0.95,0)$) -- (exp.east);
+\draw[dashdep] (evalapi.south) -- ++(0,-0.55) -| ($(L4.west)+(-0.45,0)$) |- (eval.west);
 
 \end{tikzpicture}
 \end{document}

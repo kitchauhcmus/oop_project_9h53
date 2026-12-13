@@ -1,7 +1,7 @@
 \chapter{Quy trình mở rộng từng thành phần theo kiến trúc OOP}
 \label{chap:phase2-extensions}
 
-Giai đoạn~1 (Phần~I và Phần~II) đã xây dựng kiến trúc năm tầng
+Giai đoạn~1 (Phần~I và Phần~II) đã xây dựng kiến trúc bốn tầng chính
 (Chương~\ref{chap:architecture}) và hệ thống lớp lõi
 (Chương~\ref{chap:classes}). Để chứng minh tính mở rộng theo nguyên lý đơn
 trách nhiệm (SRP), Đóng/Mở (OCP) và tách biệt giao diện (ISP)~\cite{martin2000solid}, chương này trình
@@ -73,7 +73,7 @@ Tầng dữ liệu tách độc lập bốn trách nhiệm: tải và cache
 \label{sec:add-parser}
 Để bổ sung một định dạng mới vào \path{recsys/data/reader.py}, chỉ cần viết hàm
 mức dòng \code{<fmt>_parser(tokens)} (dùng \code{_require_id()} chặn ID rỗng,
-\code{na}, \code{null}, \code{none}) và đăng ký vào ba bảng cấu hình
+\code{n/a}, \code{na}, \code{null}, \code{none}) và đăng ký vào ba bảng cấu hình
 \code{_COLUMN_ALIASES}, \code{_FORMAT_KEYS} và \code{_ROW_PARSERS}. Nhờ thiết
 kế hướng bảng, mọi parser mới tự động thừa hưởng cơ chế tự nhận diện dòng tiêu
 đề, đọc luồng từng dòng (\code{_iter_non_empty_rows}) và báo lỗi
@@ -83,10 +83,11 @@ tầng dữ liệu được minh họa tại Hình~\ref{fig:phase2-data-uml}.
 \begin{figure}[htbp]
     \centering
     \includegraphics[width=\textwidth]{../diagram/02-data-layer-uml.pdf}
-    \caption{Sơ đồ lớp UML tầng Dữ liệu và Tập dữ liệu (\code{recsys.data}, \code{recsys.datasets}) sau Giai đoạn~2.}
+    \caption{Sơ đồ lớp UML tầng Dữ liệu và Tập dữ liệu (\code{recsys.data}, \code{recsys.datasets}).}
     \label{fig:phase2-data-uml}
 \end{figure}
 
+\newpage
 \section{Mở rộng tầng độ đo (\code{recsys.metrics})}
 \label{sec:add-metric}
 
@@ -125,11 +126,14 @@ $\text{Precision@3}=2/3$. Ngoài ra, Giai đoạn~2 bổ sung nhánh
 \section{Mở rộng phương pháp đánh giá (\texttt{recsys.eval\textunderscore methods})}
 \label{sec:add-eval-method}
 
-Mọi phương pháp đánh giá mới đều kế thừa \code{BaseMethod}
-(Hình~\ref{fig:evaluation-design}), tái sử dụng các hàm tĩnh dùng chung
-(\code{validate_size}, \code{_check_unique_pairs}, \code{_group_split_bounds},
-\code{_extract_timestamp}) và vòng đời thống nhất
-\code{__init__} $\to$ \code{_split()} $\to$ \code{build_datasets()}.
+Các phương pháp đánh giá mới được xây dựng dựa trên cơ chế kế thừa từ
+\code{BaseMethod} (Hình~\ref{fig:evaluation-design}), tái sử dụng các hàm hỗ
+trợ dùng chung đã gom lên lớp cha trong Giai đoạn~2 (\code{validate_size} kế
+thừa từ \code{RatioSplit} ở Giai đoạn~1, \code{_size_to_count},
+\code{_check_unique_pairs}), đồng thời bổ sung hàm \code{_extract_timestamp}
+để hỗ trợ xử lý dữ liệu theo thời gian. Các phương pháp tuân theo quy trình xử
+lý tổng quát \code{__init__()} $\to$ \code{_split()} $\to$
+\code{build_datasets()}.
 
 Lấy ví dụ là \code{TimestampSplit}
 (\path{recsys/eval_methods/timestamp_split.py}), khắc phục hiện tượng
