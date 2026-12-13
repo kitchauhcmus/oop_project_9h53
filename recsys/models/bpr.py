@@ -333,3 +333,32 @@ class BPR(BaseRecommender):
         if self._use_bias:
             scores = scores + self._i_bias
         return scores.astype(np.float32)
+
+    def partial_fit(self, raw_uid: str, raw_iid: str, rating: float = 1.0) -> "BPR":
+        self._check_fitted()
+        self._validate_partial_fit_rating(rating)
+        u = self._to_inner_uid(raw_uid)
+        i = self._to_inner_iid(raw_iid)
+        n_items = self._train_set.num_items
+        if n_items <= 1:
+            return self
+        rng = np.random.default_rng(self._random_state)
+        j = int(rng.integers(0, n_items - 1))
+        if j >= i:
+            j += 1
+        pu = self._P[u].astype(np.float64, copy=True)
+        qi = self._Q[i].astype(np.float64, copy=True)
+        qj = self._Q[j].astype(np.float64, copy=True)
+        x_uij = float(np.dot(pu, qi - qj))
+        if self._use_bias:
+            x_uij += float(self._i_bias[i]) - float(self._i_bias[j])
+        weight = 1.0 / (1.0 + np.exp(np.clip(x_uij, -30.0, 30.0)))
+        lr, reg = self._lr, self._reg
+        self._P[u] = (pu + lr * (weight * (qi - qj) - reg * pu)).astype(np.float32)
+        self._Q[i] = (qi + lr * (weight * pu - reg * qi)).astype(np.float32)
+        self._Q[j] = (qj + lr * (-weight * pu - reg * qj)).astype(np.float32)
+        if self._use_bias:
+            bi, bj = float(self._i_bias[i]), float(self._i_bias[j])
+            self._i_bias[i] = np.float32(bi + lr * (weight - reg * bi))
+            self._i_bias[j] = np.float32(bj + lr * (-weight - reg * bj))
+        return self

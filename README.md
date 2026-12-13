@@ -1,6 +1,6 @@
 # Object-Oriented Recommendation System
 
-A recommendation-system project for the HCMUS CS10003 Object-Oriented Programming course, developed by the 9h53 team. The repository implements interaction loading, recommendation models, ranking metrics, experiment orchestration, persistence, and a FastAPI service.
+A recommendation-system project for the HCMUS CS10003 Object-Oriented Programming course, developed by the 9h53 team. The repository implements interaction/basket/session loading, general and sequential recommendation models, ranking and rating metrics, experiment orchestration, persistence, and a FastAPI recommendation service.
 
 ## Team
 
@@ -9,7 +9,7 @@ A recommendation-system project for the HCMUS CS10003 Object-Oriented Programmin
 | Member | Student ID | Responsibility |
 | --- | --- | --- |
 | Nguyễn Xuân Hoàng | 25122021 | Team leader and serving layer |
-| Nguyễn Châu Tuấn Kiệt | 25122026 | Evaluation layer |
+| Nguyễn Châu Tuấn Kiệt | 25122026 | Evaluation and metrics layer |
 | Đặng Lê Hưng Thịnh | 25122042 | Data layer |
 | Ngô Phạm Hồng Thức | 25122044 | Recommendation models |
 
@@ -18,10 +18,13 @@ A recommendation-system project for the HCMUS CS10003 Object-Oriented Programmin
 | Task | Entry point |
 | --- | --- |
 | Run a small offline experiment | `python -m examples.evaluation_demo` |
-| Train, evaluate, and save the three main models on MovieLens 100K | `python main.py` |
+| Train, evaluate, and save models on MovieLens 100K | `python main.py` |
+| Run temporal UIRT experiment (all metrics) | `python -m examples.timestamp_uirt_experiment` |
+| Run Next-Basket / Within-Basket / Next-Item experiments | `python -m examples.tafeng_ubitjson_experiment`, `within_basket_experiment`, `next_item_experiment` |
 | Compare the repository with Cornac | [Benchmark guide](benchmark/README.md) |
 | Serve a saved model over HTTP | [Serving guide](recsys/serving/README.md) |
 | Add a dataset, metric, or model | [Extension guides](recsys/docs/README.md) |
+| Read experiment and evaluation guide | [Experiments & Eval Methods](recsys/docs/experiments-and-eval-methods.md) |
 | Run unit and integration tests | [Test guide](tests/README.md) |
 | Read the submitted report and slides | [Report](submission/report.pdf), [slides](submission/slide.pdf) |
 
@@ -29,37 +32,45 @@ Run commands from the repository root. The source package is used directly from 
 
 ## Features and Scope
 
-- Read UIR `(user, item, rating)` and UIRT `(user, item, rating, timestamp)` interactions through `Reader`.
-- Load and cache MovieLens small, 100K, 1M, 10M, and 20M variants.
-- Build ID mappings and sparse interaction matrices, prepare predefined splits, or create reproducible random splits.
-- Train Popularity, UserKNN with cosine similarity, and Matrix Factorization with Python/NumPy SGD.
-- Evaluate AUC, NDCG@K, and Recall@K through a shared ranking interface.
-- Print Experiment tables and export full-precision JSON plus text reports.
-- Save models together with their training datasets and expose them through FastAPI.
-
-The appendix examples also implement a Netflix Prize loader, Precision@K, and a GlobalAvg model. They illustrate extension points and have their own tests. They are not added to the main MovieLens benchmark. Precision is available in Python/Experiment but is not registered in the HTTP metric allowlist.
+- **Streaming Data Layer (`recsys.data`, `recsys.datasets`):**
+  - Read `UIR`, `UIRT`, `UBI`, `UBIT`, `UBITJson`, `USIT`, `USITJson`, `SIT`, and `SITJson` files through `Reader` with streaming I/O and optional frequency/basket filtering.
+  - Load and cache **MovieLens** (`small`, `100K`, `1M`, `10M`, `20M`), **Netflix Prize**, and **Ta Feng Grocery** (`tafeng.load_basket()`).
+  - Build ID mappings, sparse matrices, chronological sequences, and typed basket/sequential datasets via `Dataset`, `BasketDataset`, and `SequentialDataset`.
+- **Evaluation Layer (`recsys.eval_methods`):**
+  - Predefined splits (`BaseMethod.from_splits()`), random splits (`RatioSplit`), global temporal splits (`TimestampSplit`), user-level next-basket (`NextBasketEvaluation`), cart completion (`WithinBasketEvaluation`), and sequential next-item (`NextItemEvaluation`).
+- **Models (`recsys.models`):**
+  - **Baselines & Neighborhood:** `GlobalAvgRecommender`, `PopularityRecommender`, sparse `UserKNNRecommender`.
+  - **Latent Factor:** vectorized `MatrixFactorization` (SGD), `NMF` (with optional bias), and `BPR` — all supporting optional `EarlyStopping`.
+  - **Basket & Sequential:** `UPCF` (Next-Basket, `rank_basket`), `BasketItemKNN` (Within-Basket, `rank_within_basket`), and `FPMC` (Next-Item, `rank_next_item`).
+  - **Online updates:** incremental `partial_fit()` on all 9 models (`GlobalAvgRecommender`, `PopularityRecommender`, `UserKNNRecommender`, `MatrixFactorization`, `NMF`, `BPR`, `UPCF`, `FPMC`, and `BasketItemKNN`).
+- **Metrics & Experiments (`recsys.metrics`, `recsys.experiment`):**
+  - **Ranking metrics:** `AUC` (with optional `tie_weight`, $O((P+N)\log N)$ via `searchsorted`), `NDCG@K`, `Precision@K`, `Recall@K`.
+  - **Rating metrics:** `MAE`, `MSE`, `RMSE`.
+  - Print `Experiment` comparison tables and export full-precision JSON plus text reports.
+- **Serving (`recsys.serving`):**
+  - FastAPI service exposing `/recommend` (with optional `fallback_popular=true` cold-start fallback), `/recommend/within-basket`, `/recommend/next-item`, `/feedback` (live seen filtering, 9/9 `partial_fit()`, optional `basket_id`), `/retrain` (context-preserving atomic model swap + optional `persist=true`), and `/evaluate` (all 7 metrics).
 
 ## Repository Structure
 
 ```text
 oop_project_9h53/
 ├── recsys/
-│   ├── data/                   # Reader, Dataset, mappings, sparse matrices, persistence
-│   ├── datasets/               # MovieLens and Netflix Prize loaders
-│   ├── docs/                   # dataset/metric/model extension guides
-│   ├── eval_methods/           # BaseMethod, RatioSplit, ranking evaluation
+│   ├── data/                   # Streaming Reader (UIR/UIRT/UBI/UBIT/UBITJson/USIT/SIT), Dataset, BasketDataset, SequentialDataset
+│   ├── datasets/               # MovieLens, Netflix Prize, and Ta Feng Grocery loaders
+│   ├── docs/                   # Extension guides and experiment/evaluation reference
+│   ├── eval_methods/           # BaseMethod, RatioSplit, TimestampSplit, NextBasketEvaluation, WithinBasketEvaluation, NextItemEvaluation
 │   ├── experiment/             # Experiment runner and result tables/exports
-│   ├── metrics/                # AUC, NDCG, Recall, and Precision
-│   ├── models/                 # BaseRecommender, Popularity, UserKNN, MF, GlobalAvg
-│   ├── serving/                # FastAPI application
+│   ├── metrics/                # Ranking (AUC, NDCG, Recall, Precision) and Rating (MAE, MSE, RMSE)
+│   ├── models/                 # BaseRecommender, base_sequential, GlobalAvg, Popularity, UserKNN, MF, NMF, BPR, UPCF, FPMC, BasketItemKNN
+│   ├── serving/                # FastAPI application (recommend, within-basket, next-item, feedback, retrain, evaluate)
 │   ├── utils/                  # Random state, indexing, download and cache helpers
 │   └── exceptions.py           # Domain exceptions
 ├── benchmark/
 │   ├── benchmark.py            # Two native Experiment pipelines on identical splits
 │   ├── selected-run.json       # Pinned run ID and artifact hashes
 │   └── results/                # Tracked summaries; detailed generated files stay local
-├── examples/                   # Offline examples and local MovieLens/MF utilities
-├── tests/                      # Unit and integration tests by layer
+├── examples/                   # Offline demos and UIRT / Ta Feng / Next-Item / Within-Basket experiments
+├── tests/                      # Unit and integration tests by layer (685 tests, 63 subtests)
 ├── submission/                 # Submitted report.pdf and slide.pdf
 ├── data/                       # Ignored local datasets, models, feedback, and results
 ├── main.py                     # Main MovieLens 100K workflow
@@ -67,6 +78,7 @@ oop_project_9h53/
 ├── requirements-benchmark.txt  # Benchmark dependencies
 └── requirements-test.txt       # Additional test dependencies
 ```
+
 ## Setup
 
 ```powershell
@@ -87,12 +99,38 @@ python -m examples.evaluation_demo
 python -m examples.example_models
 ```
 
-The evaluation example prints a table and writes reports to `data/experiment/`. The model example prints predictions and recommendations.
+### Multi-paradigm experiments
 
-### Example usage with MovieLens 100K
+```powershell
+# MovieLens 100K — UIRT + TimestampSplit (all ranking & rating metrics)
+python -m examples.timestamp_uirt_experiment
+
+# MovieLens 100K — Next-Item evaluation (FPMC + baselines)
+python -m examples.next_item_experiment
+
+# Ta Feng Grocery — Next-Basket evaluation (UBIT / UBITJson, UPCF + baselines)
+python -m examples.tafeng_ubit_experiment
+python -m examples.tafeng_ubitjson_experiment
+
+# Ta Feng Grocery — Within-Basket cart completion (BasketItemKNN + baselines)
+python -m examples.within_basket_experiment
+```
+
+### Multi-Paradigm Experiment Highlights
+
+| Experiment | Dataset | Evaluation Method | Best Model | Key Test Metrics |
+| :--- | :--- | :--- | :--- | :--- |
+| Temporal Rating & Ranking | MovieLens 100K (`UIRT`) | `TimestampSplit` | `MatrixFactorization` / `BPR` | MF `RMSE=1.0187`, `Recall@10=0.1179`; BPR `AUC=0.7936`, `NDCG@10=0.1245` |
+| Next-Item | MovieLens 100K (`UIRT`) | `NextItemEvaluation` | **`FPMC`** | `AUC=0.8678`, `NDCG@10=0.0370`, `Recall@10=0.0798` *(vs. BPR `0.0436`)* |
+| Next-Basket | Ta Feng (`UBITJson`, 817K rows) | `NextBasketEvaluation` | **`UPCF`** | `AUC=0.8643`, `NDCG@10=0.1021`, `Precision@10=0.0543`, `Recall@10=0.1148` *(0.43s train)* |
+| Within-Basket | Ta Feng (`UBITJson`, 817K rows) | `WithinBasketEvaluation` | **`BasketItemKNN`** / **`UPCF`** | BasketItemKNN `AUC=0.8644` *(14.97s test)*; UPCF `Recall@10=0.0888` |
+
+See [Experiments & Evaluation Methods](recsys/docs/experiments-and-eval-methods.md) for full per-model tables and analysis.
+
+### Main MovieLens 100K workflow (`main.py`)
 
 ```python
-#main.py
+# main.py
 from recsys.datasets import movielens
 from recsys.eval_methods import RatioSplit
 from recsys.models import PopularityRecommender as PR
@@ -130,11 +168,12 @@ for model in models:
 python main.py
 ```
 
-On first use, `movielens.load_feedback()` downloads MovieLens 100K over verified HTTPS. `main.py` uses an 80/20 split, split seed 123, and positive-rating threshold 4.0. It evaluates MF (10 factors, 100 epochs, model seed 42), Popularity, and UserKNN (10 neighbors), then saves each fitted model.
+On first use, `movielens.load_feedback()` downloads MovieLens 100K over verified HTTPS.
 
 | Output | Default location |
 | --- | --- |
 | MovieLens 100K ratings | `data/movielens/100K/u.data` |
+| Ta Feng Grocery baskets | `data/tafeng/basket.txt` |
 | Experiment JSON and text | `data/experiment/evaluation-<timestamp>.json` and `.txt` |
 | Saved models | `data/model_weights/<model-name>/<timestamp>.pkl` |
 
@@ -161,11 +200,11 @@ The submitted comparison uses the pinned run [`20261109T155557_675802Z`](benchma
 | Cornac | UserKNN | 0.7181 | 0.0003 | 0.0003 | 0.1411 | 5.6665 |
 | Cornac | MF | 0.7234 | 0.0430 | 0.0303 | 0.3099 | 0.6761 |
 
-Values are rounded for display; use the run's JSON for full precision. Matching configuration names do not make the UserKNN implementations equivalent. Timings describe one run on the recorded environment, with no separate warm-up; `Test (s)` includes ranking and metric computation over eligible users. New runs save configuration and Git metadata without copying source files. Git tracks compact summaries; generated splits, per-user scores, saved weights, and raw logs stay local.
+Values are rounded for display; use the run's JSON for full precision. Matching configuration names do not make the UserKNN implementations equivalent. Timings describe one run on the recorded environment, with no separate warm-up; `Test (s)` includes ranking and metric computation over eligible users.
 
 ## Recommendation Service
 
-After running `main.py` or otherwise saving a fitted model:
+After running `main.py` or saving any fitted `BaseRecommender` model:
 
 ```powershell
 $env:MODEL_PATH = "data/model_weights/PopularityRecommender"
@@ -176,9 +215,12 @@ Open [Swagger UI](http://127.0.0.1:8080/docs). A model directory selects the lat
 
 | Method | Endpoint | Purpose |
 | --- | --- | --- |
-| GET | `/recommend?uid=1&k=10&remove_seen=true` | Recommend items to a known user |
-| POST | `/feedback?uid=1&iid=50&rating=5` | Append feedback without retraining |
-| POST | `/evaluate` | Evaluate using AUC, NDCG, or Recall |
+| GET | `/recommend?uid=1&k=10&remove_seen=true` | Recommend items to a user (basket-aware for `UPCF`, respects live feedback when `remove_seen=true`, optional `fallback_popular=true` for unknown users) |
+| POST | `/recommend/within-basket` | Cart completion given `current_basket` (`BasketItemKNN` or static fallback) |
+| POST | `/recommend/next-item` | Sequential next-item recommendation given `recent_items` (`FPMC` or static fallback) |
+| POST | `/feedback?uid=1&iid=50&rating=5` | Log feedback (optional `basket_id`), update `live_seen`, and apply `partial_fit()` across all 9 models |
+| POST | `/retrain?persist=false` | Retrain on base `train_set` + `feedback.csv` (preserving `BasketDataset`/`UIRT`), atomically swap live, and optionally persist to `MODEL_PATH` |
+| POST | `/evaluate` | Evaluate using `AUC`, `NDCG`, `Recall`, `Precision`, `MAE`, `MSE`, or `RMSE` |
 
 Schema/query failures return 422, unknown recommendation users 404, unavailable model state 503, unusable evaluation input 400, and unexpected internal failures 500. See the [serving guide](recsys/serving/README.md) for JSON examples and the full error contract.
 
@@ -189,10 +231,11 @@ python -m pytest tests -q
 python -m pytest tests/models tests/serving -q
 ```
 
-Tests use local fixtures, temporary files, and mocked downloads. They cover success paths, missing/invalid data, duplicate pairs, split isolation, ranking metrics, persistence, and HTTP error handling. See [tests/README.md](tests/README.md) for the suite structure.
+Tests use local fixtures, temporary files, and mocked downloads (**685 tests, 63 subtests**). They cover success paths, missing/invalid data, duplicate pairs, split isolation, ranking & rating metrics, sequential/basket evaluation, `partial_fit()`, persistence, and HTTP error handling. See [tests/README.md](tests/README.md) for the suite structure.
 
-The extension guides provide implemented examples and their tests:
+The documentation under `recsys/docs/` includes:
 
 - [Add a dataset: Netflix Prize](recsys/docs/add-dataset.md), reusing `Reader` and `Dataset.build()`.
 - [Add a metric: Precision@K](recsys/docs/add-metric.md), extending `RankingMetric`.
 - [Add a model: GlobalAvg](recsys/docs/add-model.md), extending `BaseRecommender`.
+- [Experiments & Evaluation Methods](recsys/docs/experiments-and-eval-methods.md).

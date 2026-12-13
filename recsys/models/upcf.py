@@ -136,7 +136,7 @@ class UPCF(BaseNextBasketRecommender):
 
     def _score_basket(
         self,
-        user_idx: int,
+        user_idx: int | None,
         history_baskets: tuple[tuple[int, ...], ...],
     ) -> np.ndarray:
         n_users, n_items = self._U.shape
@@ -152,7 +152,8 @@ class UPCF(BaseNextBasketRecommender):
             a = self._asymmetry
             denom = (q_norm ** (2.0 * a)) * (self._row_norms ** (2.0 * (1.0 - a)))
             sim = np.where(denom > 0.0, dots / np.where(denom > 0.0, denom, 1.0), 0.0)
-            sim[user_idx] = 0.0
+            if user_idx is not None and 0 <= user_idx < n_users:
+                sim[user_idx] = 0.0
             sim = np.power(np.maximum(sim, 0.0), self._locality)
 
             if self._k_neighbors is not None and self._k_neighbors < n_users:
@@ -180,3 +181,30 @@ class UPCF(BaseNextBasketRecommender):
         w = self._popularity_weight
         scores = w * up_dense + (1.0 - w) * cf + 1e-6 * self._pop
         return scores.astype(np.float32)
+
+    def partial_fit(self, raw_uid: str, raw_iid: str, rating: float = 1.0) -> "UPCF":
+        """Cập nhật trực tuyến hồ sơ tần suất người dùng (U) và độ phổ biến (pop) cho (user, item) đã biết."""
+        self._check_fitted()
+        self._validate_partial_fit_rating(rating)
+        u = self._to_inner_uid(raw_uid)
+        i = self._to_inner_iid(raw_iid)
+
+        U_lil = self._U.tolil()
+        current_val = float(U_lil[u, i])
+        step = 1.0 / float(self._recency)
+        U_lil[u, i] = min(1.0, current_val + step)
+        U_csr = U_lil.tocsr()
+        U_csr.sort_indices()
+
+        self._U = U_csr
+        self._U_T = U_csr.T.tocsr()
+        row = U_csr.getrow(u)
+        self._row_norms[u] = float(np.sqrt(row.multiply(row).sum()))
+
+        pop = self._pop.astype(np.float64)
+        pop[i] += 0.1
+        max_pop = float(np.max(pop))
+        if max_pop > 0.0:
+            pop /= max_pop
+        self._pop = pop.astype(np.float32)
+        return self

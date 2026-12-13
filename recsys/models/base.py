@@ -236,6 +236,22 @@ class BaseRecommender(ABC):
         self._is_fitted = True
         return self
 
+    def partial_fit(self, raw_uid: str, raw_iid: str, rating: float = 1.0) -> "BaseRecommender":
+        """Incrementally update model state with a single interaction (optional)."""
+        raise NotImplementedError(f"Model '{self._name}' does not support incremental partial_fit().")
+
+    @staticmethod
+    def _validate_partial_fit_rating(rating: Any) -> float:
+        if isinstance(rating, (bool, np.bool_)):
+            raise InvalidParameterError("rating must be a finite numeric value.")
+        try:
+            value = float(rating)
+        except (TypeError, ValueError) as error:
+            raise InvalidParameterError("rating must be a finite numeric value.") from error
+        if not np.isfinite(value):
+            raise InvalidParameterError("rating must be a finite numeric value.")
+        return value
+
     @abstractmethod
     def _fit_internal(self, train_set: Any) -> None:
         pass

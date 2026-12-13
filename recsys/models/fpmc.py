@@ -275,3 +275,47 @@ class FPMC(BaseNextItemRecommender):
         last_iid = int(self._last_item[inner_uid]) if inner_uid < len(self._last_item) else -1
         hist = (last_iid,) if last_iid >= 0 else ()
         return self._score_next_item(inner_uid, hist)
+
+    def partial_fit(self, raw_uid: str, raw_iid: str, rating: float = 1.0) -> "FPMC":
+        """Cập nhật trực tuyến một bước BPR-FPMC và cập nhật mục cuối cùng của user."""
+        self._check_fitted()
+        self._validate_partial_fit_rating(rating)
+        u = self._to_inner_uid(raw_uid)
+        i = self._to_inner_iid(raw_iid)
+
+        n_items = self._VIU.shape[0]
+        prev = int(self._last_item[u]) if u < len(self._last_item) else -1
+
+        if n_items > 1:
+            rng = np.random.default_rng()
+            j = int(rng.integers(0, n_items))
+            if j == i:
+                j = (i + 1) % n_items
+
+            vui = self._VUI[u].astype(np.float64)
+            viu_i = self._VIU[i].astype(np.float64)
+            viu_j = self._VIU[j].astype(np.float64)
+            x_uij = float(np.dot(vui, viu_i - viu_j))
+
+            if prev >= 0:
+                vli_l = self._VLI[prev].astype(np.float64)
+                vil_i = self._VIL[i].astype(np.float64)
+                vil_j = self._VIL[j].astype(np.float64)
+                x_uij += float(np.dot(vil_i - vil_j, vli_l))
+
+            w = 1.0 / (1.0 + float(np.exp(np.clip(x_uij, -50.0, 50.0))))
+            lr = self._lr
+            reg = self._reg
+
+            self._VUI[u] = (vui + lr * (w * (viu_i - viu_j) - reg * vui)).astype(np.float32)
+            self._VIU[i] = (viu_i + lr * (w * vui - reg * viu_i)).astype(np.float32)
+            self._VIU[j] = (viu_j + lr * (-w * vui - reg * viu_j)).astype(np.float32)
+
+            if prev >= 0:
+                self._VLI[prev] = (vli_l + lr * (w * (vil_i - vil_j) - reg * vli_l)).astype(np.float32)
+                self._VIL[i] = (vil_i + lr * (w * vli_l - reg * vil_i)).astype(np.float32)
+                self._VIL[j] = (vil_j + lr * (-w * vli_l - reg * vil_j)).astype(np.float32)
+
+        if u < len(self._last_item):
+            self._last_item[u] = i
+        return self
