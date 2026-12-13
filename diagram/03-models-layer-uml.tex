@@ -1,0 +1,209 @@
+\documentclass[tikz,border=10pt]{standalone}
+\usepackage[utf8]{inputenc}
+\usepackage[T5]{fontenc}
+\usepackage{lmodern}
+\usetikzlibrary{arrows.meta,positioning,shapes.multipart,calc}
+
+\tikzset{
+    umlabstract/.style={
+        rectangle split,
+        rectangle split parts=3,
+        rectangle split part align={center,left,left},
+        draw=violet!75!black,
+        fill=violet!4,
+        rectangle split part fill={violet!18, white, white},
+        thick,
+        rounded corners=2pt,
+        font=\sffamily\scriptsize,
+        inner sep=4pt,
+        text width=#1
+    },
+    umlclass/.style={
+        rectangle split,
+        rectangle split parts=3,
+        rectangle split part align={center,left,left},
+        draw=blue!70!black,
+        fill=blue!3,
+        rectangle split part fill={blue!12, white, white},
+        thick,
+        rounded corners=2pt,
+        font=\sffamily\scriptsize,
+        inner sep=4pt,
+        text width=#1
+    },
+    umlutil/.style={
+        draw=teal!70!black,
+        fill=teal!8,
+        rounded corners=2pt,
+        thick,
+        font=\sffamily\scriptsize,
+        align=left,
+        inner sep=4pt
+    },
+    inherit/.style={-{Triangle[open, length=6pt, width=5pt]}, thick, draw=black!80},
+    dep/.style={-{Stealth[length=5pt]}, thick, dashed, draw=black!60}
+}
+
+\begin{document}
+\begin{tikzpicture}[node distance=0.8cm and 0.5cm]
+
+% --- BaseRecommender ---
+\node[umlabstract=6.6cm] (base) {
+    \textit{$\ll$abstract$\gg$}\\
+    \textbf{BaseRecommender}
+    \nodepart{second}
+    - \_name, \_is\_fitted, \_train\_set, \_val\_set, \_verbose
+    \nodepart{third}
+    + fit(train\_set, val\_set=None), partial\_fit(u, i, r)\\
+    + score(), rank(), predict(), recommend(), save(), load()\\
+    \# \textit{\_fit\_internal(train\_set)}, \textit{\_score\_all\_items(inner\_uid)}
+};
+
+% --- EarlyStopping helper ---
+\node[umlutil, right=1.8cm of base] (es) {
+    \textbf{EarlyStopping}\\
+    + patience, min\_delta, mode\\
+    + update(metric, epoch, state)\\
+    + best\_state, best\_epoch
+};
+
+% --- Static Models (row 2) ---
+\node[umlclass=2.7cm, below left=1.25cm and 3.4cm of base] (global) {
+    \textbf{GlobalAvg}
+    \nodepart{second}
+    - \_mean, \_sum, \_count
+    \nodepart{third}
+    + partial\_fit()
+};
+
+\node[umlclass=3.3cm, right=0.35cm of global] (pop) {
+    \textbf{Popularity}
+    \nodepart{second}
+    - \_item\_counts\\
+    - \_item\_popularity\_scores
+    \nodepart{third}
+    + recommend\_popular()\\
+    + partial\_fit()
+};
+
+\node[umlclass=3.0cm, right=0.35cm of pop] (knn) {
+    \textbf{UserKNN}
+    \nodepart{second}
+    - \_k\_neighbors\\
+    - \_R, \_R\_norm (CSR)
+    \nodepart{third}
+    + partial\_fit()
+};
+
+\node[umlclass=3.2cm, right=0.35cm of knn] (mf) {
+    \textbf{MatrixFactorization}
+    \nodepart{second}
+    - \_P, \_Q, \_u\_bias, \_i\_bias\\
+    - \_batch\_size (SGD)
+    \nodepart{third}
+    + partial\_fit()
+};
+
+\node[umlclass=2.7cm, right=0.35cm of mf] (nmf) {
+    \textbf{NMF}
+    \nodepart{second}
+    - \_P, \_Q, \_use\_bias\\
+    - \_bias\_reg
+    \nodepart{third}
+    + \_fit\_internal()
+};
+
+\node[umlclass=2.7cm, right=0.35cm of nmf] (bpr) {
+    \textbf{BPR}
+    \nodepart{second}
+    - \_P, \_Q, \_i\_bias\\
+    - \_batch\_size
+    \nodepart{third}
+    + partial\_fit()
+};
+
+% --- ISP Sequential/Basket Base Classes (row 3, generous gap below row 2) ---
+\node[umlabstract=4.7cm, below=4.1cm of base, xshift=-4.3cm] (basenbr) {
+    \textit{$\ll$abstract$\gg$}\\
+    \textbf{BaseNextBasketRecommender}
+    \nodepart{second}
+    \textit{(ISP: Basket context)}
+    \nodepart{third}
+    + rank\_basket(u, items, history)\\
+    \# \textit{\_score\_basket(u, history)}
+};
+
+\node[umlabstract=4.7cm, right=0.85cm of basenbr] (baseni) {
+    \textit{$\ll$abstract$\gg$}\\
+    \textbf{BaseNextItemRecommender}
+    \nodepart{second}
+    \textit{(ISP: Sequence context)}
+    \nodepart{third}
+    + rank\_next\_item(u, items, hist)\\
+    + recommend\_next\_item()\\
+    \# \textit{\_score\_next\_item(u, hist)}
+};
+
+\node[umlabstract=4.7cm, right=0.85cm of baseni] (basewb) {
+    \textit{$\ll$abstract$\gg$}\\
+    \textbf{BaseWithinBasketRecommender}
+    \nodepart{second}
+    \textit{(ISP: Cart context)}
+    \nodepart{third}
+    + rank\_within\_basket(u, items, cart)\\
+    + recommend\_within\_basket()\\
+    \# \textit{\_score\_within\_basket(...)}
+};
+
+% --- Concrete Sequential/Basket Models (row 4) ---
+\node[umlclass=4.7cm, below=0.85cm of basenbr] (upcf) {
+    \textbf{UPCF}
+    \nodepart{second}
+    - \_U (CSR), \_row\_norms, \_pop\\
+    - recency, asymmetry, locality, w
+    \nodepart{third}
+    \# \_score\_basket(u, history)
+};
+
+\node[umlclass=4.7cm, below=0.85cm of baseni] (fpmc) {
+    \textbf{FPMC}
+    \nodepart{second}
+    - \_V\_UI, \_V\_IU, \_V\_IL, \_V\_LI
+    \nodepart{third}
+    \# \_score\_next\_item(u, history)
+};
+
+\node[umlclass=4.7cm, below=0.85cm of basewb] (bknn) {
+    \textbf{BasketItemKNN}
+    \nodepart{second}
+    - \_S (sparse item-item cosine)\\
+    - \_pop, k\_neighbors
+    \nodepart{third}
+    \# \_score\_within\_basket(u, cart, hist)
+};
+
+% --- Static Models -> BaseRecommender ---
+\foreach \m in {global, pop, knn, mf, nmf, bpr} {
+    \draw[inherit] (\m.north) -- ++(0,0.45) -| (base.south);
+}
+
+% --- ISP Base Classes -> BaseRecommender (routed cleanly via left margin corridor) ---
+\coordinate (ispbus) at ($(basenbr.north)+(0,0.45)$);
+\coordinate (leftmargin) at ($(global.west)+(-0.65,0)$);
+\draw[thick, draw=black!80] (basenbr.north) -- (ispbus);
+\draw[thick, draw=black!80] (baseni.north) -- ++(0,0.45) -- (ispbus);
+\draw[thick, draw=black!80] (basewb.north) -- ++(0,0.45) -- (ispbus);
+\draw[inherit] (ispbus) -| (leftmargin) |- (base.west);
+
+% --- Concrete Context Models -> ISP Base Classes ---
+\draw[inherit] (upcf.north) -- (basenbr.south);
+\draw[inherit] (fpmc.north) -- (baseni.south);
+\draw[inherit] (bknn.north) -- (basewb.south);
+
+% --- EarlyStopping dependency ---
+\draw[dep] (mf.north east) -- ++(0,0.75) -| (es.south);
+\draw[dep] (nmf.north) -- ++(0,0.75) -| (es.south);
+\draw[dep] (bpr.north) -- ++(0,0.75) -| (es.south);
+
+\end{tikzpicture}
+\end{document}

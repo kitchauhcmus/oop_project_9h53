@@ -1,0 +1,262 @@
+\chapter{Ví dụ thích ứng các tầng qua Next-Basket Recommendation và thực nghiệm}
+\label{chap:phase2-experiments}
+
+Để minh họa cụ thể cách bốn tầng trong kiến trúc Phần~I phối hợp khi mở rộng
+sang một bài toán gợi ý hoàn toàn mới mà không phá vỡ mã nguồn cũ, Mục~8.1
+phân tích trọn vẹn ví dụ \textbf{Next-Basket Recommendation} trên bộ dữ liệu
+\textbf{Ta Feng Grocery} (\proseCount{817741} dòng giao dịch). Mục~8.2 và
+Mục~8.3 tiếp tục trình bày tối ưu hiệu năng CPU và kết quả thực nghiệm của toàn
+bộ bốn bài toán mới.
+
+\section{Minh họa thích ứng 4 tầng qua Next-Basket Recommendation}
+\label{sec:nbr-case-study}
+
+Ở Giai đoạn~1, hệ thống phục vụ gợi ý tương tác đơn lẻ \code{UIR}/\code{UIRT},
+chưa có khái niệm \textbf{giỏ hàng (\code{basket_id})} và cấm cặp
+\code{(user, item)} trùng lặp giữa train và test. Bài toán
+\textbf{Next-Basket Recommendation} yêu cầu dự đoán tập sản phẩm trong giỏ hàng
+kế tiếp của người dùng dựa trên chuỗi giỏ hàng đã mua (trong đó việc mua lặp
+sản phẩm thiết yếu là đặc trưng cốt lõi). Bốn tầng đã thích ứng như sau:
+
+\subsection{Tầng 1 -- Data Layer: Parser phân tầng, bộ lọc giỏ, Ta Feng và \code{BasketDataset}}
+Áp dụng đúng quy trình ở Mục~\ref{sec:add-dataset} và Mục~\ref{sec:add-parser},
+tầng dữ liệu triển khai bốn nâng cấp gắn kết:
+\begin{enumerate}
+    \item \textbf{Ba hàm Basket Parser phân tầng (\path{recsys/data/reader.py}):}
+    \code{ubi_parser} xác thực \code{(user, basket, item)};
+    \code{ubit_parser} gọi lại \code{ubi_parser} và ép kiểu \code{int} cho
+    \code{timestamp}; \code{ubitjson_parser} gọi lại \code{ubit_parser} và giải
+    mã cột JSON bằng \code{json.loads()} (dự phòng \code{ast.literal_eval()}).
+    Cả ba được đăng ký vào \code{_COLUMN_ALIASES} (thêm khóa \code{B}, \code{J}),
+    \code{_FORMAT_KEYS} và \code{_ROW_PARSERS}.
+    \item \textbf{Bộ lọc giỏ hàng \code{_filter_basket()}:}
+    Mở rộng \code{Reader.__init__()} với \code{min_user_freq},
+    \code{min_item_freq}, \code{min_basket_size}, \code{max_basket_size},
+    \code{min_basket_sequence} (mặc định không lọc để tương thích ngược
+    Giai đoạn~1), lọc lặp đến khi hội tụ.
+    \item \textbf{Tích hợp Ta Feng (\path{recsys/datasets/tafeng.py}):}
+    Hàm \code{load_basket()} (nhận \code{fmt="UBITJson"}, \code{reader},
+    \code{path}) tái sử dụng 100\% \code{cached_file()} để tải và giải nén
+    \code{tafeng/basket.txt}.
+    \item \textbf{Lớp \code{BasketDataset(Dataset)} (\path{recsys/data/dataset.py}):}
+    Kế thừa \code{uid_map}, \code{iid_map}, ánh xạ hai chiều và
+    ma trận thưa CSR/CSC từ \code{Dataset}; đồng thời gom dòng theo
+    \code{(user, basket_id)}, khử trùng sản phẩm trong cùng giỏ, sắp xếp chuỗi
+    giỏ theo thời gian và cung cấp \code{baskets}, \code{basket_timestamps},
+    \code{extra_data}.
+\end{enumerate}
+
+\begin{table}[H]\centering\footnotesize
+\setlength{\tabcolsep}{4pt}
+\caption{Tóm tắt sự kế thừa và mở rộng của Data Layer từ Giai đoạn~1 sang Giai đoạn~2.}
+\label{tab:data-phase1-phase2}
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{3.4cm}>{\raggedright\arraybackslash}p{4.0cm}X@{}}\toprule
+Thành phần Data Layer & Giai đoạn~1 (Common RecSys) & Giai đoạn~2 (Next-Basket \& Mở rộng) \\\midrule
+\path{recsys/utils/download.py} & \code{cached_file()}, tải ZIP, ghi tạm \code{.part} & Tái sử dụng 100\% (chỉ bổ sung header \code{User-Agent}). \\
+\path{recsys/data/reader.py} & \code{UIR}, \code{UIRT} & Thêm \code{UBI}, \code{UBIT}, \code{UBITJson} (và \code{USIT}, \code{SIT}), đọc luồng và \code{_filter_basket()}. \\
+\path{recsys/datasets/} & \code{movielens.py}, \code{netflix.py} & Thêm \code{tafeng.py} (\code{load_basket()}). \\
+\path{recsys/data/dataset.py} & \code{Dataset} (\code{uir_tuple}, \code{csr_matrix}) & Thêm \code{BasketDataset} (chuỗi giỏ hàng) và \code{SequentialDataset} (\code{sequences}). \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Tầng 2 -- Evaluation \& Metrics Layer: \code{NextBasketEvaluation} và Context Ranking}
+\begin{itemize}
+    \item \textbf{Hai chế độ chia giỏ hàng:}
+    Kế thừa \code{BaseMethod} trong \path{recsys/eval_methods/next_basket_evaluation.py},
+    \code{NextBasketEvaluation} gom tương tác thành
+    giỏ nguyên vẹn (dấu thời gian giỏ là \code{max(timestamp)}) và hỗ trợ hai
+    chế độ chia: \emph{Split by basket} (mặc định -- giỏ cũ vào train, giỏ mới
+    vào val/test cho từng user đã biết) và \emph{Split by user} (chia theo người
+    dùng để đánh giá Cold-start User). Tập dữ liệu được dựng bằng
+    \code{BasketDataset}, bảo toàn ánh xạ ID giữa train, test và validation.
+    \item \textbf{Lịch sử ngữ cảnh và mục tiêu:} Với mỗi người dùng kiểm tra,
+    ngữ cảnh \code{history} gồm các giỏ trong train, validation và các giỏ test
+    trước giỏ cuối (ví dụ Train: $B_1, B_2$; Val: $B_3$; Test: $B_4$ $\implies$
+    \code{History} $= [B_1, B_2, B_3]$ để dự đoán $B_4$). Mô hình chỉ huấn
+    luyện trên train; các giỏ quan sát sau chỉ đóng vai trò ngữ cảnh.
+    \item \textbf{Khung Context Ranking dùng chung:}
+    Mô-đun \path{recsys/eval_methods/_context_ranking.py} tách quy trình nhận
+    truy vấn \code{(user, candidates, target, context)},
+    kiểm tra tại runtime xem mô hình có cài đặt phương thức xếp hạng theo ngữ
+    cảnh hay không (ưu tiên \code{rank_basket()}, dự phòng \code{rank()} kèm
+    fallback \emph{Lazy Initialization} cho người dùng mới), tính lại nguyên
+    vẹn các \code{RankingMetric} của Giai đoạn~1 và tổng hợp theo
+    \emph{Macro Average} trên từng người dùng. Thiết kế này phục vụ chung cho
+    cả \code{NextBasketEvaluation}, \code{WithinBasketEvaluation} và
+    \code{NextItemEvaluation} theo SRP, DRY và đa hình.
+\end{itemize}
+
+\subsection{Tầng 3 -- Model Layer: \code{BaseNextBasketRecommender} và \code{UPCF}}
+Giao diện tĩnh \code{BaseRecommender} ở Giai đoạn~1 gặp ba giới hạn khi bước
+sang bài toán Next-Basket: 
+\begin{itemize}
+    \item \code{rank()} không nhận ngữ cảnh
+\code{history_baskets}; 
+    \item Nếu thêm sẵn \code{rank_basket()} lên
+\code{BaseRecommender}, mọi mô hình tĩnh sẽ mất cơ chế bộ nhớ đệm
+\code{static_ranking} trong tầng đánh giá; và 
+    \item Lịch sử giỏ khi đánh giá hoặc
+phục vụ có thể chứa mục lạ hoặc giỏ rỗng cần làm sạch trước khi chấm điểm.
+\end{itemize}
+
+Do đó, \path{recsys/models/base_sequential.py} tách riêng lớp cơ sở
+\code{BaseNextBasketRecommender} kế thừa từ \code{BaseRecommender}: cung cấp
+\code{rank_basket()} (lọc sạch lịch sử qua \code{_clean_basket_history()} rồi
+gọi phương thức trừu tượng \code{_score_basket()}), đồng thời cài sẵn fallback
+\code{_score_all_items()} để mô hình giỏ hàng vẫn chạy được trên pipeline tĩnh
+và Serving.
+
+Trên nền đó, mô hình \code{UPCF} (\emph{User-wise Popularity + Collaborative
+Filtering}, \path{recsys/models/upcf.py}) học ma trận hồ sơ thưa CSR $\mathbf{U}$
+trên $r$ giỏ gần nhất (\code{recency}) cùng độ phổ biến toàn cục $\mathrm{pop}$,
+và chấm điểm theo ba bước:
+\begin{enumerate}
+    \item \textbf{Độ phổ biến cá nhân ($\mathrm{UP}$):} Trên tối đa $r$ giỏ gần
+    nhất trong \code{history_baskets}, tính tỷ lệ số giỏ có chứa từng sản phẩm
+    (mỗi giỏ tính tối đa 1 lần), tạo vector truy vấn $q$.
+    \item \textbf{Lọc cộng tác bất đối xứng ($\mathrm{CF}$):} So khớp $q$ với
+    hồ sơ $U_u$ của từng người dùng $u$ trong tập huấn luyện (loại chính mình
+    khi $u = \text{user\_idx}$):
+    \begin{equation}
+        \operatorname{sim}(q, u) =
+        \left(\frac{q \cdot U_u}{\|q\|_2^{2\alpha}\,\|U_u\|_2^{2(1-\alpha)}}\right)^{\text{locality}},
+        \qquad \alpha \in [0, 1],
+    \end{equation}
+    trong đó hệ số bất đối xứng $\alpha$ phạt các người dùng mua quá tràn lan,
+    còn \code{locality} nhấn mạnh các láng giềng thật sự gần; tổng hợp có trọng
+    số từ các láng giềng rồi chuẩn hóa về $[0, 1]$.
+    \item \textbf{Pha trộn điểm cuối:}
+    \begin{equation}
+        \hat{s} = w \cdot \mathrm{UP} + (1 - w) \cdot \mathrm{CF} + 10^{-6} \cdot \mathrm{pop},
+        \qquad w \in [0, 1],
+    \end{equation}
+    với thành phần $10^{-6}\cdot\mathrm{pop}$ dùng để phá thế hòa và làm
+    fallback khi lịch sử giỏ rỗng. Ví dụ, nếu người dùng trong 2 giỏ gần nhất
+    mua \texttt{[Sữa, Trứng]} và \texttt{[Sữa, Bơ]} còn láng giềng giống nhất
+    hay mua \texttt{[Sữa, Bơ, Trứng]}, \emph{Sữa} giữ hạng~1 nhờ mua lặp
+    ($\mathrm{UP}$ cao) và \emph{Bơ} vượt lên trên \emph{Trứng} nhờ tín hiệu
+    cộng tác ($\mathrm{CF}$ cao). Mọi sản phẩm đã mua vẫn được giữ lại làm ứng
+    viên thay vì che $-\infty$.
+\end{enumerate}
+
+\subsection{Tầng 4 -- Serving Layer: Phục vụ giỏ hàng và phản hồi trực tuyến}
+Trên \path{recsys/serving/app.py}, một mô hình đã lưu (như \code{UPCF} hoặc
+\code{BPR} huấn luyện trên Ta Feng) hoạt động trực tiếp trên
+\code{GET /recommend} với \code{remove_seen=false} (tự động gọi
+\code{rank_basket()} khi \code{train_set.baskets} tồn tại và cho phép gợi ý sản
+phẩm mua lặp). Đồng thời, \code{POST /feedback} nhận thêm \code{basket_id}, cập
+nhật ngay \code{_live_seen} cùng \code{partial_fit()}, còn \code{POST /retrain}
+cho phép huấn luyện lại và hoán đổi mô hình nguyên tử.
+
+\section{Tối ưu hiệu năng CPU giữ nguyên tính đóng gói (Encapsulation)}
+\label{sec:phase2-speedup}
+
+Toàn bộ mô hình và vòng lặp đánh giá chạy trên CPU với NumPy và SciPy. Khi mở
+rộng lên Ta Feng (\proseCount{817741} dòng, \proseCount{23800} sản phẩm), ba
+điểm nghẽn lớn đã được tối ưu hoàn toàn bên trong lớp mà không đổi public API:
+(1)~\code{UserKNNRecommender} chuyển từ ma trận dày (~7\,GB RAM) sang
+\code{scipy.sparse.csr_matrix} + \code{np.argpartition}; (2)~\code{AUC} chuyển
+từ $O(P\cdot N)$ sang $O((P+N)\log N)$ bằng \code{np.searchsorted}; và
+(3)~\code{MatrixFactorization} vector hóa mini-batch SGD bằng \code{np.add.at}
+kết hợp bộ nhớ đệm chiết khấu cho \code{NDCG}.
+
+\begin{table}[H]\centering\small
+\caption{Hiệu quả tối ưu thời gian chạy trên toàn bộ tập Ta Feng (\proseCount{817741} dòng).}
+\label{tab:phase2-speedup}
+\begin{tabular}{lrrr}\toprule
+Thành phần đo đạc & Trước tối ưu & Sau tối ưu & Mức tăng tốc \\\midrule
+Huấn luyện \code{UserKNNRecommender} & 211{,}87\,s & 0{,}024\,s & $>8{,}000\times$ \\
+Huấn luyện \code{MatrixFactorization} (20 epoch) & 279{,}15\,s & 73{,}00\,s & $3{,}8\times$ \\
+Đánh giá Test \code{PopularityRecommender} & 146{,}53\,s & 12{,}52\,s & $11{,}7\times$ \\
+Đánh giá Test \code{BPR} & 158{,}33\,s & 18{,}39\,s & $8{,}6\times$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Kết quả bốn kịch bản thực nghiệm đa bài toán}
+\label{sec:phase2-results}
+
+\subsection{MovieLens 100K -- Chia theo thời gian (\code{UIRT} + \code{TimestampSplit})}
+Chạy \path{examples/timestamp_uirt_experiment.py} với 6 mô hình tĩnh và đủ 7
+độ đo (\code{test_size=0.2}, \code{val_size=0.1}, ngưỡng $4{,}0$, 20~epoch,
+seed~123):
+
+\begin{table}[H]\centering\scriptsize
+\setlength{\tabcolsep}{3.5pt}
+\caption{Kết quả tập kiểm tra trên MovieLens~100K với \code{TimestampSplit} (\code{UIRT}).}
+\label{tab:phase2-uirt-timestamp}
+\begin{tabular}{lrrrrrrrrr}\toprule
+Mô hình & MAE & MSE & RMSE & AUC & NDCG@10 & Prec@10 & Rec@10 & Train (s) & Test (s) \\\midrule
+\code{GlobalAvg} & 1{,}0032 & 1{,}3857 & 1{,}1772 & 0{,}0000 & 0{,}0129 & 0{,}0037 & 0{,}0189 & 0{,}0025 & 0{,}0665 \\
+\code{Popularity} & 3{,}3862 & 12{,}7528 & 3{,}5711 & 0{,}7934 & 0{,}1221 & 0{,}0988 & 0{,}0761 & 0{,}0014 & 0{,}0429 \\
+\code{UserKNN} & 2{,}7287 & 8{,}9554 & 2{,}9926 & 0{,}7283 & 0{,}1051 & 0{,}0963 & 0{,}0643 & 0{,}0090 & 0{,}1239 \\
+\textbf{\code{MF}} & \textbf{0{,}7979} & \textbf{1{,}0377} & \textbf{1{,}0187} & 0{,}7469 & 0{,}1205 & 0{,}0815 & \textbf{0{,}1179} & 19{,}3002 & 0{,}0428 \\
+\code{NMF} & 0{,}8604 & 1{,}2125 & 1{,}1012 & 0{,}7315 & 0{,}0000 & 0{,}0000 & 0{,}0000 & 0{,}2803 & 0{,}0362 \\
+\textbf{\code{BPR}} & 2{,}7022 & 8{,}7770 & 2{,}9626 & \textbf{0{,}7936} & \textbf{0{,}1245} & \textbf{0{,}1000} & 0{,}0748 & 2{,}4208 & 0{,}0369 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{MovieLens 100K -- Gợi ý mục kế tiếp (\code{NextItemEvaluation})}
+Chạy \path{examples/next_item_experiment.py} (giữ 1 mục cuối làm kiểm tra, 1
+mục kế cuối làm xác thực, 15~epoch, seed~123):
+
+\begin{table}[H]\centering\small
+\caption{Kết quả tập kiểm tra bài toán Next-Item trên MovieLens~100K (\code{NextItemEvaluation}).}
+\label{tab:phase2-next-item}
+\begin{tabular}{lrrrrrr}\toprule
+Mô hình & AUC & NDCG@10 & Precision@10 & Recall@10 & Train (s) & Test (s) \\\midrule
+\code{PopularityRecommender} & 0{,}7719 & 0{,}0225 & 0{,}0050 & 0{,}0500 & 0{,}0023 & 0{,}5254 \\
+\code{UserKNNRecommender} & 0{,}7704 & 0{,}0136 & 0{,}0033 & 0{,}0330 & 0{,}0115 & 0{,}7139 \\
+\code{BPR} & 0{,}7726 & 0{,}0198 & 0{,}0044 & 0{,}0436 & 2{,}7795 & 0{,}2804 \\
+\textbf{\code{FPMC}} & \textbf{0{,}8678} & \textbf{0{,}0370} & \textbf{0{,}0080} & \textbf{0{,}0798} & 2{,}8636 & 0{,}3557 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Ta Feng -- Gợi ý giỏ hàng kế tiếp (\code{UBITJson} + \code{NextBasketEvaluation})}
+Thực nghiệm dùng kịch bản \path{examples/tafeng_ubitjson_experiment.py} trên
+\proseCount{817741} dòng Ta Feng (\code{test_size=0.2}, \code{val_size=0.1},
+20~epoch, seed~123):
+
+\begin{table}[H]\centering\small
+\caption{Kết quả tập kiểm tra bài toán Next-Basket trên Ta Feng (\code{UBITJson}).}
+\label{tab:phase2-next-basket}
+\begin{tabular}{lrrrrrr}\toprule
+Mô hình & AUC & NDCG@10 & Precision@10 & Recall@10 & Train (s) & Test (s) \\\midrule
+\code{GlobalAvgRecommender} & 0{,}0000 & 0{,}0001 & 0{,}0001 & 0{,}0001 & 0{,}0036 & 9{,}45 \\
+\code{PopularityRecommender} & 0{,}8595 & 0{,}0593 & 0{,}0251 & 0{,}0695 & 0{,}0053 & 12{,}52 \\
+\textbf{\code{UPCF}} & 0{,}8643 & \textbf{0{,}1021} & \textbf{0{,}0543} & \textbf{0{,}1148} & \textbf{0{,}4286} & 52{,}55 \\
+\code{UserKNNRecommender} & 0{,}1082 & 0{,}0725 & 0{,}0334 & 0{,}0725 & 0{,}0237 & 28{,}97 \\
+\code{MatrixFactorization} & 0{,}4982 & 0{,}0001 & 0{,}0001 & 0{,}0001 & 72{,}9977 & 18{,}49 \\
+\code{NMF} & 0{,}5456 & 0{,}0000 & 0{,}0000 & 0{,}0000 & 1{,}3018 & 18{,}30 \\
+\textbf{\code{BPR}} & \textbf{0{,}8646} & 0{,}0748 & 0{,}0266 & 0{,}0710 & 10{,}7539 & 18{,}39 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\code{UPCF} dẫn đầu mọi độ đo Top-10 ($\text{NDCG@10}=0{,}1021$,
+$\text{Recall@10}=0{,}1148$) chỉ trong $0{,}43$\,s huấn luyện. \code{MF} và
+\code{NMF} sụp đổ do dữ liệu giỏ hàng ngầm chỉ có nhãn $1{,}0$, trong khi
+\code{UserKNN} có \code{AUC} thấp ($0{,}1082$) vì độ thưa cao kết hợp quy ước
+hòa điểm bằng $0$ (Chương~\ref{chap:results}).
+
+\subsection{Ta Feng -- Hoàn thiện giỏ hàng (\code{WithinBasketEvaluation})}
+Thực nghiệm dùng kịch bản \path{examples/within_basket_experiment.py} trên Ta
+Feng (\code{test_size=0.2}, \code{val_size=0.1}, seed~123):
+
+\begin{table}[H]\centering\small
+\caption{Kết quả tập kiểm tra bài toán Within-Basket trên Ta Feng (\code{UBITJson}).}
+\label{tab:phase2-within-basket}
+\begin{tabular}{lrrrrrr}\toprule
+Mô hình & AUC & NDCG@10 & Precision@10 & Recall@10 & Train (s) & Test (s) \\\midrule
+\code{PopularityRecommender} & 0{,}8573 & 0{,}0379 & 0{,}0142 & 0{,}0474 & 0{,}0050 & 11{,}63 \\
+\textbf{\code{UPCF}} & 0{,}8547 & \textbf{0{,}0688} & \textbf{0{,}0300} & \textbf{0{,}0888} & 0{,}4290 & 80{,}09 \\
+\textbf{\code{BasketItemKNN}} & \textbf{0{,}8644} & 0{,}0675 & 0{,}0271 & 0{,}0706 & \textbf{0{,}5013} & \textbf{14{,}97} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Bộ kiểm thử tự động (\code{python -m pytest tests -q}) đạt \textbf{680 ca kiểm
+thử và 63 kiểm thử con (subtests)} vượt qua hoàn toàn.

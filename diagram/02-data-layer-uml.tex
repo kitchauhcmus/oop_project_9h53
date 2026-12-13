@@ -1,0 +1,130 @@
+\documentclass[tikz,border=8pt]{standalone}
+\usepackage[utf8]{inputenc}
+\usepackage[T5]{fontenc}
+\usepackage{lmodern}
+\usetikzlibrary{arrows.meta,positioning,shapes.multipart}
+
+\tikzset{
+    umlclass/.style={
+        rectangle split,
+        rectangle split parts=3,
+        rectangle split part align={center,left,left},
+        draw=blue!70!black,
+        fill=blue!4,
+        rectangle split part fill={blue!15, white, white},
+        thick,
+        rounded corners=2pt,
+        font=\sffamily\scriptsize,
+        inner sep=4pt,
+        text width=#1
+    },
+    umlmod/.style={
+        draw=teal!70!black,
+        fill=teal!8,
+        rounded corners=2pt,
+        thick,
+        font=\sffamily\scriptsize,
+        align=left,
+        inner sep=5pt
+    },
+    inherit/.style={-{Triangle[open, length=6pt, width=5pt]}, thick, draw=black!80},
+    dep/.style={-{Stealth[length=5pt]}, thick, dashed, draw=black!60}
+}
+
+\begin{document}
+\begin{tikzpicture}[node distance=0.8cm and 0.9cm]
+
+% --- Dataset Base ---
+\node[umlclass=5.4cm] (dataset) {
+    \textbf{Dataset}
+    \nodepart{second}
+    + num\_users, num\_items, num\_ratings\\
+    + uid\_map, iid\_map, uir\_tuple\\
+    + timestamps, global\_mean\\
+    - \_user\_ids, \_item\_ids, \_sequences
+    \nodepart{third}
+    + build(data, fmt="UIR"|"UIRT")\\
+    + from\_uir(), from\_uirt()\\
+    + to\_inner\_uid/iid(), to\_raw\_uid/iid()\\
+    + csr\_matrix, csc\_matrix, sequences\\
+    + save(), load()
+};
+
+% --- Dataset Subclasses ---
+\node[umlclass=4.4cm, below left=1.15cm and -0.4cm of dataset] (basketds) {
+    \textbf{BasketDataset}
+    \nodepart{second}
+    + baskets: dict[uid, tuple]\\
+    + basket\_timestamps: dict\\
+    + extra\_data: dict
+    \nodepart{third}
+    + build(data, fmt="UBI"|"UBIT"|"UBITJson")\\
+    + from\_baskets(), from\_ubi()\\
+    + from\_ubit(), from\_ubitjson()
+};
+
+\node[umlclass=3.6cm, below=1.15cm of dataset, xshift=-0.1cm] (seqds) {
+    \textbf{SequentialDataset}
+    \nodepart{second}
+    + timestamps (required)
+    \nodepart{third}
+    + build(data, fmt="UIRT")\\
+    + sequences (inherited)
+};
+
+\node[umlclass=3.3cm, below right=1.15cm and -0.6cm of dataset] (netflixds) {
+    \textbf{NetflixPrizeDataset}
+    \nodepart{second}
+    \textit{(inherits Dataset fields)}
+    \nodepart{third}
+    + from\_feedback(fmt, ...)
+};
+
+% --- Reader & RatingReader ---
+\node[umlclass=4.8cm, right=2.6cm of dataset] (reader) {
+    \textbf{Reader}
+    \nodepart{second}
+    + min\_user\_freq, min\_item\_freq\\
+    + min\_basket\_size, max\_basket\_size\\
+    + min\_basket\_sequence\\
+    - \_COLUMN\_ALIASES, \_FORMAT\_KEYS, \_ROW\_PARSERS
+    \nodepart{third}
+    + read(file\_path, fmt, sep, skip\_lines)\\
+    - \_iter\_non\_empty\_rows() \textit{(streaming)}\\
+    - \_filter\_uir(), \_filter\_basket()
+};
+
+\node[umlclass=3.8cm, below=1.0cm of reader] (ratingreader) {
+    \textbf{RatingReader}
+    \nodepart{second}
+    + file\_path, read\_options
+    \nodepart{third}
+    + get\_data(file\_path=None)
+};
+
+% --- Loaders & Download ---
+\node[umlmod, above=0.9cm of reader] (loaders) {
+    \textbf{$\ll$module$\gg$ recsys.datasets}\\
+    \texttt{movielens.load\_feedback() / load\_movies()}\\
+    \texttt{netflix.load\_feedback()}\\
+    \texttt{tafeng.load\_basket(fmt="UBITJson")}
+};
+
+\node[umlmod, left=1.2cm of loaders] (download) {
+    \textbf{$\ll$module$\gg$ utils.download}\\
+    \texttt{cached\_file(url, relative\_path, ...)}\\
+    \texttt{\_download()} \textit{(HTTPS + User-Agent + .part)}
+};
+
+% --- Relations ---
+\draw[inherit] (basketds.north) -- ++(0,0.45) -| (dataset.south west);
+\draw[inherit] (seqds.north) -- (dataset.south);
+\draw[inherit] (netflixds.north) -- ++(0,0.45) -| (dataset.south east);
+\draw[inherit] (ratingreader.north) -- (reader.south);
+
+\draw[dep] (loaders.south) -- node[right, font=\sffamily\tiny]{uses} (reader.north);
+\draw[dep] (loaders.west) -- node[above, font=\sffamily\tiny]{caches} (download.east);
+\draw[dep] (reader.west) -- node[above, font=\sffamily\tiny]{tuples} (dataset.east);
+
+\end{tikzpicture}
+\end{document}

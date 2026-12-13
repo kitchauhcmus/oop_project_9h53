@@ -1,0 +1,83 @@
+\chapter{Hướng tiếp cận mở rộng sang bài toán gợi ý mới theo từng tầng}
+\label{chap:phase2-review}
+
+Bên cạnh việc giải quyết các hạn chế nêu tại Chương~\ref{chap:limitations},
+giá trị cốt lõi của thiết kế hướng đối tượng trong đồ án là khả năng mở rộng
+sang \textbf{một kiểu gợi ý mới} theo một lộ trình nhất quán qua từng tầng mà
+không phá vỡ mã nguồn hiện hữu. Chương này tổng hợp các nâng cấp tầng phục vụ,
+lập ma trận những việc cần làm ở từng tầng khi bổ sung bài toán gợi ý mới, và
+đối chiếu kết quả sau Giai đoạn~2.
+
+\section{Quy trình thêm một kiểu gợi ý mới ở từng tầng}
+\label{sec:new-paradigm-blueprint}
+
+Từ các mở rộng cụ thể ở Chương~\ref{chap:phase2-extensions} (gồm cả tầng phục
+vụ tại Mục~\ref{sec:add-serving}) và ví dụ xuyên suốt ở
+Chương~\ref{chap:phase2-experiments}, khi muốn mở rộng hệ thống sang một kiểu
+bài toán gợi ý mới (như \emph{Next-Item}, \emph{Next-Basket},
+\emph{Within-Basket}, hoặc hướng tiếp theo là \emph{Bundle Recommendation} và
+\emph{Session-based ẩn danh}), nhóm chỉ cần đi qua đúng 5 tầng độc lập theo
+Bảng~\ref{tab:layer-blueprint}:
+
+\begin{table}[H]\centering\scriptsize
+\setlength{\tabcolsep}{3pt}
+\caption{Những việc cần thực hiện ở từng tầng khi bổ sung một bài toán gợi ý mới.}
+\label{tab:layer-blueprint}
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{1.9cm}XXXX@{}}\toprule
+Tầng & Next-Item \textit{(đã làm)} & Next-Basket \textit{(đã làm)} & Within-Basket \textit{(đã làm)} & Bundle \textit{(hướng tiếp)} \\\midrule
+\textbf{1. Data \& Dataset} & \code{UIRT} + \code{SequentialDataset}; thêm \code{USIT}/\code{SIT} cho phiên ẩn danh. & \code{UBI}/\code{UBIT}/\code{UBITJson} + \code{BasketDataset} (\code{baskets}, \code{extra_data}). & Dùng lại nguyên \code{UBIT}/\code{UBITJson} và \code{BasketDataset}. & \code{BundleDataset} lưu 3 ma trận (\code{U-I}, \code{U-B}, \code{B-I}) và \code{bid_map}. \\
+\textbf{2. Eval \& Metrics} & \code{NextItemEvaluation} (chia chuỗi theo user, 4 độ đo xếp hạng). & \code{NextBasketEvaluation} (giỏ theo thời gian, cho phép mua lặp). & \code{WithinBasketEvaluation} (che nửa sau giỏ đích, loại giỏ hiện tại). & \code{BundleEvaluation} (xếp hạng trên tập \emph{gói} ứng viên). \\
+\textbf{3. Models (ISP)} & \code{BaseNextItem-} \code{Recommender} (\code{rank_next_item}) $\to$ \code{FPMC}. & \code{BaseNextBasket-} \code{Recommender} (\code{rank_basket}) $\to$ \code{UPCF}. & \code{BaseWithinBasket-} \code{Recommender} $\to$ \code{BasketItemKNN}. & \code{BaseBundle-} \code{Recommender} (\code{rank_bundles}) $\to$ mô hình gói. \\
+\textbf{4. Serving HTTP} & \code{POST /recommend/} \code{next-item} nhận \code{recent_items}. & \code{GET /recommend} (\code{remove_seen=false}) + \code{basket_id} ở \code{/feedback}. & \code{POST /recommend/} \code{within-basket} nhận \code{current_basket}. & \code{GET /recommend/} \code{bundles} trả \code{bundle_id} kèm thành phần. \\
+\textbf{5. Tests} & Test chuỗi thời gian, \code{FPMC} và API \code{/next-item}. & Test \code{BasketDataset}, \code{UPCF} và cold-start user. & Test loại giỏ hiện tại, \code{BasketItemKNN} và API \code{/within-basket}. & Test 3 ma trận, \code{bid_map}, \code{BundleEvaluation} và API gói. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Cơ chế này đảm bảo ba lợi ích thiết kế trực tiếp: (1)~các mô hình tĩnh cũ luôn
+chạy được làm baseline dự phòng thông qua \code{model.rank()} mà không cần sửa
+mã; (2)~các tầng chỉ giao tiếp qua lớp trừu tượng và kiểu dữ liệu chuẩn; và
+(3)~việc tối ưu hiệu năng nội bộ (như \code{UserKNN} thưa hoặc \code{AUC}
+\code{searchsorted}) hoàn toàn tách biệt với các tầng gọi nó.
+
+\section{Đối chiếu hạn chế Giai đoạn 1 và hướng phát triển tiếp theo}
+\label{sec:phase2-resolved}
+
+\begin{table}[H]\centering\footnotesize
+\setlength{\tabcolsep}{4pt}
+\caption{Đối chiếu các hạn chế ở Chương~\ref{chap:limitations} đã được giải quyết trong Giai đoạn~2.}
+\label{tab:phase2-resolved}
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{2.3cm}XX@{}}\toprule
+Khía cạnh & Hạn chế ở Giai đoạn~1 (Chương~\ref{chap:limitations}) & Giải pháp đã hoàn thành ở Giai đoạn~2 \\\midrule
+Chia dữ liệu & Chỉ có \code{RatioSplit} ngẫu nhiên, dễ rò rỉ tương lai. & Bổ sung \code{TimestampSplit}, \code{NextItemEvaluation}, \code{NextBasketEvaluation}, \code{WithinBasketEvaluation}. \\
+Độ đo & Chỉ có xếp hạng; \code{Precision} và độ đo điểm chưa vào HTTP. & Bổ sung \code{RatingMetric} (\code{MAE}, \code{MSE}, \code{RMSE}), \code{AUC(tie_weight)}, và đủ 7 độ đo trên \code{POST /evaluate}. \\
+Mô hình \& Hiệu năng & Chỉ có 3 mô hình tĩnh; \code{MF} chậm; \code{UserKNN} dùng ma trận dày tốn RAM. & Bổ sung \code{NMF}, \code{BPR}, \code{UPCF}, \code{FPMC}, \code{BasketItemKNN}, \code{EarlyStopping}; \code{UserKNN} CSR thưa và \code{MF} mini-batch vector hóa. \\
+Dịch vụ HTTP & \code{POST /feedback} chỉ ghi CSV, chưa ảnh hưởng gợi ý. & Bổ sung \code{_live_seen}, \code{partial_fit()}, \code{POST /retrain} hoán đổi nguyên tử và các điểm cuối đa bài toán. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\textbf{Hướng phát triển mở tiếp theo:}
+\begin{enumerate}
+    \item \textbf{Khai thác siêu dữ liệu \code{UBITJson}:} Sử dụng trường
+    \code{extra_data} (\code{quantity}, \code{price}) đã lưu trong
+    \code{BasketDataset} để gán trọng số hoặc xây dựng mô hình nhận biết ngữ
+    cảnh.
+    \item \textbf{Đánh giá phiên ẩn danh (\code{USIT}/\code{SIT}):} Nối các
+    parser phiên có sẵn trong \code{Reader} vào một bộ đánh giá theo
+    \code{session_id} cho các tập dữ liệu như Yoochoose hoặc Diginetica.
+    \item \textbf{Bundle Recommendation và học sâu trên GPU:} Triển khai luồng
+    \code{BundleDataset}--\code{BundleEvaluation} theo Bảng~\ref{tab:layer-blueprint}
+    và tích hợp hậu phương PyTorch cho các mô hình học sâu tuần tự (GRU4Rec,
+    SASRec, DNNTSP).
+\end{enumerate}
+
+\section{Kết luận chung}
+\label{sec:phase2-conclusion}
+
+Qua hai giai đoạn, đồ án đã phát triển từ một hệ thống gợi ý phim cơ bản
+(3~mô hình, 2~phương pháp chia, 3~độ đo, 3~điểm cuối HTTP, 450~test) thành một
+nền tảng hướng đối tượng đa bài toán hoàn chỉnh (9~mô hình, 6~phương pháp đánh
+giá, 7~độ đo, 6~điểm cuối HTTP hỗ trợ cập nhật trực tuyến và 680~ca kiểm thử
+tự động). Toàn bộ quá trình mở rộng trong Phần~III là minh chứng trực tiếp cho
+khả năng bảo trì và mở rộng của kiến trúc OOP đã thiết kế ở Phần~I.

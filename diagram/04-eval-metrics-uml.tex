@@ -1,0 +1,174 @@
+\documentclass[tikz,border=8pt]{standalone}
+\usepackage[utf8]{inputenc}
+\usepackage[T5]{fontenc}
+\usepackage{lmodern}
+\usetikzlibrary{arrows.meta,positioning,shapes.multipart,calc}
+
+\tikzset{
+    umlclass/.style={
+        rectangle split,
+        rectangle split parts=3,
+        rectangle split part align={center,left,left},
+        draw=teal!75!black,
+        fill=teal!4,
+        rectangle split part fill={teal!16, white, white},
+        thick,
+        rounded corners=2pt,
+        font=\sffamily\scriptsize,
+        inner sep=4pt,
+        text width=#1
+    },
+    umlmetric/.style={
+        rectangle split,
+        rectangle split parts=3,
+        rectangle split part align={center,left,left},
+        draw=orange!75!black,
+        fill=orange!4,
+        rectangle split part fill={orange!16, white, white},
+        thick,
+        rounded corners=2pt,
+        font=\sffamily\scriptsize,
+        inner sep=4pt,
+        text width=#1
+    },
+    umlmod/.style={
+        draw=blue!70!black,
+        fill=blue!6,
+        rounded corners=2pt,
+        thick,
+        font=\sffamily\scriptsize,
+        align=left,
+        inner sep=4pt
+    },
+    inherit/.style={-{Triangle[open, length=6pt, width=5pt]}, thick, draw=black!80},
+    dep/.style={-{Stealth[length=5pt]}, thick, dashed, draw=black!60}
+}
+
+\begin{document}
+\begin{tikzpicture}[node distance=0.8cm and 0.65cm]
+
+% --- BaseMethod ---
+\node[umlclass=5.8cm] (basemethod) {
+    \textbf{BaseMethod}
+    \nodepart{second}
+    + train\_set, test\_set, val\_set, fmt\\
+    + global\_uid\_map, global\_iid\_map\\
+    + rating\_threshold, exclude\_unknowns, seed
+    \nodepart{third}
+    + from\_splits(), build\_datasets()\\
+    + organize\_metrics(), evaluate(), eval()\\
+    + validate\_size(), \_group\_split\_bounds()\\
+    + \_check\_unique\_pairs(), \_extract\_timestamp()
+};
+
+% --- Eval Subclasses ---
+\node[umlclass=2.7cm, below left=1.15cm and 0.8cm of basemethod] (ratio) {
+    \textbf{RatioSplit}
+    \nodepart{second}
+    + train/val/test\_size
+    \nodepart{third}
+    - \_split()
+};
+
+\node[umlclass=3.0cm, right=0.45cm of ratio] (ts) {
+    \textbf{TimestampSplit}
+    \nodepart{second}
+    + val/test\_timestamp
+    \nodepart{third}
+    - \_split() \textit{(bisect\_left)}
+};
+
+\node[umlclass=3.1cm, right=0.45cm of ts] (ni) {
+    \textbf{NextItemEvaluation}
+    \nodepart{second}
+    + fmt="UIRT"
+    \nodepart{third}
+    - \_split()\\
+    + eval() \textit{(rank\_next\_item)}
+};
+
+\node[umlclass=3.4cm, right=0.45cm of ni] (nb) {
+    \textbf{NextBasketEvaluation}
+    \nodepart{second}
+    + fmt="UBI"|"UBIT"|"UBITJson"
+    \nodepart{third}
+    - \_split() \textit{(by basket/user)}\\
+    + eval() \textit{(rank\_basket)}
+};
+
+\node[umlclass=3.4cm, below=0.85cm of nb] (wb) {
+    \textbf{WithinBasketEvaluation}
+    \nodepart{second}
+    + \_rank\_method
+    \nodepart{third}
+    \# \_queries() \textit{(half basket)}
+};
+
+% --- Context Ranking & Experiment ---
+\node[umlmod, below=0.85cm of ni] (ctx) {
+    \textbf{$\ll$module$\gg$ \_context\_ranking}\\
+    \texttt{evaluate\_ranking\_queries()}\\
+    Cold-start fallback + Macro Avg
+};
+
+\node[umlmod, left=1.1cm of basemethod] (exp) {
+    \textbf{Experiment}\\
+    + eval\_method, models, metrics\\
+    + run() $\to$ \texttt{ExperimentResult}\\
+    Exports JSON \& TXT reports
+};
+
+% --- Metrics Hierarchy (right side, clear of NextBasketEvaluation & WithinBasketEvaluation) ---
+\node[umlmetric=3.9cm, right=1.35cm of nb, yshift=2.3cm] (rankm) {
+    \textit{$\ll$abstract$\gg$}\\
+    \textbf{RankingMetric}
+    \nodepart{second}
+    + name, k, higher\_better
+    \nodepart{third}
+    + \textit{compute(**kwargs)}
+};
+
+\node[umlmetric=3.9cm, below=0.55cm of rankm] (ranksub) {
+    \textbf{AUC / NDCG / Recall / Precision}
+    \nodepart{second}
+    AUC: tie\_weight, searchsorted\\
+    NDCG: cached discounts
+    \nodepart{third}
+    + compute(...)
+};
+
+\node[umlmetric=3.9cm, below=0.65cm of ranksub] (ratem) {
+    \textit{$\ll$abstract$\gg$}\\
+    \textbf{RatingMetric}
+    \nodepart{second}
+    + name, higher\_better=False
+    \nodepart{third}
+    + \textit{compute(gt\_ratings, pd\_ratings)}
+};
+
+\node[umlmetric=3.9cm, below=0.55cm of ratem] (ratesub) {
+    \textbf{MAE / MSE $\leftarrow$ RMSE}
+    \nodepart{second}
+    RMSE inherits MSE
+    \nodepart{third}
+    + compute(gt, pd, weights)
+};
+
+% --- Relations ---
+\foreach \e in {ratio, ts, ni, nb} {
+    \draw[inherit] (\e.north) -- ++(0,0.45) -| (basemethod.south);
+}
+\draw[inherit] (wb.north) -- (nb.south);
+
+\draw[inherit] (ranksub.north) -- (rankm.south);
+\draw[inherit] (ratesub.north) -- (ratem.south);
+
+\draw[dep] (ni.south) -- (ctx.north);
+\draw[dep] (nb.south west) -- (ctx.east);
+\draw[dep] (wb.west) -- (ctx.south east);
+\draw[dep] (exp.east) -- node[above, font=\sffamily\tiny]{runs} (basemethod.west);
+\draw[dep] (basemethod.east) -- node[above, font=\sffamily\tiny]{uses} (rankm.west);
+\draw[dep] (basemethod.east) -- ++(0.45,0) -| ($(rankm.west)+(-0.65,0)$) |- (ratem.west);
+
+\end{tikzpicture}
+\end{document}

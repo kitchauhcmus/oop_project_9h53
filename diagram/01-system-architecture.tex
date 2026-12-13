@@ -1,0 +1,103 @@
+\documentclass[tikz,border=10pt]{standalone}
+\usepackage[utf8]{inputenc}
+\usepackage[T5]{fontenc}
+\usepackage{lmodern}
+\usetikzlibrary{arrows.meta,positioning,fit,backgrounds,calc}
+
+\tikzset{
+    layer/.style={
+        draw=#1!70!black,
+        fill=#1!7,
+        rounded corners=4pt,
+        thick,
+        inner xsep=10pt,
+        inner ysep=10pt
+    },
+    box/.style={
+        draw=#1!65!black,
+        fill=white,
+        rounded corners=2pt,
+        font=\sffamily\footnotesize,
+        align=center,
+        minimum width=3.1cm,
+        minimum height=1.05cm,
+        inner sep=5pt
+    },
+    title/.style={
+        font=\sffamily\bfseries\small,
+        text=#1!75!black,
+        anchor=south west,
+        yshift=2pt
+    },
+    dep/.style={-{Stealth[length=5pt]}, thick, draw=black!75},
+    dashdep/.style={-{Stealth[length=5pt]}, thick, dashed, draw=black!55}
+}
+
+\begin{document}
+\begin{tikzpicture}[node distance=0.55cm and 0.75cm]
+
+% --- Layer 1: Data & Datasets (clean left-to-right data flow) ---
+\node[box=blue] (download) {\textbf{Utils / Cache}\\cached\_file(), HTTPS\\User-Agent + .part};
+\node[box=blue, right=of download] (datasets) {\textbf{Dataset Loaders}\\MovieLens, Netflix\\Ta Feng (\texttt{load\_basket})};
+\node[box=blue, right=of datasets] (reader) {\textbf{Reader}\\UIR/UIRT, UBI/UBIT/Json\\USIT/SIT + Filter};
+\node[box=blue, right=of reader] (ds) {\textbf{Dataset Hierarchy}\\Dataset, BasketDataset\\SequentialDataset};
+
+% --- Layer 2: Evaluation & Metrics ---
+\node[box=teal, below=1.85cm of download] (eval) {\textbf{Eval Methods}\\BaseMethod, RatioSplit\\TimestampSplit};
+\node[box=teal, right=of eval] (seqeval) {\textbf{Context Eval}\\NextItem, NextBasket\\WithinBasket + ContextRank};
+\node[box=teal, right=of seqeval] (metrics) {\textbf{Metrics (7)}\\Ranking: AUC, NDCG, P, R\\Rating: MAE, MSE, RMSE};
+\node[box=teal, right=of metrics] (exp) {\textbf{Experiment}\\Multi-model Runner\\JSON / TXT Export};
+
+% --- Layer 3: Models (base in col 2 so static & seqbase connect cleanly) ---
+\node[box=violet, below=1.85cm of eval] (static) {\textbf{Static Models (6)}\\GlobalAvg, Popularity\\UserKNN, MF, NMF, BPR};
+\node[box=violet, right=of static] (base) {\textbf{BaseRecommender}\\fit, score, rank, recommend\\save/load, partial\_fit};
+\node[box=violet, right=of base] (seqbase) {\textbf{ISP Base Classes}\\BaseNextBasket / NextItem\\BaseWithinBasket};
+\node[box=violet, right=of seqbase] (seqmod) {\textbf{Context Models (3)}\\UPCF, FPMC\\BasketItemKNN};
+
+% --- Layer 4: Serving ---
+\node[box=orange, below=1.85cm of static] (rec) {\textbf{Recommend APIs}\\GET /recommend\\POST /within-basket, /next-item};
+\node[box=orange, right=of rec] (fb) {\textbf{Online Feedback}\\POST /feedback (+basket\_id)\\\_live\_seen + partial\_fit};
+\node[box=orange, right=of fb] (retrain) {\textbf{Atomic Retrain}\\POST /retrain\\Merge CSV + Swap Model};
+\node[box=orange, right=of retrain] (evalapi) {\textbf{Online Evaluate}\\POST /evaluate\\All 7 Metrics (AST-safe)};
+
+% --- Layer Backgrounds ---
+\begin{scope}[on background layer]
+    \node[layer=blue, fit=(download)(datasets)(reader)(ds),
+          label={[title=blue]north west:1. Data \& Datasets Layer (\texttt{recsys.data}, \texttt{recsys.datasets})}] (L1) {};
+    \node[layer=teal, fit=(eval)(seqeval)(metrics)(exp),
+          label={[title=teal]north west:2. Evaluation, Metrics \& Experiment Layer (\texttt{recsys.eval\_methods}, \texttt{recsys.metrics}, \texttt{recsys.experiment})}] (L2) {};
+    \node[layer=violet, fit=(static)(base)(seqbase)(seqmod),
+          label={[title=violet]north west:3. Models Layer (\texttt{recsys.models})}] (L3) {};
+    \node[layer=orange, fit=(rec)(fb)(retrain)(evalapi),
+          label={[title=orange]north west:4. Serving Layer (\texttt{recsys.serving} -- FastAPI)}] (L4) {};
+\end{scope}
+
+% --- Internal Arrows (zero box crossings) ---
+\draw[dep] (download) -- (datasets);
+\draw[dep] (datasets) -- (reader);
+\draw[dep] (reader) -- (ds);
+
+\draw[dep] (eval) -- (seqeval);
+\draw[dep] (metrics) -- (exp);
+
+\draw[dep] (static) -- (base);
+\draw[dep] (seqbase) -- (base);
+\draw[dep] (seqmod) -- (seqbase);
+
+% --- Cross-layer Arrows (routed cleanly in corridors between layers) ---
+\draw[dep] (reader.south) -- ++(0,-0.45) -| (eval.north);
+\draw[dep] (ds.south) -- ++(0,-0.45) -| (seqeval.north);
+
+\draw[dep] (eval.south) -- ++(0,-0.45) -| (base.north);
+\draw[dep] (seqeval.south) -- ++(0,-0.45) -| (seqmod.north);
+
+\draw[dep] (base.south) -- ++(0,-0.45) -| (rec.north);
+\draw[dep] (seqmod.south) -- ++(0,-0.62) -| ($(rec.north)+(0.5,0)$);
+
+% --- Feedback / Retrain / Online Eval dashed arrows ---
+\draw[dashdep] (fb.north) -- (base.south);
+\draw[dashdep] (retrain.east) -- ++(0.25,0) |- ($(L4.south east)+(0.55,-0.25)$) |- ($(L1.east)+(0.55,0)$) -- (ds.east);
+\draw[dashdep] (evalapi.east) -- ++(0.95,0) |- ($(L2.east)+(0.95,0)$) -- (exp.east);
+
+\end{tikzpicture}
+\end{document}

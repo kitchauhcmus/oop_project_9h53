@@ -1,0 +1,258 @@
+\chapter{Quy trình mở rộng từng thành phần theo kiến trúc OOP}
+\label{chap:phase2-extensions}
+
+Giai đoạn~1 (Phần~I và Phần~II) đã xây dựng kiến trúc năm tầng
+(Chương~\ref{chap:architecture}) và hệ thống lớp lõi
+(Chương~\ref{chap:classes}). Để chứng minh tính mở rộng theo nguyên lý đơn
+trách nhiệm (SRP), Đóng/Mở (OCP) và tách biệt giao diện (ISP), chương này trình
+bày quy trình mở rộng thống nhất cùng các ví dụ điển hình cho năm điểm nút:
+\textbf{Dataset}, \textbf{Data Parser}, \textbf{Metric}, \textbf{Evaluation
+Method} và \textbf{Model}.
+
+\section{Quy trình mở rộng chung cho mọi tầng}
+\label{sec:common-extension-flow}
+
+Toàn bộ hệ thống tuân theo cùng một khuôn mẫu để mở rộng bao gồm bốn bước:
+\begin{enumerate}
+    \item \textbf{Xác định hợp đồng và tạo thành phần mới:} Chọn lớp cơ sở
+    tương ứng (\code{Dataset}, \code{RankingMetric}/\code{RatingMetric},
+    \code{BaseMethod}, \code{BaseRecommender}) hoặc hàm phân tích mới trong
+    \code{Reader}, rồi tạo tệp Python trong đúng gói tầng.
+    \item \textbf{Cài đặt phần đặc thù và kiểm tra trường hợp biên:} Chỉ viết
+    logic riêng của thành phần mới (như \code{compute()}, \code{_split()},
+    \code{_fit_internal()}, \code{_score_all_items()}), giữ nguyên hành vi kế
+    thừa từ lớp cha và xử lý rõ dữ liệu rỗng, \code{NaN}/\code{Inf} hoặc tham
+    số sai.
+    \item \textbf{Công bố API công khai:} Xuất lớp hoặc hàm qua
+    \texttt{\_\_init\_\_.py} (và \texttt{\_\_all\_\_} khi gói có khai báo) để
+    \code{Experiment} và tầng phục vụ sử dụng đa hình mà không sửa luồng điều
+    phối.
+    \item \textbf{Kiểm thử đơn vị và tích hợp:} Viết kiểm thử trên tập nhỏ tính
+    tay, kiểm tra các ngoại lệ bắt buộc (\code{FileNotFoundError},
+    \code{DataFormatError}, \code{ValueError}, \code{DataError},
+    \code{ModelNotFittedError}, \code{UnknownEntityError},
+    \code{InvalidParameterError}) và chạy tích hợp qua \code{Experiment}.
+\end{enumerate}
+
+Các mục dưới đây chỉ tập trung vào \textbf{điểm đặc thù và ví dụ cài đặt} ở
+từng tầng khi áp dụng quy trình bốn bước trên; kiến trúc tổng thể sau Giai
+đoạn~2 được thể hiện trong Hình~\ref{fig:phase2-system-arch}.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=\textwidth]{../diagram/01-system-architecture.pdf}
+    \caption{Kiến trúc tổng thể bốn tầng và luồng phụ thuộc của hệ thống sau Giai đoạn~2.}
+    \label{fig:phase2-system-arch}
+\end{figure}
+
+\section{Mở rộng Dataset và Data Parser (\code{recsys.data}, \code{recsys.datasets})}
+\label{sec:add-dataset}
+
+Tầng dữ liệu tách độc lập bốn trách nhiệm: tải và cache
+(\path{recsys/utils/download.py}), khai báo nguồn (\path{recsys/datasets/}),
+đọc và kiểm duyệt dòng (\path{recsys/data/reader.py}), và mã hóa ID
+(\path{recsys/data/dataset.py}).
+
+\subsection{Ví dụ thêm Dataset: Netflix Prize}
+\begin{itemize}
+    \item \textbf{Chuẩn hóa và nạp dữ liệu:} Tệp Kaggle dạng khối
+    \code{MovieID:} được chuyển sang CSV phẳng có timestamp nguyên nếu dùng
+    \code{UIRT}. Hàm \code{load_feedback()} trong
+    \path{recsys/datasets/netflix.py} kiểm tra hợp lệ \code{fmt}/\code{variant}
+    trước khi tải, tái sử dụng \code{cached_file()} (ghi qua tệp tạm
+    \code{.part}) khi không truyền \code{path}, và ủy quyền đọc tệp cho
+    \code{Reader.read()} qua \emph{Dependency Injection}.
+    \item \textbf{Lớp con mỏng \code{NetflixPrizeDataset(Dataset)}:} Gọi
+    \code{cls.build()} trong \code{from_feedback()} để tái sử dụng toàn bộ ánh
+    xạ ID, ma trận thưa và quy tắc cảnh báo cặp trùng lặp mà không viết lại
+    \code{__init__}. Kiểm thử nằm tại \path{tests/datasets/test_netflix.py}.
+\end{itemize}
+
+\subsection{Thêm Data Parser vào \code{Reader} theo thiết kế hướng bảng}
+\label{sec:add-parser}
+Để bổ sung một định dạng mới vào \path{recsys/data/reader.py}, chỉ cần viết hàm
+mức dòng \code{<fmt>_parser(tokens)} (dùng \code{_require_id()} chặn ID rỗng,
+\code{na}, \code{null}, \code{none}) và đăng ký vào ba bảng cấu hình
+\code{_COLUMN_ALIASES}, \code{_FORMAT_KEYS} và \code{_ROW_PARSERS}. Nhờ thiết
+kế hướng bảng, mọi parser mới tự động thừa hưởng cơ chế tự nhận diện dòng tiêu
+đề, đọc luồng từng dòng (\code{_iter_non_empty_rows}) và báo lỗi
+\code{DataFormatError} kèm đúng số dòng vật lý. Sơ đồ lớp chi tiết của toàn bộ
+tầng dữ liệu được minh họa tại Hình~\ref{fig:phase2-data-uml}.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=\textwidth]{../diagram/02-data-layer-uml.pdf}
+    \caption{Sơ đồ lớp UML tầng Dữ liệu và Tập dữ liệu (\code{recsys.data}, \code{recsys.datasets}) sau Giai đoạn~2.}
+    \label{fig:phase2-data-uml}
+\end{figure}
+
+\section{Mở rộng tầng độ đo (\code{recsys.metrics})}
+\label{sec:add-metric}
+
+Tầng độ đo tách hai lớp trừu tượng \code{RankingMetric} và \code{RatingMetric},
+giúp khung đánh giá làm việc đa hình mà không phụ thuộc vào công thức cụ thể:
+
+\begin{table}[H]\centering\footnotesize
+\setlength{\tabcolsep}{4pt}
+\caption{So sánh hai nhánh lớp trừu tượng trong tầng độ đo.}
+\label{tab:metric-families}
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{2.3cm}XX@{}}\toprule
+Tiêu chí & \code{RankingMetric} & \code{RatingMetric} \\\midrule
+Mục đích & Chất lượng danh sách gợi ý Top-K & Sai số dự đoán điểm đánh giá \\
+Đầu vào & Mẫu dương, mẫu âm, danh sách xếp hạng và điểm số (tùy độ đo) & Điểm thực tế và điểm dự đoán \\
+Độ đo cài đặt & \code{Precision}, \code{Recall}, \code{NDCG}, \code{AUC} & \code{MAE}, \code{MSE}, \code{RMSE} \\
+Chiều tối ưu & Càng cao càng tốt & Càng thấp càng tốt \\
+Tham số Top-K & Có (hỗ trợ danh sách $K$, tự tách thành từng đối tượng độc lập) & Không \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\textbf{Ví dụ thêm độ đo xếp hạng -- \code{Precision@K}:} Lớp \code{Precision}
+(\path{recsys/metrics/precision.py}) kế thừa \code{RankingMetric} và cài đặt:
+\begin{equation}
+    \operatorname{Precision@K} = \frac{|P \cap L_K|}{K}, \qquad K > 0,
+\end{equation}
+với $P$ là tập mục liên quan và $L_K$ là danh sách Top-$K$. Với $K>0$, mẫu số
+luôn bằng $K$ kể cả khi danh sách ngắn hơn $K$ (tập rỗng trả $0$); với $K=-1$,
+mẫu số là chiều dài danh sách (rỗng trả \code{NaN}). Khai báo
+\code{Precision(k=[5,10,20])} được \code{BaseMethod} tự động tách thành ba độ
+đo độc lập. Ví dụ $P=\{2,4\}$, $L=[1,2,4]$ cho $\text{Precision@2}=1/2$ và
+$\text{Precision@3}=2/3$. Ngoài ra, Giai đoạn~2 bổ sung nhánh
+\code{RatingMetric} (\code{MAE}, \code{MSE}, \code{RMSE}), tham số
+\code{tie_weight} cho \code{AUC} và bộ nhớ đệm chiết khấu cho \code{NDCG}.
+
+\section{Mở rộng phương pháp đánh giá (ví dụ \code{TimestampSplit})}
+\label{sec:add-eval-method}
+
+Mọi phương pháp đánh giá mới đều kế thừa \code{BaseMethod}
+(Hình~\ref{fig:evaluation-design}), tái sử dụng các hàm tĩnh dùng chung
+(\code{validate_size}, \code{_check_unique_pairs}, \code{_group_split_bounds},
+\code{_extract_timestamp}) và vòng đời thống nhất
+\code{__init__} $\to$ \code{_split()} $\to$ \code{build_datasets()}.
+
+Ví dụ điển hình là \code{TimestampSplit}
+(\path{recsys/eval_methods/timestamp_split.py}), khắc phục hiện tượng
+\emph{Temporal Data Leakage} của \code{RatioSplit} bằng cách sắp xếp tương tác
+\code{UIRT} theo thời gian tăng dần, hỗ trợ xác định mốc chia trực tiếp
+(\code{val_timestamp}/\code{test_timestamp}) hoặc theo tỷ lệ
+(\code{val_size}/\code{test_size}), và dùng \code{bisect_left} để toàn bộ tương
+tác trùng dấu thời gian tại ranh giới đều thuộc tập phía sau (ví dụ với dãy
+$[1,2,3,4,5,5,6,7,8,9]$ và tỷ lệ 50/20/30\%, cả hai phần tử có dấu thời gian
+$5$ đều vào tập validation). Quan hệ kế thừa giữa \code{BaseMethod}, năm lớp
+đánh giá, mô-đun \code{_context_ranking}, \code{Experiment} và hai nhánh độ đo
+được tổng hợp trong Hình~\ref{fig:phase2-eval-metrics-uml}.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=\textwidth]{../diagram/04-eval-metrics-uml.pdf}
+    \caption{Sơ đồ lớp UML tầng Đánh giá, Độ đo và Thực nghiệm (\code{recsys.eval_methods}, \code{recsys.metrics}, \code{recsys.experiment}).}
+    \label{fig:phase2-eval-metrics-uml}
+\end{figure}
+
+\section{Mở rộng tầng mô hình (\code{recsys.models})}
+\label{sec:add-model}
+
+Mọi mô hình gợi ý tĩnh kế thừa \code{BaseRecommender}
+(Hình~\ref{fig:recommender-design}), chỉ cần cài đặt hai phương thức trừu tượng
+\code{_fit_internal(train_set)} và \code{_score_all_items(inner_uid)}; toàn bộ
+\code{fit()} (tự đặt \code{_is_fitted=False} nếu lần huấn luyện lại bị lỗi),
+\code{score()}, \code{rank()}, \code{predict()}, \code{recommend()} và
+\code{save()}/\code{load()} đều được kế thừa sẵn.
+
+\begin{itemize}
+    \item \textbf{Ví dụ mô hình tĩnh tối giản -- \code{GlobalAvgRecommender}:}
+    Tệp \path{recsys/models/global_avg.py} tính trung bình điểm huấn luyện
+    trong $O(N)$ và trả vector hằng số. Với 4 tương tác
+    \code{[(u1,i1,5), (u1,i2,1), (u2,i1,3), (u2,i3,4)]}, mô hình học
+    $\text{mean}=3{,}25$, suy ra \code{predict("u1","i3") = 3.25} và
+    \code{recommend("u1", remove_seen=True)} trả \code{[("i3", 3.25)]}. Tương
+    tự, \code{NMF} và \code{BPR} mở rộng nhóm mô hình phân rã ma trận ngay trên
+    lớp cơ sở này.
+    \item \textbf{Phân nhánh chuyên biệt theo ISP:}
+    Khi mở rộng sang các bài toán theo ngữ cảnh, thay vì nhồi phương thức mới
+    vào \code{BaseRecommender}, mô-đun \path{recsys/models/base_sequential.py}
+    tách riêng ba lớp cơ sở kế thừa gồm \code{BaseNextBasketRecommender}
+    (\code{UPCF}), \code{BaseNextItemRecommender} (\code{FPMC}) và
+    \code{BaseWithinBasketRecommender} (\code{BasketItemKNN}), như minh họa tại
+    Hình~\ref{fig:phase2-models-uml}.
+\end{itemize}
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=\textwidth]{../diagram/03-models-layer-uml.pdf}
+    \caption{Sơ đồ lớp UML tầng Mô hình (\code{recsys.models}) với nhánh mô hình tĩnh, \code{EarlyStopping} và ba nhánh trừu tượng ISP.}
+    \label{fig:phase2-models-uml}
+\end{figure}
+
+\section{Mở rộng tầng phục vụ HTTP (\code{recsys.serving})}
+\label{sec:add-serving}
+
+Trên nền ứng dụng FastAPI ở Hình~\ref{fig:serving-design} (Giai đoạn~1 chỉ có
+3~điểm cuối tĩnh \code{GET /recommend}, \code{POST /feedback} ghi CSV và
+\code{POST /evaluate} với 3~độ đo), tệp \path{recsys/serving/app.py} được mở
+rộng theo ba hướng mà vẫn giữ nguyên toàn bộ hợp đồng mã lỗi HTTP
+(400/404/422/500/503):
+
+\begin{enumerate}
+    \item \textbf{Cập nhật trực tuyến từ phản hồi (\code{_live_seen}, \code{partial_fit}, \code{POST /retrain}):}
+    \begin{itemize}
+        \item Duy trì khóa \code{_model_lock} (\code{RLock}) và tập
+        \code{_live_seen} trong bộ nhớ (tự khôi phục từ \code{feedback.csv} khi
+        khởi động dịch vụ), giúp \code{GET /recommend} loại trừ ngay sản phẩm
+        người dùng vừa tương tác khi \code{remove_seen=true}.
+        \item \code{POST /feedback} nhận thêm tham số tùy chọn \code{basket_id}
+        và gọi giao diện cập nhật gia tăng \code{model.partial_fit()} (được cài
+        đặt trên \code{GlobalAvg}, \code{Popularity}, \code{UserKNN}, \code{MF}
+        và \code{BPR}) để cập nhật trọng số tức thì mà không cần huấn luyện lại
+        toàn bộ.
+        \item Bổ sung \code{POST /retrain} hợp nhất tập huấn luyện gốc với
+        \code{feedback.csv} (giữ bản ghi mới nhất), huấn luyện một bản sao mô
+        hình độc lập rồi hoán đổi tham chiếu \code{(model, train_set)} nguyên
+        tử, cho phép tiếp nhận cả người dùng và sản phẩm hoàn toàn mới.
+    \end{itemize}
+    \item \textbf{Bổ sung điểm cuối đa bài toán (đa hình kèm fallback):}
+    \begin{itemize}
+        \item \code{GET /recommend}: tự động nhận biết mô hình có
+        \code{rank_basket()} và \code{train_set.baskets} (như \code{UPCF}) để
+        gợi ý giỏ hàng kế tiếp; nếu không thì gọi \code{model.recommend()} như
+        cũ.
+        \item \code{POST /recommend/within-basket}: nhận \code{current_basket},
+        gọi \code{recommend_within_basket()} (như \code{BasketItemKNN}) hoặc dự
+        phòng bằng \code{recommend()} và luôn loại trừ các sản phẩm đang có
+        trong giỏ hiện tại.
+        \item \code{POST /recommend/next-item}: nhận chuỗi \code{recent_items},
+        gọi \code{recommend_next_item()} (như \code{FPMC}) hoặc dự phòng bằng
+        \code{recommend()} cho mô hình tĩnh.
+    \end{itemize}
+    \item \textbf{Mở rộng danh sách độ đo trên \code{POST /evaluate}:}
+    Đăng ký đủ cả 7~độ đo (\code{AUC}, \code{NDCG}, \code{Recall},
+    \code{Precision}, \code{MAE}, \code{MSE}, \code{RMSE}) trong
+    \code{ALLOWED_METRIC_NAMES}, tự tách \code{ranking_metrics} và
+    \code{rating_metrics} khi gọi \code{BaseMethod.eval()}.
+\end{enumerate}
+
+\begin{table}[H]\centering\footnotesize
+\setlength{\tabcolsep}{4pt}
+\caption{Tổng hợp các điểm cuối HTTP của tầng phục vụ sau Giai đoạn~2.}
+\label{tab:serving-endpoints-phase2}
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{1.2cm}>{\raggedright\arraybackslash}p{4.2cm}X@{}}\toprule
+Method & Điểm cuối & Chức năng và mở rộng ở Giai đoạn~2 \\\midrule
+\code{GET} & \code{/recommend} & Gợi ý cho người dùng đã biết; hỗ trợ \code{rank_basket()} (\code{UPCF}) và lọc tức thì \code{_live_seen}. \\
+\code{POST} & \code{/recommend/within-basket} & Hoàn thiện giỏ hàng hiện tại (\code{current_basket}) với \code{BasketItemKNN} hoặc fallback tĩnh. \\
+\code{POST} & \code{/recommend/next-item} & Gợi ý mục kế tiếp theo chuỗi \code{recent_items} với \code{FPMC} hoặc fallback tĩnh. \\
+\code{POST} & \code{/feedback} & Ghi CSV (thêm \code{basket_id}), cập nhật \code{_live_seen} và gọi \code{partial_fit()} khi mô hình hỗ trợ. \\
+\code{POST} & \code{/retrain} & Hợp nhất dữ liệu gốc + phản hồi, huấn luyện bản sao mới và hoán đổi mô hình nguyên tử. \\
+\code{POST} & \code{/evaluate} & Đánh giá trực tuyến trên đủ 7~độ đo xếp hạng và sai số điểm. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Kiến trúc chi tiết các điểm cuối, trạng thái bộ nhớ đồng bộ hóa và luồng lưu
+trữ của tầng phục vụ được minh họa trong Hình~\ref{fig:phase2-serving-uml}.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=\textwidth]{../diagram/05-serving-layer-uml.pdf}
+    \caption{Sơ đồ kiến trúc tầng Phục vụ HTTP (\code{recsys.serving}) với 6 điểm cuối FastAPI, \code{RLock} và cơ chế hoán đổi nguyên tử.}
+    \label{fig:phase2-serving-uml}
+\end{figure}

@@ -1,0 +1,118 @@
+\documentclass[tikz,border=10pt]{standalone}
+\usepackage[utf8]{inputenc}
+\usepackage[T5]{fontenc}
+\usepackage{lmodern}
+\usetikzlibrary{arrows.meta,positioning,fit,backgrounds,calc}
+
+\tikzset{
+    endpoint/.style={
+        draw=orange!75!black,
+        fill=orange!8,
+        rounded corners=3pt,
+        thick,
+        font=\sffamily\scriptsize,
+        align=left,
+        minimum width=4.2cm,
+        inner sep=5pt
+    },
+    state/.style={
+        draw=blue!70!black,
+        fill=blue!6,
+        rounded corners=3pt,
+        thick,
+        font=\sffamily\scriptsize,
+        align=left,
+        minimum width=4.4cm,
+        inner sep=5pt
+    },
+    store/.style={
+        draw=teal!70!black,
+        fill=teal!8,
+        rounded corners=3pt,
+        thick,
+        font=\sffamily\scriptsize,
+        align=left,
+        minimum width=3.5cm,
+        inner sep=5pt
+    },
+    arr/.style={-{Stealth[length=5pt]}, thick, draw=black!75},
+    darr/.style={-{Stealth[length=5pt]}, thick, dashed, draw=black!55}
+}
+
+\begin{document}
+\begin{tikzpicture}[node distance=0.48cm and 1.2cm]
+
+% --- Left Column: HTTP Endpoints ---
+\node[endpoint] (ep1) {\textbf{GET /recommend}\\uid, k, remove\_seen\\(rank\_basket / recommend + \_live\_seen)};
+\node[endpoint, below=of ep1] (ep2) {\textbf{POST /recommend/within-basket}\\uid?, current\_basket, k\\(BasketItemKNN or static fallback)};
+\node[endpoint, below=of ep2] (ep3) {\textbf{POST /recommend/next-item}\\uid?, recent\_items, k, remove\_seen\\(FPMC or static fallback)};
+\node[endpoint, below=of ep3] (ep4) {\textbf{POST /feedback}\\uid, iid, rating, basket\_id?\\(CSV + \_live\_seen + partial\_fit)};
+\node[endpoint, below=of ep4] (ep5) {\textbf{POST /retrain}\\Merge train\_set + feedback.csv\\Fit copy + atomic swap};
+\node[endpoint, below=of ep5] (ep6) {\textbf{POST /evaluate}\\AST-safe \_safe\_eval()\\All 7 Metrics (Ranking + Rating)};
+
+% --- Middle Column: Thread-Safe In-Memory State ---
+\node[state, right=1.55cm of ep2, yshift=0.35cm] (mem) {
+    \textbf{In-Memory Service State}\\
+    \textit{(guarded by \texttt{\_model\_lock: RLock})}\\[2pt]
+    - \texttt{model: BaseRecommender}\\
+    - \texttt{train\_set: Dataset | BasketDataset}\\
+    - \texttt{\_live\_seen: dict[uid, set[iid]]}
+};
+
+\node[state, below=1.45cm of mem] (retrainbox) {
+    \textbf{Offline Copy \& Atomic Swap}\\
+    1. Reconstruct base + feedback rows\\
+    2. \texttt{Dataset.build()} + \texttt{deepcopy(model).fit()}\\
+    3. Swap \texttt{(model, train\_set)} under lock
+};
+
+\node[state, below=1.05cm of retrainbox] (evalbox) {
+    \textbf{BaseMethod.eval()}\\
+    - \texttt{ALLOWED\_METRIC\_NAMES} (7)\\
+    - Split Ranking vs Rating metrics\\
+    - JSON null for NaN/Inf
+};
+
+% --- Right Column: Persistence ---
+\node[store, right=1.4cm of mem] (pkl) {
+    \textbf{Saved Model (.pkl)}\\
+    \texttt{MODEL\_PATH} (latest .pkl)\\
+    Optional \texttt{TRAIN\_SET}
+};
+
+\node[store, right=1.4cm of retrainbox] (csv) {
+    \textbf{Feedback Log (CSV)}\\
+    \texttt{FEEDBACK\_PATH}\\
+    \textit{(guarded by \texttt{\_feedback\_lock})}\\
+    Replayed on startup
+};
+
+% --- Container ---
+\begin{scope}[on background layer]
+    \node[draw=orange!60!black, dashed, rounded corners=5pt, fill=orange!2, inner sep=8pt,
+          fit=(ep1)(ep2)(ep3)(ep4)(ep5)(ep6),
+          label={[font=\sffamily\bfseries\small, text=orange!75!black, anchor=south, yshift=2pt]north:FastAPI Endpoints (\texttt{recsys/serving/app.py})}] {};
+\end{scope}
+
+% --- Arrows (routed cleanly through corridors, zero text overlap) ---
+\coordinate (corridor) at ($(mem.south)!0.48!(retrainbox.north)$);
+
+\draw[arr] (ep1.east) -- (mem.west);
+\draw[arr] (ep2.east) -- (mem.west);
+\draw[arr] (ep3.east) -- (mem.west);
+
+% POST /feedback -> mem (partial_fit + _live_seen) AND -> csv (via corridor above retrainbox)
+\draw[arr] (ep4.east) -- ++(0.65,0) |- ($(mem.south west)+(0,0.2)$);
+\draw[arr] (ep4.east) -- ++(0.65,0) |- (corridor -| retrainbox.east) -- ++(0.45,0) |- ($(csv.west)+(0,0.22)$);
+
+\draw[arr] (ep5.east) -- (retrainbox.west);
+\draw[arr] (retrainbox.north) -- node[right, pos=0.78, font=\sffamily\tiny]{atomic swap} (mem.south);
+\draw[darr] (csv.west) -- node[below, font=\sffamily\tiny]{read} (retrainbox.east);
+\draw[darr] (pkl.west) -- node[above, font=\sffamily\tiny]{lifespan load} (mem.east);
+\draw[darr] (csv.north) -- ++(0,0.35) -| (mem.south east);
+
+\draw[arr] (ep6.east) -- (evalbox.west);
+\draw[darr] (evalbox.east) -- ++(0.65,0) |- ($(mem.east)+(0,-0.35)$);
+
+\end{tikzpicture}
+\end{document}
