@@ -143,3 +143,36 @@ class BasketItemKNN(BaseWithinBasketRecommender):
         if not query:
             query = tuple(sorted(self._get_seen_items(inner_uid)))
         return self._score_within_basket(inner_uid, query, None)
+
+    def partial_fit(self, raw_uid: str, raw_iid: str, rating: float = 1.0) -> "BasketItemKNN":
+        """Cập nhật trực tuyến độ phổ biến và liên kết đồng xuất hiện với giỏ gần nhất của user."""
+        self._check_fitted()
+        self._validate_partial_fit_rating(rating)
+        u = self._to_inner_uid(raw_uid)
+        i = self._to_inner_iid(raw_iid)
+
+        pop = self._pop.astype(np.float64)
+        pop[i] += 0.1
+        max_pop = float(np.max(pop))
+        if max_pop > 0.0:
+            pop /= max_pop
+        self._pop = pop.astype(np.float32)
+
+        baskets = getattr(self._train_set, "baskets", None)
+        co_items: list[int] = []
+        if isinstance(baskets, dict) and u in baskets:
+            non_empty = [b for b in baskets[u] if b]
+            if non_empty:
+                co_items = [int(x) for x in set(non_empty[-1]) if int(x) != i and 0 <= int(x) < self._train_set.num_items]
+        if co_items and self._S is not None:
+            S_lil = self._S.tolil()
+            delta = 0.05
+            for other in co_items:
+                new_sim = min(1.0, float(S_lil[i, other]) + delta)
+                S_lil[i, other] = new_sim
+                S_lil[other, i] = new_sim
+            S_csr = S_lil.tocsr()
+            S_csr.setdiag(0.0)
+            S_csr.eliminate_zeros()
+            self._S = S_csr.astype(np.float32)
+        return self

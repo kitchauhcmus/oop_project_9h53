@@ -13,7 +13,7 @@ from pathlib import Path
 from threading import Lock, RLock
 from typing import Annotated
 
-from recsys.data import Dataset, Reader
+from recsys.data import BasketDataset, Dataset, Reader
 from recsys.eval_methods import BaseMethod
 from recsys.metrics import (
     AUC, MAE, MSE, NDCG, Precision, RMSE, RankingMetric, RatingMetric, Recall,
@@ -181,16 +181,39 @@ def recommend(
     remove_seen: bool = Query(
         False, description="Remove seen items from training set and live feedback"
     ),
+    fallback_popular: bool = Query(
+        False, description="Fallback to global item popularity for unknown users"
+    ),
 ):
+    fallback_used = False
     with _model_lock:
         current_model = _require_model()
         current_train_set = train_set or current_model.train_set
         live_items = set(_live_seen.get(uid, ())) if remove_seen else set()
         try:
             if uid not in current_train_set.uid_map:
-                raise HTTPException(status_code=404, detail=f"Unknown user: {uid}")
-
-            if hasattr(current_model, "rank_basket") and hasattr(current_train_set, "baskets"):
+                if not fallback_popular:
+                    raise HTTPException(status_code=404, detail=f"Unknown user: {uid}")
+                fallback_used = True
+                _, i_arr, _ = current_train_set.uir_tuple
+                counts: dict[int, int] = {}
+                for item_idx in i_arr:
+                    idx = int(item_idx)
+                    counts[idx] = counts.get(idx, 0) + 1
+                max_count = max(counts.values()) if counts else 1
+                ranked_items = sorted(
+                    range(current_train_set.num_items),
+                    key=lambda idx: (-counts.get(idx, 0), idx),
+                )
+                response = []
+                for idx in ranked_items:
+                    raw_iid = current_train_set.to_raw_iid(idx)
+                    if raw_iid in live_items:
+                        continue
+                    response.append((raw_iid, float(counts.get(idx, 0)) / float(max_count)))
+                    if len(response) >= k:
+                        break
+            elif hasattr(current_model, "rank_basket") and hasattr(current_train_set, "baskets"):
                 inner_uid = current_train_set.to_inner_uid(uid)
                 history = current_train_set.baskets.get(inner_uid, ())
                 all_iids = list(range(current_train_set.num_items))
@@ -232,10 +255,13 @@ def recommend(
         except InvalidParameterError as error:
             raise HTTPException(status_code=422, detail=str(error)) from error
 
-    return {
+    result = {
         "recommendations": response,
         "query": {"uid": uid, "k": k, "remove_seen": remove_seen},
     }
+    if fallback_used:
+        result["fallback"] = True
+    return result
 
 
 @app.post("/recommend/within-basket")
@@ -354,8 +380,27 @@ def add_feedback(
     }
 
 
+def _parse_timestamp_int(raw_ts: str, default_ts: int) -> int:
+    """Parse ISO-8601 or integer timestamp string into an integer epoch second."""
+    text = raw_ts.strip()
+    if not text:
+        return default_ts
+    try:
+        return int(float(text))
+    except ValueError:
+        pass
+    try:
+        return int(datetime.fromisoformat(text).timestamp())
+    except ValueError:
+        return default_ts
+
+
 @app.post("/retrain")
-def retrain():
+def retrain(
+    persist: bool = Query(
+        False, description="Atomically persist retrained model to MODEL_PATH"
+    ),
+):
     global model, train_set
 
     with _model_lock:
@@ -365,36 +410,102 @@ def retrain():
         user_ids = list(current_train_set.user_ids)
         item_ids = list(current_train_set.item_ids)
         u_arr, i_arr, r_arr = current_train_set.uir_tuple
+        is_basket = isinstance(current_train_set, BasketDataset) or hasattr(current_train_set, "baskets")
+        base_baskets = getattr(current_train_set, "baskets", None) if is_basket else None
+        base_basket_ts = getattr(current_train_set, "basket_timestamps", None) if is_basket else None
+        base_timestamps = getattr(current_train_set, "timestamps", None)
 
-    merged: dict[tuple[str, str], float] = {}
-    for u_idx, i_idx, r_val in zip(u_arr, i_arr, r_arr):
-        merged[(str(user_ids[int(u_idx)]), str(item_ids[int(i_idx)]))] = float(r_val)
-
+    feedback_rows: list[list[str]] = []
     data_fpath = _feedback_path()
     with _feedback_lock:
         if data_fpath.exists():
             with data_fpath.open("r", encoding="utf-8", newline="") as read_obj:
                 for row in csv.reader(read_obj):
-                    if len(row) < 3:
-                        continue
-                    raw_u, raw_i = row[0].strip(), row[1].strip()
-                    if not raw_u or not raw_i:
-                        continue
-                    try:
-                        raw_r = float(row[2])
-                    except ValueError:
-                        continue
-                    if math.isfinite(raw_r):
-                        merged[(raw_u, raw_i)] = raw_r
+                    if len(row) >= 3:
+                        feedback_rows.append(row)
 
-    if not merged:
-        raise HTTPException(status_code=400, detail="No training data available for retraining.")
+    if is_basket and isinstance(base_baskets, dict):
+        ubit_rows: list[tuple[str, str, str, int]] = []
+        max_ts = 0
+        for u_idx, baskets_for_u in base_baskets.items():
+            raw_u = str(user_ids[int(u_idx)])
+            ts_seq = base_basket_ts.get(u_idx, ()) if isinstance(base_basket_ts, dict) else ()
+            for b_pos, basket in enumerate(baskets_for_u):
+                b_ts = int(ts_seq[b_pos]) if b_pos < len(ts_seq) else b_pos + 1
+                max_ts = max(max_ts, b_ts)
+                bid = f"base_{u_idx}_{b_pos}"
+                for i_idx in basket:
+                    ubit_rows.append((raw_u, bid, str(item_ids[int(i_idx)]), b_ts))
+        for row_idx, row in enumerate(feedback_rows):
+            raw_u, raw_i = row[0].strip(), row[1].strip()
+            if not raw_u or not raw_i:
+                continue
+            max_ts += 1
+            b_ts = _parse_timestamp_int(row[3], max_ts) if len(row) >= 4 else max_ts
+            bid = row[4].strip() if len(row) >= 5 and row[4].strip() else f"fb_{row_idx}"
+            ubit_rows.append((raw_u, bid, raw_i, b_ts))
+        if not ubit_rows:
+            raise HTTPException(status_code=400, detail="No training data available for retraining.")
+        new_train_set = BasketDataset.build(ubit_rows, fmt="UBIT")
+    elif base_timestamps is not None:
+        merged_uirt: dict[tuple[str, str], tuple[float, int]] = {}
+        max_ts = 0
+        for u_idx, i_idx, r_val, ts_val in zip(u_arr, i_arr, r_arr, base_timestamps):
+            ts_int = int(ts_val)
+            max_ts = max(max_ts, ts_int)
+            merged_uirt[(str(user_ids[int(u_idx)]), str(item_ids[int(i_idx)]))] = (float(r_val), ts_int)
+        for row in feedback_rows:
+            raw_u, raw_i = row[0].strip(), row[1].strip()
+            if not raw_u or not raw_i:
+                continue
+            try:
+                raw_r = float(row[2])
+            except ValueError:
+                continue
+            if not math.isfinite(raw_r):
+                continue
+            max_ts += 1
+            ts_int = _parse_timestamp_int(row[3], max_ts) if len(row) >= 4 else max_ts
+            merged_uirt[(raw_u, raw_i)] = (raw_r, ts_int)
+        if not merged_uirt:
+            raise HTTPException(status_code=400, detail="No training data available for retraining.")
+        new_train_set = Dataset.build(
+            [(raw_u, raw_i, raw_r, ts_int) for (raw_u, raw_i), (raw_r, ts_int) in merged_uirt.items()],
+            fmt="UIRT",
+        )
+    else:
+        merged: dict[tuple[str, str], float] = {}
+        for u_idx, i_idx, r_val in zip(u_arr, i_arr, r_arr):
+            merged[(str(user_ids[int(u_idx)]), str(item_ids[int(i_idx)]))] = float(r_val)
+        for row in feedback_rows:
+            raw_u, raw_i = row[0].strip(), row[1].strip()
+            if not raw_u or not raw_i:
+                continue
+            try:
+                raw_r = float(row[2])
+            except ValueError:
+                continue
+            if math.isfinite(raw_r):
+                merged[(raw_u, raw_i)] = raw_r
+        if not merged:
+            raise HTTPException(status_code=400, detail="No training data available for retraining.")
+        new_train_set = Dataset.build(
+            [(raw_u, raw_i, raw_r) for (raw_u, raw_i), raw_r in merged.items()],
+            fmt="UIR",
+        )
 
-    new_train_set = Dataset.build(
-        [(raw_u, raw_i, raw_r) for (raw_u, raw_i), raw_r in merged.items()],
-        fmt="UIR",
-    )
     model_snapshot.fit(new_train_set)
+
+    persisted = False
+    if persist:
+        model_path = os.environ.get("MODEL_PATH")
+        if model_path:
+            target = Path(model_path)
+            target.parent.mkdir(parents=True, exist_ok=True)
+            tmp_stem = target.with_name(f"{target.stem}.retrain_tmp")
+            saved_tmp = Path(model_snapshot.save(str(tmp_stem)))
+            os.replace(saved_tmp, target)
+            persisted = True
 
     with _model_lock:
         model, train_set = model_snapshot, new_train_set
@@ -405,6 +516,7 @@ def retrain():
         "num_users": new_train_set.num_users,
         "num_items": new_train_set.num_items,
         "num_ratings": new_train_set.num_ratings,
+        "persisted": persisted,
     }
 
 

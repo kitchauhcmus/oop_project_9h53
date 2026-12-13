@@ -269,3 +269,31 @@ class NMF(BaseRecommender):
         if getattr(self, "_use_bias", False):
             scores = scores + float(getattr(self, "_mu", 0.0)) + self._u_bias[inner_uid] + self._i_bias
         return scores.astype(np.float32)
+
+    def partial_fit(self, raw_uid: str, raw_iid: str, rating: float = 1.0) -> "NMF":
+        """Cập nhật trực tuyến một bước chiếu không âm cho cặp (user, item) đã biết."""
+        self._check_fitted()
+        val = self._validate_partial_fit_rating(rating)
+        if val < 0.0:
+            raise InvalidParameterError("NMF yêu cầu rating không âm (>= 0) khi gọi partial_fit().")
+        u = self._to_inner_uid(raw_uid)
+        i = self._to_inner_iid(raw_iid)
+
+        pu = self._P[u].astype(np.float64)
+        qi = self._Q[i].astype(np.float64)
+        pred = float(np.dot(pu, qi))
+        if self._use_bias:
+            pred += float(self._mu) + float(self._u_bias[u]) + float(self._i_bias[i])
+
+        err = val - pred
+        lr = 0.05
+        reg = self._reg
+        if self._use_bias:
+            self._u_bias[u] = np.float32(float(self._u_bias[u]) + lr * (err - reg * float(self._u_bias[u])))
+            self._i_bias[i] = np.float32(float(self._i_bias[i]) + lr * (err - reg * float(self._i_bias[i])))
+
+        new_pu = np.maximum(pu + lr * (err * qi - reg * pu), self._EPS)
+        new_qi = np.maximum(qi + lr * (err * pu - reg * qi), self._EPS)
+        self._P[u] = new_pu.astype(np.float32)
+        self._Q[i] = new_qi.astype(np.float32)
+        return self
