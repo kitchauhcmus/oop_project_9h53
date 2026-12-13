@@ -110,7 +110,7 @@
     - \_P, \_Q, \_use\_bias\\
     - \_bias\_reg
     \nodepart{third}
-    + \_fit\_internal()
+    + \_fit\_internal(), partial\_fit()
 };
 
 \node[umlclass=2.7cm, right=0.35cm of nmf] (bpr) {
@@ -162,7 +162,7 @@
     - \_U (CSR), \_row\_norms, \_pop\\
     - recency, asymmetry, locality, w
     \nodepart{third}
-    \# \_score\_basket(u, history)
+    \# \_score\_basket(), + partial\_fit()
 };
 
 \node[umlclass=4.7cm, below=0.85cm of baseni] (fpmc) {
@@ -170,7 +170,7 @@
     \nodepart{second}
     - \_V\_UI, \_V\_IU, \_V\_IL, \_V\_LI
     \nodepart{third}
-    \# \_score\_next\_item(u, history)
+    \# \_score\_next\_item(), + partial\_fit()
 };
 
 \node[umlclass=4.7cm, below=0.85cm of basewb] (bknn) {
@@ -179,7 +179,7 @@
     - \_S (sparse item-item cosine)\\
     - \_pop, k\_neighbors
     \nodepart{third}
-    \# \_score\_within\_basket(u, cart, hist)
+    \# \_score\_within\_basket(), + partial\_fit()
 };
 
 % --- Static Models -> BaseRecommender ---

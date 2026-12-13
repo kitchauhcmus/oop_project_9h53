@@ -1,0 +1,60 @@
+\section{Hướng tiếp cận mở rộng và kết luận chung}
+
+\begin{frame}{9.1. Lộ trình mở rộng sang bài toán gợi ý mới theo từng tầng}
+\begin{table}\centering\tiny
+\setlength{\tabcolsep}{3pt}
+\renewcommand{\arraystretch}{1.2}
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{1.55cm}>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}X@{}}\toprule
+\textbf{Tầng} & \textbf{Next-Item} \textit{(đã làm)} & \textbf{Next-Basket} \textit{(đã làm)} & \textbf{Within-Basket} \textit{(đã làm)} & \textbf{Bundle} \textit{(hướng tiếp)} \\\midrule
+\textbf{1. Data} & \code{UIRT}, \code{SequentialDataset}; \code{USIT}/\code{SIT}. & \code{UBI}/\code{UBIT}/\code{UBITJson}, \code{BasketDataset}. & Dùng lại \code{UBITJson} \& \code{BasketDataset}. & \code{BundleDataset} (3 ma trận \code{U-I}, \code{U-B}, \code{B-I}). \\
+\textbf{2. Eval} & \code{NextItemEvaluation} (chia chuỗi theo user). & \code{NextBasketEvaluation} (giỏ theo thời gian). & \code{WithinBasketEvaluation} (che nửa sau giỏ). & \code{BundleEvaluation} (xếp hạng tập gói). \\
+\textbf{3. Models} & \code{BaseNextItem-} \code{Recommender} $\to$ \code{FPMC}. & \code{BaseNextBasket-} \code{Recommender} $\to$ \code{UPCF}. & \code{BaseWithinBasket-} \code{Recommender} $\to$ \code{BasketItemKNN}. & \code{BaseBundle-} \code{Recommender} $\to$ mô hình gói. \\
+\textbf{4. Serving} & \code{POST /recommend/}\allowbreak\code{next-item}. & \code{GET /recommend} + \code{basket_id}. & \code{POST /recommend/}\allowbreak\code{within-basket}. & \code{GET /recommend/}\allowbreak\code{bundles}. \\
+\textbf{5. Tests} & Test chuỗi, \code{FPMC}, API \code{/next-item}. & Test \code{BasketDataset}, \code{UPCF}, cold-start. & Test giỏ hiện tại, \code{BasketItemKNN}. & Test 3 ma trận, \code{bid_map}, API gói. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+\smallskip
+{\scriptsize \textbf{Lợi ích OOP:} Mô hình tĩnh luôn dùng được làm baseline dự phòng qua \code{model.rank()}; các tầng chỉ giao tiếp qua lớp trừu tượng và tách biệt hoàn toàn tối ưu nội bộ.}
+\end{frame}
+
+\begin{frame}{9.2. Đối chiếu hạn chế Giai đoạn 1 đã giải quyết ở Giai đoạn 2}
+\begin{table}\centering\scriptsize
+\setlength{\tabcolsep}{4pt}
+\renewcommand{\arraystretch}{1.2}
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{1.85cm}>{\raggedright\arraybackslash\hsize=0.78\hsize}X>{\raggedright\arraybackslash\hsize=1.22\hsize}X@{}}\toprule
+\textbf{Khía cạnh} & \textbf{Giai đoạn~1 (Chương~6)} & \textbf{Giải pháp ở Giai đoạn~2} \\\midrule
+Chia dữ liệu & Chỉ có \code{RatioSplit} ngẫu nhiên, dễ rò rỉ tương lai. & Thêm \code{TimestampSplit}, \code{NextItem-}, \code{NextBasket-}, \code{WithinBasketEvaluation}. \\
+Độ đo & Chỉ có xếp hạng; thiếu \code{Precision} và sai số trên HTTP. & Thêm \code{RatingMetric} (\code{MAE}, \code{MSE}, \code{RMSE}), \code{AUC(tie_weight)} và đủ 7~độ đo ở \code{/evaluate}. \\
+Mô hình \& Hiệu năng & 3~mô hình tĩnh; \code{MF} chậm; \code{UserKNN} dày tốn RAM. & Thêm 6~mô hình (\code{GlobalAvg}, \code{NMF}, \code{BPR}, \code{UPCF}, \code{FPMC}, \code{BasketItemKNN}), \code{EarlyStopping}; \code{UserKNN} CSR thưa, \code{MF} mini-batch. \\
+Dịch vụ HTTP & \code{/feedback} chỉ ghi CSV; chưa hỗ trợ cold-start \& đa bài toán. & Thêm \code{_live_seen}, \code{partial_fit()} (9/9~mô hình), \code{/retrain} (\code{persist=true}), \code{fallback_popular} và 2~API ngữ cảnh. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+\end{frame}
+
+\begin{frame}{9.3. Hướng phát triển mở \& Kết luận chung}
+\begin{columns}[T,onlytextwidth]
+\begin{column}{0.48\textwidth}
+\begin{block}{Hướng phát triển tiếp theo}
+\small
+\begin{itemize}\setlength{\itemsep}{4pt}
+    \item Khai thác siêu dữ liệu \code{extra_data} (\code{quantity}, \code{price}) trong \code{BasketDataset}.
+    \item Đánh giá phiên ẩn danh (\code{USIT}/\code{SIT}) trên Yoochoose / Diginetica.
+    \item Triển khai \textbf{Bundle Recommendation} và backend PyTorch cho học sâu tuần tự (GRU4Rec~\cite{hidasi2016gru4rec}, SASRec~\cite{kang2018sasrec}, DNNTSP).
+\end{itemize}
+\end{block}
+\end{column}
+\begin{column}{0.48\textwidth}
+\begin{block}{Tổng kết hai giai đoạn}
+\small
+\begin{itemize}\setlength{\itemsep}{4pt}
+    \item \textbf{Mô hình:} 3 $\to$ \textbf{9 mô hình} (tĩnh + ngữ cảnh), 9/9 hỗ trợ \code{partial_fit()}.
+    \item \textbf{Đánh giá \& Độ đo:} 2 $\to$ \textbf{6 bộ đánh giá}, 3 $\to$ \textbf{7 độ đo}.
+    \item \textbf{Serving:} 3 $\to$ \textbf{6 endpoint HTTP} (online update, atomic retrain, cold-start fallback).
+    \item \textbf{Kiểm thử:} 450 $\to$ \textbf{685 ca kiểm thử} + 63 subtests vượt qua 100\%.
+\end{itemize}
+\end{block}
+\end{column}
+\end{columns}
+\end{frame}

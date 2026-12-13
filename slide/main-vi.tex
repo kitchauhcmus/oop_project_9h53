@@ -25,18 +25,23 @@ Nguyễn Xuân Hoàng \quad Nguyễn Châu Tuấn Kiệt\\
 \presenter{Đồ án nhóm -- CS10003}
 \begin{frame}{Nội dung trình bày}
 \begin{columns}[T,onlytextwidth]
-\begin{column}{0.48\textwidth}
-\textbf{Phần I. Tài liệu thiết kế}\par\medskip
-\tableofcontents[part=1,hideallsubsections]
+\begin{column}{0.32\textwidth}
+\textbf{\small Phần I. Tài liệu thiết kế}\par\medskip
+{\footnotesize\tableofcontents[part=1,hideallsubsections]}
 \end{column}
-\begin{column}{0.48\textwidth}
-\textbf{Phần II. Báo cáo thực nghiệm}\par\medskip
-\tableofcontents[part=2,hideallsubsections]
+\begin{column}{0.32\textwidth}
+\textbf{\small Phần II. Báo cáo thực nghiệm}\par\medskip
+{\footnotesize\tableofcontents[part=2,hideallsubsections]}
+\end{column}
+\begin{column}{0.32\textwidth}
+\textbf{\small Phần III. Mở rộng (Phase 2)}\par\medskip
+{\footnotesize\tableofcontents[part=3,hideallsubsections]}
 \end{column}
 \end{columns}
 \end{frame}
 \input{vi/sample_chapter}
-\begin{frame}{Tài liệu tham khảo}
+\begin{frame}[allowframebreaks]{Tài liệu tham khảo}
+\renewcommand*{\bibfont}{\scriptsize}
 \printbibliography[heading=none]
 \end{frame}
 \begin{frame}[plain]
@@ -48,5 +53,5 @@ Nguyễn Xuân Hoàng \quad Nguyễn Châu Tuấn Kiệt\\
 \AtBeginPart{}
 \AtBeginSection[]{}
 \appendix
-\input{vi/appendices/01-extending-recsys}
+%\input{vi/appendices/01-extending-recsys}
 \end{document}

@@ -4,7 +4,7 @@
 Để minh họa cụ thể cách bốn tầng trong kiến trúc Phần~I phối hợp khi mở rộng
 sang một bài toán gợi ý hoàn toàn mới mà không phá vỡ mã nguồn cũ, Mục~8.1
 phân tích trọn vẹn ví dụ \textbf{Next-Basket Recommendation} trên bộ dữ liệu
-\textbf{Ta Feng Grocery} (\proseCount{817741} dòng giao dịch). Mục~8.2 và
+\textbf{Ta Feng Grocery}~\cite{tafeng} (\proseCount{817741} dòng giao dịch). Mục~8.2 và
 Mục~8.3 tiếp tục trình bày tối ưu hiệu năng CPU và kết quả thực nghiệm của toàn
 bộ bốn bài toán mới.
 
@@ -101,14 +101,14 @@ phục vụ có thể chứa mục lạ hoặc giỏ rỗng cần làm sạch tr
 \end{itemize}
 
 Do đó, \path{recsys/models/base_sequential.py} tách riêng lớp cơ sở
-\code{BaseNextBasketRecommender} kế thừa từ \code{BaseRecommender}: cung cấp
-\code{rank_basket()} (lọc sạch lịch sử qua \code{_clean_basket_history()} rồi
-gọi phương thức trừu tượng \code{_score_basket()}), đồng thời cài sẵn fallback
-\code{_score_all_items()} để mô hình giỏ hàng vẫn chạy được trên pipeline tĩnh
-và Serving.
+\code{BaseNextBasketRecommender} kế thừa \code{BaseRecommender}, cung cấp
+\code{rank_basket()} (lọc sạch lịch sử bằng hàm
+\code{_clean_basket_history()} rồi gọi phương thức trừu tượng
+\code{_score_basket()}), đồng thời cài sẵn fallback \code{_score_all_items()}
+để mô hình giỏ hàng vẫn chạy được trên pipeline tĩnh và Serving.
 
 Trên nền đó, mô hình \code{UPCF} (\emph{User-wise Popularity + Collaborative
-Filtering}, \path{recsys/models/upcf.py}) học ma trận hồ sơ thưa CSR $\mathbf{U}$
+Filtering}~\cite{faggioli2020upcf}, \path{recsys/models/upcf.py}) học ma trận hồ sơ thưa CSR $\mathbf{U}$
 trên $r$ giỏ gần nhất (\code{recency}) cùng độ phổ biến toàn cục $\mathrm{pop}$,
 và chấm điểm theo ba bước:
 \begin{enumerate}
@@ -178,7 +178,8 @@ Huấn luyện \code{MatrixFactorization} (20 epoch) & 279{,}15\,s & 73{,}00\,s 
 \label{sec:phase2-results}
 
 \subsection{MovieLens 100K -- Chia theo thời gian (\code{UIRT} + \code{TimestampSplit})}
-Chạy \path{examples/timestamp_uirt_experiment.py} với 6 mô hình tĩnh và đủ 7
+Chạy \path{examples/timestamp_uirt_experiment.py} trên MovieLens~100K~\cite{movielens}
+(tham chiếu thiết kế giao thức từ Cornac~\cite{cornac}) với 6~mô hình tĩnh và đủ 7
 độ đo (\code{test_size=0.2}, \code{val_size=0.1}, ngưỡng $4{,}0$, 20~epoch,
 seed~123):
 
@@ -258,5 +259,5 @@ Mô hình & AUC & NDCG@10 & Precision@10 & Recall@10 & Train (s) & Test (s) \\\m
 \end{tabular}
 \end{table}
 
-Bộ kiểm thử tự động (\code{python -m pytest tests -q}) đạt \textbf{680 ca kiểm
+Bộ kiểm thử tự động (\code{python -m pytest tests -q}) đạt \textbf{685 ca kiểm
 thử và 63 kiểm thử con (subtests)} vượt qua hoàn toàn.

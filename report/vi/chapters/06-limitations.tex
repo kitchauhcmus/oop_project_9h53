@@ -1,4 +1,4 @@
-\chapter{Hạn chế, hướng phát triển và kết luận}
+\chapter{Hạn chế, hướng phát triển}
 \label{chap:limitations}
 
 \section{Giới hạn của đồ án}
@@ -105,27 +105,14 @@ xác định cách cập nhật với phim mới, rồi đo độ trễ, độ b
 hài lòng thực tế.
 \end{itemize}
 
-\section{Kết luận}
-Đồ án xây dựng quy trình gợi ý từ đọc và quản lý tương tác đến huấn
-luyện, đánh giá, xuất kết quả và cung cấp chức năng qua FastAPI.
-\texttt{BaseRecommender} và \texttt{RankingMetric} quy định giao diện chung; \texttt{BaseMethod}
-và \texttt{Experiment} điều phối các đối tượng, giúp ba mô hình tái sử dụng quy
-trình và cho phép kiểm thử từng thành phần. Dịch vụ đã có các chức năng
-gợi ý, ghi phản hồi và đánh giá, đồng thời còn các giới hạn vận hành đã
-nêu trong chương này.
-
-Hai \texttt{Experiment} sử dụng cùng các tập dữ liệu đã chia và các cấu hình tương ứng. Hồ sơ đã
-đối chiếu ánh xạ ID và mảng tương tác, lưu điểm theo người dùng, cấu hình,
-mã băm và bản chụp mã nguồn.
-
-Trong lần chạy được chọn, Popularity khớp MostPop của Cornac ở cả ba độ
-đo. UserKNN của đồ án cao hơn Popularity và Cornac UserKNN ở cả ba độ
-đo trong cấu hình đã xét. Với \BenchmarkMFEpochs{} epoch, MF của đồ án
-thấp hơn Cornac MF và Popularity ở cả ba độ đo, đồng thời huấn luyện lâu hơn
-Cornac. Những nhận xét này mô tả kết quả quan sát được trên một bộ dữ liệu,
-một seed và một lần đo, chưa đại diện cho mọi cấu hình hoặc hiệu quả
-triển khai thực tế.
-
-Đồ án đáp ứng mục tiêu tổ chức và giải thích một quy trình gợi ý theo
-OOP. Công việc tiếp theo tập trung mở rộng kiểm chứng, tối ưu chi phí
-tính toán có đối chiếu và hoàn thiện quản lý dữ liệu, mô hình cùng dịch vụ.
+\section{Kết luận Giai đoạn 1}
+Kết thúc Giai đoạn~1, đồ án đã hoàn thiện một quy trình gợi ý khép kín theo
+thiết kế hướng đối tượng: từ đọc và quản lý dữ liệu (\texttt{Reader},
+\texttt{Dataset}), huấn luyện mô hình (\texttt{BaseRecommender}), đánh giá
+(\texttt{BaseMethod}, \texttt{RankingMetric}, \texttt{Experiment}) đến cung cấp
+dịch vụ HTTP bằng FastAPI. Thực nghiệm đối sánh tái lập với Cornac trên
+MovieLens~100K cho thấy \texttt{Popularity} khớp tuyệt đối với \texttt{MostPop},
+\texttt{UserKNN} đạt chất lượng vượt trội trong cấu hình đo, đồng thời chỉ ra rõ
+các điểm nghẽn về tốc độ huấn luyện của \texttt{MF}, bộ nhớ ma trận dày đặc của
+\texttt{UserKNN}, cách chia ngẫu nhiên bỏ qua thời gian và cơ chế phản hồi tĩnh
+của tầng phục vụ.

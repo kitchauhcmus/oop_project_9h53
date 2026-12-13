@@ -20,16 +20,17 @@ bài toán gợi ý mới (như \emph{Next-Item}, \emph{Next-Basket},
 Bảng~\ref{tab:layer-blueprint}:
 
 \begin{table}[H]\centering\scriptsize
-\setlength{\tabcolsep}{3pt}
+\setlength{\tabcolsep}{4pt}
+\renewcommand{\arraystretch}{1.2}
 \caption{Những việc cần thực hiện ở từng tầng khi bổ sung một bài toán gợi ý mới.}
 \label{tab:layer-blueprint}
-\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{1.9cm}XXXX@{}}\toprule
-Tầng & Next-Item \textit{(đã làm)} & Next-Basket \textit{(đã làm)} & Within-Basket \textit{(đã làm)} & Bundle \textit{(hướng tiếp)} \\\midrule
-\textbf{1. Data \& Dataset} & \code{UIRT} + \code{SequentialDataset}; thêm \code{USIT}/\code{SIT} cho phiên ẩn danh. & \code{UBI}/\code{UBIT}/\code{UBITJson} + \code{BasketDataset} (\code{baskets}, \code{extra_data}). & Dùng lại nguyên \code{UBIT}/\code{UBITJson} và \code{BasketDataset}. & \code{BundleDataset} lưu 3 ma trận (\code{U-I}, \code{U-B}, \code{B-I}) và \code{bid_map}. \\
-\textbf{2. Eval \& Metrics} & \code{NextItemEvaluation} (chia chuỗi theo user, 4 độ đo xếp hạng). & \code{NextBasketEvaluation} (giỏ theo thời gian, cho phép mua lặp). & \code{WithinBasketEvaluation} (che nửa sau giỏ đích, loại giỏ hiện tại). & \code{BundleEvaluation} (xếp hạng trên tập \emph{gói} ứng viên). \\
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{1.65cm}>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}X@{}}\toprule
+\textbf{Tầng} & \textbf{Next-Item} \textit{(đã làm)} & \textbf{Next-Basket} \textit{(đã làm)} & \textbf{Within-Basket} \textit{(đã làm)} & \textbf{Bundle} \textit{(hướng tiếp)} \\\midrule
+\textbf{1. Data \& Dataset} & \code{UIRT}, \code{SequentialDataset}; \code{USIT}/\code{SIT} cho phiên ẩn danh. & \code{UBI}/\code{UBIT}/\code{UBITJson}, \code{BasketDataset} (\code{baskets}, \code{extra_data}). & Tái sử dụng \code{UBIT}/\code{UBITJson} và \code{BasketDataset}. & \code{BundleDataset} lưu 3 ma trận (\code{U-I}, \code{U-B}, \code{B-I}) và \code{bid_map}. \\
+\textbf{2. Eval \& Metrics} & \code{NextItemEvaluation} (chia chuỗi theo user, 4 độ đo xếp hạng). & \code{NextBasketEvaluation} (chia giỏ theo thời gian, cho mua lặp). & \code{WithinBasketEvaluation} (che nửa sau giỏ đích, loại giỏ hiện tại). & \code{BundleEvaluation} (xếp hạng trên tập \emph{gói} ứng viên). \\
 \textbf{3. Models (ISP)} & \code{BaseNextItem-} \code{Recommender} (\code{rank_next_item}) $\to$ \code{FPMC}. & \code{BaseNextBasket-} \code{Recommender} (\code{rank_basket}) $\to$ \code{UPCF}. & \code{BaseWithinBasket-} \code{Recommender} $\to$ \code{BasketItemKNN}. & \code{BaseBundle-} \code{Recommender} (\code{rank_bundles}) $\to$ mô hình gói. \\
-\textbf{4. Serving HTTP} & \code{POST /recommend/} \code{next-item} nhận \code{recent_items}. & \code{GET /recommend} (\code{remove_seen=false}) + \code{basket_id} ở \code{/feedback}. & \code{POST /recommend/} \code{within-basket} nhận \code{current_basket}. & \code{GET /recommend/} \code{bundles} trả \code{bundle_id} kèm thành phần. \\
-\textbf{5. Tests} & Test chuỗi thời gian, \code{FPMC} và API \code{/next-item}. & Test \code{BasketDataset}, \code{UPCF} và cold-start user. & Test loại giỏ hiện tại, \code{BasketItemKNN} và API \code{/within-basket}. & Test 3 ma trận, \code{bid_map}, \code{BundleEvaluation} và API gói. \\
+\textbf{4. Serving HTTP} & \code{POST /recommend/}\allowbreak\code{next-item} nhận \code{recent_items}. & \code{GET /recommend} (\code{remove_seen=false}), \code{basket_id} ở \code{/feedback}. & \code{POST /recommend/}\allowbreak\code{within-basket} nhận \code{current_basket}. & \code{GET /recommend/}\allowbreak\code{bundles} trả \code{bundle_id} kèm sản phẩm. \\
+\textbf{5. Tests} & Test chuỗi thời gian, \code{FPMC} và API \code{/next-item}. & Test \code{BasketDataset}, \code{UPCF} và cold-start user. & Test loại giỏ hiện tại, \code{BasketItemKNN} và \code{/within-basket}. & Test 3 ma trận, \code{bid_map}, \code{BundleEvaluation} và API gói. \\
 \bottomrule
 \end{tabularx}
 \end{table}
@@ -44,15 +45,16 @@ mã; (2)~các tầng chỉ giao tiếp qua lớp trừu tượng và kiểu dữ
 \label{sec:phase2-resolved}
 
 \begin{table}[H]\centering\footnotesize
-\setlength{\tabcolsep}{4pt}
+\setlength{\tabcolsep}{5pt}
+\renewcommand{\arraystretch}{1.15}
 \caption{Đối chiếu các hạn chế ở Chương~\ref{chap:limitations} đã được giải quyết trong Giai đoạn~2.}
 \label{tab:phase2-resolved}
-\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{2.3cm}XX@{}}\toprule
-Khía cạnh & Hạn chế ở Giai đoạn~1 (Chương~\ref{chap:limitations}) & Giải pháp đã hoàn thành ở Giai đoạn~2 \\\midrule
-Chia dữ liệu & Chỉ có \code{RatioSplit} ngẫu nhiên, dễ rò rỉ tương lai. & Bổ sung \code{TimestampSplit}, \code{NextItemEvaluation}, \code{NextBasketEvaluation}, \code{WithinBasketEvaluation}. \\
-Độ đo & Chỉ có xếp hạng; \code{Precision} và độ đo điểm chưa vào HTTP. & Bổ sung \code{RatingMetric} (\code{MAE}, \code{MSE}, \code{RMSE}), \code{AUC(tie_weight)}, và đủ 7 độ đo trên \code{POST /evaluate}. \\
-Mô hình \& Hiệu năng & Chỉ có 3 mô hình tĩnh; \code{MF} chậm; \code{UserKNN} dùng ma trận dày tốn RAM. & Bổ sung \code{NMF}, \code{BPR}, \code{UPCF}, \code{FPMC}, \code{BasketItemKNN}, \code{EarlyStopping}; \code{UserKNN} CSR thưa và \code{MF} mini-batch vector hóa. \\
-Dịch vụ HTTP & \code{POST /feedback} chỉ ghi CSV, chưa ảnh hưởng gợi ý. & Bổ sung \code{_live_seen}, \code{partial_fit()}, \code{POST /retrain} hoán đổi nguyên tử và các điểm cuối đa bài toán. \\
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{1.9cm}>{\raggedright\arraybackslash\hsize=0.78\hsize}X>{\raggedright\arraybackslash\hsize=1.22\hsize}X@{}}\toprule
+\textbf{Khía cạnh} & \textbf{Giai đoạn~1 (Chương~\ref{chap:limitations})} & \textbf{Mở rộng ở Giai đoạn~2} \\\midrule
+Chia dữ liệu & Chỉ có \code{RatioSplit} ngẫu nhiên, dễ rò rỉ tương lai. & Thêm \code{TimestampSplit}, \code{NextItem-}, \code{NextBasket-} và \code{WithinBasketEvaluation}. \\
+Độ đo & Chỉ có xếp hạng; thiếu \code{Precision} và độ đo sai số trên HTTP. & Thêm \code{RatingMetric} (\code{MAE}, \code{MSE}, \code{RMSE}), \code{AUC(tie_weight)} và đủ 7~độ đo ở \code{/evaluate}. \\
+Mô hình \& Hiệu năng & 3~mô hình tĩnh; \code{MF} chậm; \code{UserKNN} ma trận dày tốn RAM. & Thêm 6~mô hình (\code{GlobalAvg}, \code{NMF}, \code{BPR}, \code{UPCF}, \code{FPMC}, \code{BasketItemKNN}), \code{EarlyStopping}; \code{UserKNN} CSR thưa, \code{MF} mini-batch. \\
+Dịch vụ HTTP & \code{/feedback} chỉ ghi CSV; chưa hỗ trợ cold-start và đa bài toán. & Thêm \code{_live_seen}, \code{partial_fit()}, \code{/retrain} (\code{persist=true}), \code{fallback_popular} và 2~API ngữ cảnh. \\
 \bottomrule
 \end{tabularx}
 \end{table}
@@ -68,8 +70,8 @@ Dịch vụ HTTP & \code{POST /feedback} chỉ ghi CSV, chưa ảnh hưởng g�
     \code{session_id} cho các tập dữ liệu như Yoochoose hoặc Diginetica.
     \item \textbf{Bundle Recommendation và học sâu trên GPU:} Triển khai luồng
     \code{BundleDataset}--\code{BundleEvaluation} theo Bảng~\ref{tab:layer-blueprint}
-    và tích hợp hậu phương PyTorch cho các mô hình học sâu tuần tự (GRU4Rec,
-    SASRec, DNNTSP).
+    và tích hợp backend PyTorch cho các mô hình học sâu tuần tự (GRU4Rec~\cite{hidasi2016gru4rec},
+    SASRec~\cite{kang2018sasrec}, DNNTSP).
 \end{enumerate}
 
 \section{Kết luận chung}
@@ -78,6 +80,6 @@ Dịch vụ HTTP & \code{POST /feedback} chỉ ghi CSV, chưa ảnh hưởng g�
 Qua hai giai đoạn, đồ án đã phát triển từ một hệ thống gợi ý phim cơ bản
 (3~mô hình, 2~phương pháp chia, 3~độ đo, 3~điểm cuối HTTP, 450~test) thành một
 nền tảng hướng đối tượng đa bài toán hoàn chỉnh (9~mô hình, 6~phương pháp đánh
-giá, 7~độ đo, 6~điểm cuối HTTP hỗ trợ cập nhật trực tuyến và 680~ca kiểm thử
+giá, 7~độ đo, 6~điểm cuối HTTP hỗ trợ cập nhật trực tuyến và 685~ca kiểm thử
 tự động). Toàn bộ quá trình mở rộng trong Phần~III là minh chứng trực tiếp cho
 khả năng bảo trì và mở rộng của kiến trúc OOP đã thiết kế ở Phần~I.

@@ -1,69 +1,75 @@
 \section{Bộ dữ liệu, thuật toán và thiết lập thực nghiệm}
 
-\begin{frame}{4.1. MovieLens 100K và tiền xử lý}
-\begin{itemize}
-\item MovieLens 100K: 100\,000 tương tác, 943 người dùng, 1\,682 phim~\cite{movielens}.
-\item Tệp UIRT phân cách bằng tab. Các tập đã chia lưu bộ ba UIR, không dùng dấu thời gian.
-\item Huấn luyện trên điểm gốc 1--5. Ngưỡng 4 chỉ xác định mẫu dương khi đánh giá.
-\item Chương trình từ chối cặp người dùng--phim trùng trước khi chia tập.
+\begin{frame}{4.1 -- 4.2. MovieLens 100K và Cách chia tập so sánh}
+\begin{columns}[T,onlytextwidth]
+\begin{column}{0.48\textwidth}
+\begin{block}{Dữ liệu MovieLens 100K~\cite{movielens}}
+\footnotesize
+\begin{itemize}\setlength{\itemsep}{3pt}
+    \item \textbf{100\,000} tương tác, \textbf{943} người dùng, \textbf{1\,682} phim (UIRT, lưu bộ ba UIR khi chia).
+    \item Huấn luyện trên điểm gốc 1--5; ngưỡng $\ge 4$ xác định mẫu dương khi đánh giá; từ chối cặp trùng.
 \end{itemize}
-\medskip
-\centering
+\smallskip
+\centering\scriptsize
 \begin{tabular}{lrrrrr}\toprule
-Mức điểm & 1 & 2 & 3 & 4 & 5\\\midrule
-Số tương tác & 6\,110 & 11\,370 & 27\,145 & 34\,174 & 21\,201\\\bottomrule
+\textbf{Điểm} & 1 & 2 & 3 & 4 & 5 \\\midrule
+\textbf{Số lượng} & 6\,110 & 11\,370 & 27\,145 & 34\,174 & 21\,201 \\\bottomrule
 \end{tabular}
-\end{frame}
-
-\begin{frame}{4.2. Cách chia dữ liệu và điều kiện so sánh}
-\begin{itemize}
-\item Huấn luyện/kiểm thử 80/20, seed \BenchmarkSeed{}. Không dùng tập xác thực.
-\item Tập huấn luyện có \BenchmarkTrainUsers{} người dùng và \proseCount{\BenchmarkTrainItems} phim.
-\item \BenchmarkEligibleUsers{} người dùng có mẫu dương hợp lệ.
-Bỏ qua \BenchmarkSkippedUsers{} người khi lấy trung bình.
-\item Chia dữ liệu một lần, dùng \code{BaseMethod.from_splits()} cho hai
-thư viện; đối chiếu ánh xạ ID và toàn bộ mảng tương tác trước huấn luyện.
+\end{block}
+\end{column}
+\begin{column}{0.49\textwidth}
+\begin{block}{Chia tập 80/20 \& Điều kiện đối sánh}
+\footnotesize
+\begin{itemize}\setlength{\itemsep}{3pt}
+    \item Seed \BenchmarkSeed{}, chia một lần dùng chung \code{BaseMethod.from_splits()} cho RecSys \& Cornac.
+    \item \textbf{\BenchmarkEligibleUsers{}} người dùng hợp lệ (bỏ \BenchmarkSkippedUsers{}); lọc \BenchmarkDroppedRows{} dòng ID chưa biết.
 \end{itemize}
-\medskip\centering
+\smallskip
+\centering\scriptsize
 \begin{tabular}{lrr}\toprule
-\textbf{Tập dữ liệu} & \textbf{Trước lọc} & \textbf{Sau lọc}\\\midrule
-Huấn luyện & \BenchmarkTrainRows{} & \BenchmarkTrainRows{}\\
-Kiểm thử & 20000 & \BenchmarkTestRows{}\\
-Xác thực & 0 & 0\\\bottomrule
+\textbf{Tập} & \textbf{Trước lọc} & \textbf{Sau lọc} \\\midrule
+Huấn luyện & \BenchmarkTrainRows{} & \BenchmarkTrainRows{} \\
+Kiểm thử & 20\,000 & \BenchmarkTestRows{} \\\bottomrule
 \end{tabular}
-\par\smallskip{\small Bước lọc loại \BenchmarkDroppedRows{} tương tác có ID chưa biết.}
+\end{block}
+\end{column}
+\end{columns}
 \end{frame}
 
-\begin{frame}{4.3. Các mô hình gợi ý}
-\textbf{Popularity:} tần suất tương tác, không phụ thuộc người dùng.
+\begin{frame}{4.3 -- 4.4. Các mô hình cơ sở và Cấu hình thực nghiệm}
+\begin{columns}[T,onlytextwidth]
+\begin{column}{0.46\textwidth}
+\begin{block}{3 mô hình cơ sở (Giai đoạn 1)}
+\footnotesize
+\textbf{Popularity:} tần suất chuẩn hóa
 \[
 s(i)=\frac{n_i}{\max(1,\max_j n_j)}
 \]
-\textbf{UserKNN:} cosine trên điểm gốc, cùng nhóm láng giềng cho mọi phim.
+\textbf{UserKNN:} cosine trên điểm gốc, cùng tập $N_k(u)$
 \[
-s_{uv}=\frac{R_u\cdot R_v}{\|R_u\|\|R_v\|},
-\qquad
-\hat r_{ui}=\frac{\sum_{v\in N_k(u)}s_{uv}R_{vi}}
-{\sum_{v\in N_k(u)}|s_{uv}|+10^{-8}}
+s_{uv}=\frac{R_u\cdot R_v}{\|R_u\|\|R_v\|},\quad
+\hat r_{ui}=\frac{\sum_{v\in N_k(u)}s_{uv}R_{vi}}{\sum_{v\in N_k(u)}|s_{uv}|+10^{-8}}
 \]
-\textbf{MF:} nhân tố tiềm ẩn và độ lệch (bias), huấn luyện bằng SGD có điều chuẩn.
+\textbf{MF:} nhân tố tiềm ẩn + bias (SGD có điều chuẩn)
 \[
-\hat r_{ui}=\mu+b_u+b_i+p_u^\top q_i,
-\qquad e_{ui}=r_{ui}-\hat r_{ui}
+\hat r_{ui}=\mu+b_u+b_i+p_u^\top q_i,\quad e_{ui}=r_{ui}-\hat r_{ui}
 \]
-\end{frame}
-
-\begin{frame}{4.4. Cấu hình mô hình và môi trường}
-\small
+\end{block}
+\end{column}
+\begin{column}{0.51\textwidth}
+\begin{block}{Cấu hình \& Môi trường đo}
+\scriptsize
 \begin{tabularx}{\linewidth}{@{}l >{\raggedright\arraybackslash}X@{}}\toprule
-\textbf{Thành phần} & \textbf{Cấu hình cài đặt}\\\midrule
-MF hai hệ thống & 10 nhân tố, \BenchmarkMFEpochs{} epoch, tốc độ học $0{,}01$, điều chuẩn $0{,}02$, dùng bias, seed \BenchmarkSeed{}, không dừng sớm\\\addlinespace
-RecSys UserKNN & $k=\BenchmarkNeighbors{}$, cosine, điểm gốc\\\addlinespace
-Cornac UserKNN & $k=\BenchmarkNeighbors{}$, cosine, \code{mean_centered=False}, \code{weighting=None}, \code{amplify=1}, seed \BenchmarkSeed{}\\\addlinespace
-Đánh giá & AUC, NDCG@10, Recall@10, ngưỡng 4, không lấy mẫu âm\\\addlinespace
-Môi trường & Python \BenchmarkPython{}, NumPy \BenchmarkNumpy{}, SciPy \BenchmarkScipy{}, Cornac \BenchmarkCornac{}, Windows 11\\\bottomrule
+\textbf{Thành phần} & \textbf{Cấu hình} \\\midrule
+MF (2 bên) & $k=10$, \BenchmarkMFEpochs{} epoch, $\eta=0{,}01$, $\lambda=0{,}02$, bias, seed \BenchmarkSeed{} \\\addlinespace[2pt]
+RecSys KNN & $k=\BenchmarkNeighbors{}$, cosine, điểm gốc \\\addlinespace[2pt]
+Cornac KNN & $k=\BenchmarkNeighbors{}$, cosine, \code{mean_centered=False}, \code{weighting=None} \\\addlinespace[2pt]
+Đánh giá & AUC, NDCG@10, Recall@10, ngưỡng 4 \\\addlinespace[2pt]
+Môi trường & Python \BenchmarkPython{}, NumPy \BenchmarkNumpy{}, SciPy \BenchmarkScipy{}, Cornac \BenchmarkCornac{}, Win 11 \\\bottomrule
 \end{tabularx}
-\par\medskip
-Hai hệ thống dùng CPU; OpenBLAS được xác nhận một luồng. Cornac dùng \code{num_threads=1}.
-RecSys chạy trước Cornac, mỗi mô hình đo một lần, không có lượt khởi động riêng.
+\par\smallskip
+CPU 1 luồng (OpenBLAS, \code{num_threads=1}), đo 1 lần/mô hình.
+\end{block}
+\end{column}
+\end{columns}
 \end{frame}
